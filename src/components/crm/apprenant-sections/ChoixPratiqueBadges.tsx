@@ -6,11 +6,12 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { etatChoixPratique, LIBELLE_CHOIX_COURT, type DocChoixRow, type RevisionRow } from "@/lib/choixPratiqueEtat";
 import { ModifierReinscription } from './ModifierReinscription';
 import { dateExamenIso } from '@/lib/crmActionsEleve';
+import { afficherChoixPratiqueSansReponse } from './choixPratiqueBadgeVisibilite';
 
 const oui = (v: string | null | undefined) => (v === "oui" ? "Oui" : v === "non" ? "Non" : "—");
 
 /** Badges CRM : choix pratique signé + réinscription examen, avec historique complet (lecture seule). */
-export function ChoixPratiqueBadges({ apprenantId, dateExamen }: { apprenantId: string; dateExamen?: string | null }) {
+export function ChoixPratiqueBadges({ apprenantId, dateExamen, resultatTheorique }: { apprenantId: string; dateExamen?: string | null; resultatTheorique?: string | null }) {
   const examen = dateExamenIso(dateExamen);
   const { data, isError, isLoading } = useQuery({
     queryKey: ["choix-pratique-crm", apprenantId],
@@ -34,7 +35,7 @@ export function ChoixPratiqueBadges({ apprenantId, dateExamen }: { apprenantId: 
   if (!e || !e.signe) {
     return (
       <>
-        <Badge variant="outline" className="border-amber-500 text-amber-700">Choix pratique : pas répondu</Badge>
+        {afficherChoixPratiqueSansReponse(resultatTheorique) && <Badge variant="outline" className="border-amber-500 text-amber-700">Choix pratique : pas répondu</Badge>}
         <ModifierReinscription key={`${apprenantId}:${examen}`} apprenantId={apprenantId} examen={examen} />
       </>
     );

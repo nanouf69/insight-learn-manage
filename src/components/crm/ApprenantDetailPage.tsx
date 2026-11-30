@@ -609,7 +609,7 @@ export default function ApprenantDetailPage({ apprenantId, onBack }: ApprenantDe
                   </Badge>
                 );
               })}
-              <ChoixPratiqueBadges apprenantId={apprenant.id} dateExamen={apprenant.date_examen_theorique} />
+              <ChoixPratiqueBadges apprenantId={apprenant.id} dateExamen={apprenant.date_examen_theorique} resultatTheorique={apprenant.resultat_examen} />
               <Button variant="outline" size="sm" onClick={openAccessTab}>
                 <Calendar className="h-4 w-4 mr-2 shrink-0" />Ajouter un mois d’accès
               </Button>
