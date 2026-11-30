@@ -57,7 +57,7 @@ export async function genererPdfPresentation(e: AttestationPresentation): Promis
   if(e.agrement?.numero.trim()) texte(`Agrément ${e.agrement.filiere} : ${e.agrement.numero}`,120,48,8,false,70);
   doc.setDrawColor(...bleu); doc.setLineWidth(0.35); doc.line(20, 55, 190, 55);
   const periode=!o?e.periodeElearning:null;
-  doc.setTextColor(...bleu); texte(periode ? "RELEVÉ DE PÉRIODE" : "ATTESTATION DE FIN", 20, 65, 21, true); texte(periode ? "E-LEARNING" : "DE FORMATION", 20, 75, 21, true);
+  doc.setTextColor(...bleu); texte("ATTESTATION DE FIN", 20, 65, 21, true); texte("DE FORMATION", 20, 75, 21, true);
   doc.setTextColor(...gris); texte(o ? (o.signee ? "DOCUMENT SIGNÉ PAR LES DEUX PARTIES" : "EN ATTENTE DE LA SIGNATURE DE L'APPRENANT(E)") : finale ? "DOCUMENT VALIDÉ ET SIGNÉ" : "MODÈLE NON VALABLE — NON SIGNÉ", 20, 86, 10, true);
   doc.setFillColor(...pale); doc.setDrawColor(...bord); doc.roundedRect(20, 95, 170, 59, 2, 2, "FD");
   doc.setTextColor(...gris); texte("APPRENANT(E)", 26, 104, 8, true);
