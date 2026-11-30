@@ -1,6 +1,6 @@
 /** Texte du modèle ; tout champ manquant est signalé, jamais inventé. Règles partagées avec le serveur. */
 export {
-  ORGANISME, VERSION_MODELE, MODELE_CODE_ATTESTATION, champsManquants, texteAttestation, referenceAttestation, CONSENTEMENT_APPRENANT,
+  ORGANISME, VERSION_MODELE, MODELE_CODE_ATTESTATION, champsManquants, texteAttestation, texteAttestationFormationComplete, referenceAttestation, CONSENTEMENT_APPRENANT,
 } from "../../../supabase/functions/_shared/modeleAttestationFin";
 export type { ChampsAttestation, TexteFigeAttestation } from "../../../supabase/functions/_shared/modeleAttestationFin";
 import { VERSION_MODELE } from "../../../supabase/functions/_shared/modeleAttestationFin";

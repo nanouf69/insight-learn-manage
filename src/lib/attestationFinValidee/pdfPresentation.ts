@@ -1,6 +1,6 @@
 import jsPDF from "jspdf";
 import logoOfficiel from "@/assets/logo-ftransport.png";
-import { ORGANISME } from "./modele";
+import { ORGANISME, texteAttestationFormationComplete } from "./modele";
 import { attestationFinaleProuvee, jalonsIntegralementProuves, texteCertificationPresentation, type PreuvePresentationAttestation, type SignaturePresentation } from "./presentation";
 import { intituleAttestation, type ElementPedagogique } from './redactionPresentation';
 
@@ -14,6 +14,8 @@ export interface AttestationPresentation {
   /** Only a server-frozen, authorized double-signature model may request a final export. */
   final?: boolean;
   elementsPedagogiques?: ElementPedagogique[] | null;
+  /** Déclaration admin explicite, distincte de la preuve automatique des jalons. */
+  attesterFormationComplete?: boolean;
   /** Explicitly confirmed applicable approval; never inferred from conflicting templates. */
   agrement?: { filiere: 'VTC' | 'TAXI'; numero: string } | null;
   /** Attestation enregistrée : même mise en page ; signature + tampon du centre apposés SEULEMENT après la signature de l'apprenant. */
@@ -71,7 +73,7 @@ export async function genererPdfPresentation(e: AttestationPresentation): Promis
   texte(periode ? `Dernière activité pédagogique : ${periode.derniere?.split('-').reverse().join('/') ?? 'Non vérifiée'}` : `Fin : ${date(e.fin)}`, periode?26:110, periode?150:143, periode?8:9.5, false, periode?158:74);
   const complet = jalonsIntegralementProuves(e.preuve, e.apprenantId);
   doc.setTextColor(...noir);
-  const central = o ? o.texteCentral : periode ? `Période pédagogique documentée pour ${e.prenom} ${e.nom.toUpperCase()}. Dernière activité pédagogique : ${periode.derniere?.split('-').reverse().join('/') ?? 'non vérifiée'}.\nFin administrative prévue : ${date(periode.administrative)}.\n${complet?'FTRANSPORT atteste que l’apprenant(e) a réalisé l’intégralité de la formation, avec tous les jalons réalisés.':'Ce relevé ne certifie pas une formation achevée ni la réalisation de la durée prévue.'}` : texteCertificationPresentation({certifie:complet,prenom:e.prenom,nom:e.nom,formation:intitule,debut:date(e.debut),fin:date(e.fin)});
+  const central = o ? o.texteCentral : periode ? `Période pédagogique documentée pour ${e.prenom} ${e.nom.toUpperCase()}. Dernière activité pédagogique : ${periode.derniere?.split('-').reverse().join('/') ?? 'non vérifiée'}.\nFin administrative prévue : ${date(periode.administrative)}.\n${complet||e.attesterFormationComplete===true?texteAttestationFormationComplete(e.prenom,e.nom):'Ce relevé ne certifie pas une formation achevée ni la réalisation de la durée prévue.'}` : texteCertificationPresentation({certifie:complet,prenom:e.prenom,nom:e.nom,formation:intitule,debut:date(e.debut),fin:date(e.fin)});
   const height = texte(central, 20, 165, 11, false, 170);
   if (height > (o ? 58 : 49)) throw new Error("Texte trop long pour le modèle : contrôle de présentation requis");
   if (!finale && !o) {

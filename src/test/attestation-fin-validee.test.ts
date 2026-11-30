@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { eligibiliteAttestation } from "@/lib/attestationFinValidee/eligibilite";
 import { appliquer, doublonActif, type Attestation } from "@/lib/attestationFinValidee/cycle";
-import { texteAttestation, champsManquants, empreinteAttestation } from "@/lib/attestationFinValidee/modele";
+import { texteAttestation, texteAttestationFormationComplete, champsManquants, empreinteAttestation } from "@/lib/attestationFinValidee/modele";
 
 const ok = (id: number) => ({ id, nom: `M${id}`, statutEffectif: "completed", preuveComplete: true });
 
@@ -73,5 +73,11 @@ describe("modèle", () => {
     const b = await empreinteAttestation(texteAttestation({ ...c, dureeHeures: 61 })!, "d1");
     expect(a).not.toBe(b);
     expect(texteAttestation(c)!.join(" ")).toContain("ne vaut pas réussite à l'examen");
+  });
+  it("la déclaration choisie nomme l’apprenant sans devenir une preuve automatique", () => {
+    const phrase = texteAttestationFormationComplete("Mouadh", "Naimi");
+    expect(phrase).toBe("FTRANSPORT atteste que Mouadh NAIMI a réalisé l’intégralité de la formation et terminé tous les jalons.");
+    expect(texteAttestation(c, true)).toContain(texteAttestationFormationComplete("Jean", "Dupont"));
+    expect(texteAttestation(c)).not.toContain(texteAttestationFormationComplete("Jean", "Dupont"));
   });
 });

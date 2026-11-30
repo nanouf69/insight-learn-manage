@@ -148,6 +148,19 @@ describe("Attestation de fin de formation — circuit serveur", () => {
     expect(JSON.parse(r.doc.texte_fige).lignes.join(" ")).not.toMatch(/module/i);
   });
 
+  it("déclaration admin complète : texte et auteur figés sans réécrire les jalons ni les heures", async () => {
+    const x = fake({ apprenant: { ...LEA, prenom: "Mouadh", nom: "Naimi" }, etats: [{ module_id: 2, status_effectif: "in_progress", preuve_complete: false, completed_at: null }] });
+    const r: any = await preparer(x.d, entree("lea", { attesterFormationComplete: true, heures: { faites: 48.5, minimum: 90 } }));
+    expect(r.etat).toBe("prepare");
+    const f = JSON.parse(r.doc.texte_fige);
+    expect(f.lignes).toContain("FTRANSPORT atteste que Mouadh NAIMI a réalisé l’intégralité de la formation et terminé tous les jalons.");
+    expect(f.declaration_formation_complete).toMatchObject({ auteur: "admin-1", le: "2026-11-12T15:00:00.000Z" });
+    expect(f.modules).toHaveLength(7);
+    expect(f.modules.find((m: any) => m.id === 2)).toEqual({ id: 2, statut: "in_progress", preuve_complete: false, completed_at: null });
+    expect(f.sources.heures).toMatchObject({ faites: 48.5, minimum: 90 });
+    expect(x.mails).toHaveLength(0);
+  });
+
   it("envoi : seulement sur action admin, réservation unique ; issue inconnue jamais réexpédiée", async () => {
     const x = fake({ mail: "inconnue" });
     const p: any = await preparer(x.d, entree());

@@ -7,7 +7,7 @@
 import {
   MODELE_CODE_ATTESTATION, VERSION_MODELE, CLE_ENVOI_ATTESTATION, FICHIER_MODELE_ATTESTATION, SIGNATURE_CENTRE_CHEMIN,
   CONSENTEMENT_APPRENANT, estElearning, eligibiliteAttestation, libelleMotif, dateFinDepuisConnexions,
-  derniereValidationModules, champsManquants, texteAttestation, referenceAttestation, dateParis,
+  derniereValidationModules, champsManquants, texteAttestation, texteAttestationFormationComplete, referenceAttestation, dateParis,
   SIGNATAIRE_CENTRE_PAR_DEFAUT, type TexteFigeAttestation,
 } from "./modeleAttestationFin.ts";
 import { validerSignaturePng } from "./signaturePng.ts";
@@ -47,6 +47,7 @@ export interface DepsAtt {
 }
 export interface EntreePreparer {
   apprenantId: string; adminId: string; representant: unknown; autoriseSignatureCentre: unknown;
+  attesterFormationComplete?: unknown;
   heures: { faites: unknown; minimum: unknown } | null; signaturesPresentiel: { signees: unknown; attendues: unknown } | null;
 }
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
@@ -78,6 +79,8 @@ export async function preparer(deps: DepsAtt, e: EntreePreparer) {
   if (!(await deps.signatureCentreDisponible())) return bloque(["Signature du centre introuvable dans les documents privés : aucune signature n'est fabriquée."]);
 
   const elearning = estElearning(a.type_apprenant) || estElearning(a.formation_choisie);
+  const attesterFormationComplete = e.attesterFormationComplete === true;
+  if (attesterFormationComplete && !elearning) return bloque(["Le choix de déclaration de formation complète avec jalons est réservé à l'e-learning."]);
   const ids = [...new Set((a.modules_autorises ?? []).map(Number).filter(Number.isFinite))];
   let etats: EtatModuleSrv[];
   let cnx: { id: string; started_at: string | null }[] | null;
@@ -108,8 +111,11 @@ export async function preparer(deps: DepsAtt, e: EntreePreparer) {
   const email = (a.email || "").trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bloque(["Adresse e-mail de l'apprenant absente ou invalide."]);
 
+  const declarationFormationComplete = attesterFormationComplete
+    ? { auteur: e.adminId, le: now.toISOString(), texte: texteAttestationFormationComplete(a.prenom ?? "", a.nom ?? "") }
+    : undefined;
   const contenu: TexteFigeAttestation = {
-    version: VERSION_MODELE, lignes: texteAttestation(champs)!,
+    version: VERSION_MODELE, lignes: texteAttestation(champs, attesterFormationComplete)!,
     modules: ids.map((id) => { const m = parId.get(id); return { id, statut: m?.status_effectif ?? null, preuve_complete: m?.preuve_complete ?? null, completed_at: m?.completed_at ?? null }; }),
     sources: {
       date_fin: { connexion_id: fin.connexionId, started_at: fin.startedAt, source: fin.source, date_limite_crm: fin.dateLimiteCrm },
@@ -119,6 +125,7 @@ export async function preparer(deps: DepsAtt, e: EntreePreparer) {
       signatures_presentiel: pres ? { signees: pres.signees!, attendues: pres.attendues!, source: "Émargements comptés au moment de la préparation" } : null,
     },
     signature_centre: { representant: representantSaisi || SIGNATAIRE_CENTRE_PAR_DEFAUT, autorise_par: e.adminId, autorise_le: now.toISOString(), image: SIGNATURE_CENTRE_CHEMIN },
+    ...(declarationFormationComplete ? { declaration_formation_complete: declarationFormationComplete } : {}),
     date_emission: dateEmission,
   };
   const texte = JSON.stringify(contenu);
@@ -142,7 +149,7 @@ export async function preparer(deps: DepsAtt, e: EntreePreparer) {
     return gagnant ? { etat: "existant" as const, doc: gagnant } : { etat: "erreur" as const, raisons: ["Enregistrement impossible."] };
   }
   await deps.journal({ operation: "attestation_fin_formation.preparee", docId: inserted.id, apprenantId: a.id, auteur: e.adminId,
-    apres: { reference, empreinte, version: VERSION_MODELE, signature_centre: contenu.signature_centre, sources: contenu.sources } });
+    apres: { reference, empreinte, version: VERSION_MODELE, signature_centre: contenu.signature_centre, declaration_formation_complete: contenu.declaration_formation_complete ?? null, sources: contenu.sources } });
   return { etat: "prepare" as const, doc: inserted };
 }
 

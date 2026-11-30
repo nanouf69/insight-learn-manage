@@ -27,9 +27,10 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => null);
     const deps = depsAttestation(db, { authHeader, supabaseUrl: url });
-    if (body?.action === "preparer" && typeof body.apprenantId === "string" && UUID.test(body.apprenantId)) {
+    if ((body?.action === "preparer" || body?.action === "preparer_formation_complete") && typeof body.apprenantId === "string" && UUID.test(body.apprenantId)) {
       return json(await preparer(deps, {
         apprenantId: body.apprenantId, adminId, representant: body.representant, autoriseSignatureCentre: body.autoriseSignatureCentre,
+        attesterFormationComplete: body.action === "preparer_formation_complete" || body.attesterFormationComplete === true,
         heures: body.heures && typeof body.heures === "object" ? body.heures : null,
         signaturesPresentiel: body.signaturesPresentiel && typeof body.signaturesPresentiel === "object" ? body.signaturesPresentiel : null,
       }));

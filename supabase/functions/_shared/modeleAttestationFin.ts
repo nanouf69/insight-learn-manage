@@ -3,7 +3,7 @@
  * Aucun champ manquant n'est inventé ; aucun pourcentage affiché n'est utilisé comme preuve.
  */
 export const ORGANISME = { raisonSociale: "Ftransport", adresse: "86 Route de Genas 69003 Lyon", nda: "11770762377", ville: "Lyon" } as const;
-export const VERSION_MODELE = "attestation-fin-v6-sans-nom-signataire";
+export const VERSION_MODELE = "attestation-fin-v7-choix-formation-complete";
 export const MODELE_CODE_ATTESTATION = "attestation_fin_formation";
 export const CLE_ENVOI_ATTESTATION = "fin-formation";
 export const FICHIER_MODELE_ATTESTATION = "modeles/attestation_fin_formation";
@@ -129,8 +129,10 @@ export function champsManquants(c: ChampsAttestation): string[] {
   if (c.modalite !== "e-learning" && (typeof c.dureeHeures !== "number" || !(c.dureeHeures > 0))) m.push("durée");
   return m;
 }
-/** Texte de l'attestation : ne mentionne pas les modules (ils ne sont plus contrôlés). */
-export function texteAttestation(c: ChampsAttestation): string[] | null {
+export const texteAttestationFormationComplete = (prenom: string, nom: string) =>
+  `FTRANSPORT atteste que ${prenom.trim()} ${nom.trim().toUpperCase()} a réalisé l’intégralité de la formation et terminé tous les jalons.`;
+/** Texte de l'attestation : la mention complète est une déclaration admin explicite, jamais une preuve automatique. */
+export function texteAttestation(c: ChampsAttestation, attesterFormationComplete = false): string[] | null {
   if (champsManquants(c).length) return null;
   if (!c.prenom || !c.nom || !c.formation || !c.dateDebut || !c.dateFin) return null;
   const duree = c.modalite === "e-learning" ? "" : `, d'une durée de ${c.dureeHeures} heures`;
@@ -138,6 +140,7 @@ export function texteAttestation(c: ChampsAttestation): string[] | null {
     "ATTESTATION DE FIN DE FORMATION",
     `Organisme : ${ORGANISME.raisonSociale} — ${ORGANISME.adresse} — N° de déclaration d'activité : ${ORGANISME.nda}`,
     `Je soussigné(e)${c.representant?.trim() ? ` ${c.representant.trim()}` : `, représentant(e) de l'organisme ${ORGANISME.raisonSociale}`}, atteste que ${c.prenom.trim()} ${c.nom.trim().toUpperCase()}, inscrit(e) à la formation ${c.formation.trim()}, en modalité ${c.modalite}, du ${dateFr(c.dateDebut)} au ${dateFr(c.dateFin)}${duree}, a suivi cette formation.`,
+    ...(attesterFormationComplete ? [texteAttestationFormationComplete(c.prenom, c.nom)] : []),
     "Statut : FORMATION TERMINÉE.",
     "Cette attestation ne vaut pas réussite à l'examen professionnel.",
     `Fait à ${ORGANISME.ville}, le ${dateFr(c.dateEmission)}.`,
@@ -157,5 +160,7 @@ export interface TexteFigeAttestation {
     signatures_presentiel: { signees: number; attendues: number; source: string } | null;
   };
   signature_centre: { representant: string; autorise_par: string; autorise_le: string; image: string };
+  /** Choix admin figé : déclaration de rédaction, pas une modification des jalons enregistrés. */
+  declaration_formation_complete?: { auteur: string; le: string; texte: string };
   date_emission: string;
 }

@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { LIBELLES_FILTRE, correspondFiltre, type FiltreAttestation } from "@/lib/attestationFinValidee/filtres";
-import { champsManquants, type TexteFigeAttestation } from "@/lib/attestationFinValidee/modele";
+import { champsManquants, texteAttestationFormationComplete, type TexteFigeAttestation } from "@/lib/attestationFinValidee/modele";
 import { telechargerBlob } from "@/lib/attestationFinValidee/pdf";
 import { genererPdfPresentation } from "@/lib/attestationFinValidee/pdfPresentation";
 import { ApercuPdfAttestation } from "./ApercuPdfAttestation";
@@ -26,6 +26,7 @@ export function AttestationFinFormationTab({ apprenant }: { apprenant: any }) {
   const qc = useQueryClient();
   const [filtre, setFiltre] = useState<FiltreAttestation>("a_envoyer");
   const [autorise, setAutorise] = useState(false);
+  const [attesterFormationComplete, setAttesterFormationComplete] = useState(false);
   const [occupe, setOccupe] = useState<string | null>(null);
   const [aEnvoyer, setAEnvoyer] = useState<AttestationEnregistree | null>(null);
   const [apercuPdf, setApercuPdf] = useState<Blob | null>(null);
@@ -55,7 +56,7 @@ export function AttestationFinFormationTab({ apprenant }: { apprenant: any }) {
         sourceFin: ap.fin.etat === "ok" ? `${ap.fin.source} du ${dfr(ap.fin.startedAt)} · ${ap.fin.connexionId}${ap.fin.dateLimiteCrm ? ` · fin CRM : ${ap.fin.dateLimiteCrm}` : ""}` : undefined,
         // No server-frozen attestation-wide milestone proof exists in this model.
         // Never turn 98.9%, a module counter, or a client calculation into certification.
-        preuve: null, elementsPedagogiques: ap.elementsPedagogiques, motifs: [...ap.motifs, ...manquants.filter(m => m !== "durée"), "Validation complète des jalons non certifiée"],
+        preuve: null, attesterFormationComplete, elementsPedagogiques: ap.elementsPedagogiques, motifs: [...ap.motifs, ...manquants.filter(m => m !== "durée"), "Validation complète des jalons non certifiée"],
         periodeElearning:ap.elearning?{derniere:ap.q.data?.pedagogie?.derniere??null,administrative:ap.q.data?.pedagogie?.administrative??null,minutes:ap.heures?.faites!=null?Math.round(ap.heures.faites*60):null,cibleMinutes:ap.heures?.minimum!=null?Math.round(ap.heures.minimum*60):null,achevee:false}:null,
       });
       setApercuPdf(blob);
@@ -80,7 +81,7 @@ export function AttestationFinFormationTab({ apprenant }: { apprenant: any }) {
       // Signature + tampon du centre lus (échec = pas de PDF) et apposés seulement une fois l'apprenant(e) signé(e).
       const [image, tampon] = signe ? await Promise.all([chargerElementAdmin("signature"), chargerElementAdmin("tampon")]) : [null, null];
       const idf = d.identite_figee ?? {};
-      const texteCentral = f.lignes.filter((l: string) => /^(Je soussign|Cette attestation)/.test(l)).join("\n\n");
+      const texteCentral = f.lignes.filter((l: string) => /^(Je soussign|FTRANSPORT atteste|Cette attestation)/.test(l)).join("\n\n");
       const blob = await genererPdfPresentation({
         apprenantId: apprenant.id, prenom: idf.prenom ?? apprenant.prenom ?? "—", nom: idf.nom ?? apprenant.nom ?? "—",
         formation: champs.formation ?? "Non renseignée", modalite: champs.modalite,
@@ -102,8 +103,14 @@ export function AttestationFinFormationTab({ apprenant }: { apprenant: any }) {
   const enregistrer = async () => {
     setOccupe("preparer");
     try {
-      const r = await appelAttestation({ action: "preparer", apprenantId: apprenant.id, autoriseSignatureCentre: autorise, heures: ap.heures, signaturesPresentiel: ap.signatures });
+      const r = await appelAttestation({ action: attesterFormationComplete ? "preparer_formation_complete" : "preparer", apprenantId: apprenant.id, autoriseSignatureCentre: autorise, attesterFormationComplete, heures: ap.heures, signaturesPresentiel: ap.signatures });
       if (r?.etat === "prepare" || r?.etat === "existant") {
+        const texteDeclaration = texteAttestationFormationComplete(apprenant.prenom ?? "", apprenant.nom ?? "");
+        const figeDeclaration = r.doc ? fige(r.doc) : null;
+        if (attesterFormationComplete && (!figeDeclaration || figeDeclaration.declaration_formation_complete?.texte !== texteDeclaration || !figeDeclaration.lignes.includes(texteDeclaration))) {
+          toast({ title: "Mention non confirmée", description: "Le serveur n’a pas enregistré le choix de formation complète : aucun envoi n’est proposé.", variant: "destructive" });
+          return;
+        }
         setFiltre("a_envoyer");
         // Enregistrement confirmé par le serveur : on propose directement l'envoi (confirmation explicite, aucun envoi implicite).
         if (r.doc && !r.doc.envoye_le && r.doc.statut !== "signe") setAEnvoyer(r.doc);
@@ -223,6 +230,13 @@ export function AttestationFinFormationTab({ apprenant }: { apprenant: any }) {
             )}
             {ap.heures && ap.heures.faites != null && ap.heures.minimum != null && <p className="text-muted-foreground">Heures e-learning prouvées : {h(ap.heures.faites)} / {h(ap.heures.minimum)}</p>}
             {manquants.length > 0 && <p className="text-destructive">Champs du dossier à compléter : {manquants.join(", ")}</p>}
+            {ap.elearning && <div className="rounded-md border p-3 space-y-2">
+              <label className="flex items-start gap-3 min-h-11 cursor-pointer">
+                <Checkbox checked={attesterFormationComplete} onCheckedChange={v => setAttesterFormationComplete(v === true)} className="mt-1" aria-label="Attester la formation complète et tous les jalons" />
+                <span>Attester que {apprenant.prenom} {(apprenant.nom ?? "").toUpperCase()} a réalisé toute la formation et terminé tous les jalons.</span>
+              </label>
+              <p className="text-xs text-muted-foreground">Ce choix est enregistré dans l’attestation ; il ne modifie ni les jalons ni les heures de l’élève.</p>
+            </div>}
             <label className="flex items-start gap-3 min-h-11 cursor-pointer rounded-md border p-3">
               <Checkbox checked={autorise} onCheckedChange={v => setAutorise(v === true)} className="mt-1" aria-label="Autoriser la signature du centre" />
               <span>J'autorise l'apposition de la signature du centre déjà enregistrée dans Documents sur cette attestation.</span>
