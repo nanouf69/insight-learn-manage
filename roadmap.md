@@ -311,3 +311,7 @@ Prérequis global des lots serveur à risque : export de la base fait par l'util
 ## Incident Bentayeb — traçabilité (26/11, 17:32)
 - [x] Compte exact vérifié ; déclaration du dirigeant et deux textes fournis archivés dans une preuve privée I31 unique, extrait/texte complet déclaré distingués, heures et pièces jointes non vérifiées, non résolu en attente de confirmation ; relecture et empreintes progression/signatures/tickets inchangées, 6 tests PASS.
 - [ ] Rattachement au ticket existant et fil exhaustif dans Bugs signalés / remarques : bloqué, registre tickets vide au contrôle, aucun mail du fil archivé, aucune connexion Outlook accessible ; session demandeur redirigée vers l’espace apprenant, vue admin réelle NON PROUVÉE. Aucun ticket créé ni mail envoyé.
+
+## Qualiopi I30/I31 — préparation audit du 03/12 (01/12)
+- [x] I30 : 19 fiches professionnelles et 18 adresses uniques recoupées ; aucune sollicitation ni appréciation retrouvée dans les échanges administratifs ; questionnaire et destinataires réels enregistrés sans envoi, statut Documenté relu.
+- [x] I31 : cas AFAJDAR approfondi dans mails, notes, appels, questions, signalements, décalages et historiques ; liste CMA réelle du 28/07 pour septembre rattachée sans la qualifier de clôture ; réponse tardive et action corrective du 01/12 préparées sans envoi, statut Documenté relu.
