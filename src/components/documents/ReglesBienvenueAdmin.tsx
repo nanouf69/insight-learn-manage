@@ -146,14 +146,20 @@ function ApercuEtapesEleve() {
   const url = etape === 0 ? "/bienvenue" : `/bienvenue/etape-${etape}`;
   const ajuster = (f: HTMLIFrameElement) => {
     const mesurer = () => {
-      try { const h = f.contentDocument?.documentElement.scrollHeight; if (h) setHauteur(h + 20); } catch { /* ignore */ }
+      try {
+        const d = f.contentDocument; if (!d) return;
+        let h = d.documentElement.scrollHeight;
+        d.querySelectorAll("*").forEach((el) => { const e = el as HTMLElement; if (e.scrollHeight > e.clientHeight + 5) h = Math.max(h, e.scrollHeight + e.getBoundingClientRect().top); });
+        d.querySelectorAll<HTMLElement>("*").forEach((e) => { if (e.scrollHeight > e.clientHeight + 5) { e.style.overflow = "visible"; e.style.height = "auto"; e.style.maxHeight = "none"; } });
+        setHauteur(Math.max(h, 1200) + 40);
+      } catch { /* ignore */ }
     };
     mesurer();
     let n = 0;
     const t = setInterval(() => { mesurer(); if (++n > 10) clearInterval(t); }, 500);
   };
   return (
-    <Card>
+    <Card className="lg:col-span-2">
       <CardHeader><CardTitle>Ce que voit l’élève (aperçu, lecture seule)</CardTitle></CardHeader>
       <CardContent className="space-y-3">
         <div className="flex flex-wrap gap-2">
