@@ -344,7 +344,7 @@ export default function OnboardingWelcome() {
                     >
                       <div className="font-semibold">{c.prenom} {c.nom}</div>
                       <div className="text-xs text-white/60">
-                        {[c.email_masque, c.telephone_masque, c.ville].filter(Boolean).join(' • ')}
+                        {[c.email_masque, c.telephone_masque].filter(Boolean).join(' • ')}
                       </div>
                     </button>
                   ))}
