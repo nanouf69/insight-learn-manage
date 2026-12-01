@@ -99,7 +99,7 @@ function IdentityConfirmation({
     setCameraError(null);
     setSaveError(null);
     if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraError("La caméra n’est pas disponible sur ce navigateur ou appareil. Une photo enregistrée est nécessaire pour confirmer ; vous pouvez aussi vous déconnecter.");
+      setCameraError("La caméra n’est pas disponible sur ce navigateur ou appareil. Vous pouvez quand même confirmer votre identité.");
       return;
     }
     stopCamera();
@@ -122,10 +122,10 @@ function IdentityConfirmation({
       const name = error instanceof Error ? error.name : "";
       setCameraError(
         name === "NotAllowedError" || name === "SecurityError"
-          ? "L’accès à la caméra a été refusé. Autorisez-la dans votre navigateur puis réessayez. Une photo enregistrée est nécessaire pour confirmer."
+          ? "L’accès à la caméra a été refusé. Autorisez-la dans votre navigateur puis réessayez. Vous pouvez quand même confirmer votre identité."
           : name === "NotFoundError" || name === "OverconstrainedError"
-            ? "Aucune caméra disponible n’a été trouvée. Une photo enregistrée est nécessaire pour confirmer ; vous pouvez aussi vous déconnecter."
-            : "Impossible d’ouvrir la caméra. Elle est peut-être utilisée par une autre application. Une photo enregistrée est nécessaire pour confirmer ; vous pouvez aussi vous déconnecter.",
+            ? "Aucune caméra disponible n’a été trouvée. Vous pouvez quand même confirmer votre identité."
+            : "Impossible d’ouvrir la caméra. Elle est peut-être utilisée par une autre application. Vous pouvez quand même confirmer votre identité.",
       );
     } finally {
       if (request === cameraRequest.current) setCameraPending(false);
@@ -207,7 +207,7 @@ function IdentityConfirmation({
       const detail = error instanceof Error && error.message
         ? error.message
         : "L’enregistrement a été interrompu.";
-      setSaveError(`${detail} La capture reste disponible pour réessayer. Sans photo enregistrée, la confirmation reste impossible.`);
+      setSaveError(`${detail} La capture reste disponible pour réessayer. Vous pouvez quand même confirmer votre identité.`);
     } finally {
       if (request === saveRequest.current) setSavingPhoto(false);
     }
@@ -266,7 +266,7 @@ function IdentityConfirmation({
         if (cancelled) return;
         if (error) {
           console.error("[IdentityConfirmModal] photo fetch error:", error);
-          setPhotoReadError("Votre photo d’identité n’a pas pu être lue. Prenez une photo en direct et enregistrez-la pour confirmer.");
+          setPhotoReadError("Votre photo d’identité n’a pas pu être lue. Vous pouvez prendre une photo en direct (facultatif).");
           return;
         }
         const rows = (data || []).filter((d: any) => {
@@ -295,7 +295,7 @@ function IdentityConfirmation({
         }
         if (!cancelled) setPhotoUrls(signed);
       } catch {
-        if (!cancelled) setPhotoReadError("Votre photo d’identité n’a pas pu être lue. Prenez une photo en direct et enregistrez-la pour confirmer.");
+        if (!cancelled) setPhotoReadError("Votre photo d’identité n’a pas pu être lue. Vous pouvez prendre une photo en direct (facultatif).");
       } finally {
         if (!cancelled) setLoadingPhoto(false);
       }
@@ -316,7 +316,8 @@ function IdentityConfirmation({
 
   // Preuve suffisante : photo stockée réellement affichée, ou capture enregistrée avec succès.
   const photoValide = storedPhotoLoaded || photoSaved;
-  const confirmationBloquee = loadingPhoto || !photoValide || savingPhoto || loggingOut;
+  // Photo facultative : la connexion n'est jamais bloquée par une photo absente ou une caméra indisponible.
+  const confirmationBloquee = savingPhoto || loggingOut;
   const storedPhotosEpuisees = !loadingPhoto && !photoReadError && photoUrls.length > 0 && !photoUrl;
 
   const fullName = `${prenom || ""} ${nom || ""}`.trim();
@@ -383,7 +384,7 @@ function IdentityConfirmation({
               <>
                 <video ref={videoRef} autoPlay muted playsInline aria-label="Aperçu de la caméra" onCanPlay={() => setVideoReady(true)} onError={() => {
                   closeCamera();
-                  setCameraError("La caméra ne peut pas afficher d’aperçu. Une photo enregistrée est nécessaire pour confirmer ; vous pouvez aussi vous déconnecter.");
+                  setCameraError("La caméra ne peut pas afficher d’aperçu. Vous pouvez quand même confirmer votre identité.");
                 }} className="w-full aspect-[4/3] max-h-56 rounded-lg bg-muted object-cover" />
                 <div className="flex flex-wrap justify-center gap-2">
                   <Button onClick={takePhoto} disabled={!videoReady}><Camera className="mr-2 h-4 w-4" />Prendre la photo</Button>
@@ -419,10 +420,10 @@ function IdentityConfirmation({
             {!photoValide && !photoReadError && (
               <p className="text-sm text-muted-foreground">
                 {storedPhotosEpuisees
-                  ? "Votre photo d’identité enregistrée ne peut pas être affichée. Prenez une photo en direct et enregistrez-la pour confirmer."
+                  ? "Votre photo d’identité enregistrée ne peut pas être affichée. Vous pouvez prendre une photo en direct (facultatif)."
                   : livePhotoFile
-                    ? "Enregistrez la photo pour pouvoir confirmer."
-                    : "Aucune photo d’identité valide : prenez une photo en direct et enregistrez-la pour confirmer."}
+                    ? "Enregistrez la photo si vous souhaitez la conserver (facultatif)."
+                    : "Aucune photo d’identité : vous pouvez en prendre une en direct (facultatif)."}
               </p>
             )}
             {photoReadError && !photoValide && <p role="alert" className="text-sm text-destructive">{photoReadError}</p>}
