@@ -1737,10 +1737,36 @@ const CoursPublic = ({ embedded, apprenantOverride }: CoursPublicProps) => {
     setIdentityConfirmed(true);
   }, []);
 
-  const handleDenyIdentity = useCallback(async () => {
+  // Refus d'identité : la session locale doit se fermer même si le réseau est lent.
+  // Files bornées dans le temps, jamais supprimées (stockage du compte conservé) ;
+  // fermeture serveur de connexion au mieux ; « déconnecté » seulement si signOut local réussit.
+  const handleDenyIdentity = useCallback(async (): Promise<{ ok: boolean; synchronisationEnAttente: boolean }> => {
+    const avecDelai = <T,>(p: Promise<T>, ms: number): Promise<T | "delai"> =>
+      Promise.race([p, new Promise<"delai">((r) => setTimeout(() => r("delai"), ms))]);
+    let synchronisationEnAttente = false;
+    try {
+      const flush = await avecDelai(
+        flushToutesFilesAvantDeconnexion({ userId: user?.id ?? null, apprenantId: apprenant?.id ?? null }),
+        8000,
+      );
+      synchronisationEnAttente = flush === "delai" || !flush.ok;
+    } catch { synchronisationEnAttente = true; }
+    try { await avecDelai(endConnexion(), 4000); } catch { /* fermeture serveur au mieux */ }
+    let ferme = false;
+    try { ferme = (await avecDelai(signOut(), 8000)) === true; } catch { ferme = false; }
+    if (!ferme) return { ok: false, synchronisationEnAttente };
+    if (synchronisationEnAttente) {
+      toast.warning("Vous êtes déconnecté. Certaines réponses n’ont pas encore pu être synchronisées : elles restent conservées sur cet appareil et seront envoyées à votre prochaine connexion.", { duration: 15000 });
+    }
     setIdentityConfirmed(false);
-    await handleLogout();
-  }, [handleLogout]);
+    setApprenant(null);
+    setSelectedFormation(null);
+    setApprenantFetchError(null);
+    lastKnownUserIdRef.current = null;
+    fetchAttemptRef.current = 0;
+    lastFetchedUserIdRef.current = null;
+    return { ok: true, synchronisationEnAttente };
+  }, [endConnexion, signOut, user?.id, apprenant?.id]);
 
   const pageContent = useMemo(() => {
 
