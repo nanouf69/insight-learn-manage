@@ -24,3 +24,12 @@ describe("Nouvelle inscription : tous les modules de la formation", () => {
     }
   });
 });
+
+describe("Attribution par défaut = catalogue unique", () => {
+  it("création et modification réutilisent la liste canonique (FC VTC 89, VA présentiel 33 compris)", () => {
+    for (const t of Object.keys(FORMATION_MODULES)) {
+      expect(tri(creation[t])).toEqual(ids(t));
+      expect(tri(modification[t])).toEqual(ids(t));
+    }
+  });
+});
