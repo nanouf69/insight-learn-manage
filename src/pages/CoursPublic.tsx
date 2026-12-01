@@ -861,7 +861,7 @@ function useLoginIdentityConfirmation(embedded: boolean) {
 const CoursPublic = ({ embedded, apprenantOverride }: CoursPublicProps) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, loading: authLoading, profile, signOut } = useAuth();
+  const { user, loading: authLoading, profile, signOut, signOutLocalVerifie } = useAuth();
   const lastKnownUserIdRef = useRef<string | null>(null);
   if (user?.id) lastKnownUserIdRef.current = user.id;
   const effectiveUserId = user?.id || lastKnownUserIdRef.current;
@@ -1737,27 +1737,15 @@ const CoursPublic = ({ embedded, apprenantOverride }: CoursPublicProps) => {
     setIdentityConfirmed(true);
   }, []);
 
-  // Refus d'identité : la session locale doit se fermer même si le réseau est lent.
-  // Files bornées dans le temps, jamais supprimées (stockage du compte conservé) ;
-  // fermeture serveur de connexion au mieux ; « déconnecté » seulement si signOut local réussit.
-  const handleDenyIdentity = useCallback(async (): Promise<{ ok: boolean; synchronisationEnAttente: boolean }> => {
-    const avecDelai = <T,>(p: Promise<T>, ms: number): Promise<T | "delai"> =>
-      Promise.race([p, new Promise<"delai">((r) => setTimeout(() => r("delai"), ms))]);
-    let synchronisationEnAttente = false;
-    try {
-      const flush = await avecDelai(
-        flushToutesFilesAvantDeconnexion({ userId: user?.id ?? null, apprenantId: apprenant?.id ?? null }),
-        8000,
-      );
-      synchronisationEnAttente = flush === "delai" || !flush.ok;
-    } catch { synchronisationEnAttente = true; }
-    try { await avecDelai(endConnexion(), 4000); } catch { /* fermeture serveur au mieux */ }
-    let ferme = false;
-    try { ferme = (await avecDelai(signOut(), 8000)) === true; } catch { ferme = false; }
-    if (!ferme) return { ok: false, synchronisationEnAttente };
-    if (synchronisationEnAttente) {
-      toast.warning("Vous êtes déconnecté. Certaines réponses n’ont pas encore pu être synchronisées : elles restent conservées sur cet appareil et seront envoyées à votre prochaine connexion.", { duration: 15000 });
-    }
+  // Refus d'identité : fermeture locale IMMÉDIATE, sans attendre aucun flush ni le serveur.
+  // Aucun flush n'est lancé (il échouerait sans session) : files et brouillons restent
+  // intacts sur l'appareil, liés au compte, et repartent à la prochaine connexion.
+  // La fermeture serveur de connexion est lancée avant signOut, sans être attendue.
+  const handleDenyIdentity = useCallback(async (): Promise<{ ok: boolean; synchronisationEnAttente: boolean; detail?: string }> => {
+    try { void endConnexion().catch(() => { /* au mieux */ }); } catch { /* au mieux */ }
+    const r = await signOutLocalVerifie();
+    if (!r.ok) return { ok: false, synchronisationEnAttente: false, detail: r.detail };
+    toast.warning("Vous êtes déconnecté. Les réponses éventuellement non synchronisées restent conservées sur cet appareil et seront envoyées à votre prochaine connexion.", { duration: 15000 });
     setIdentityConfirmed(false);
     setApprenant(null);
     setSelectedFormation(null);
@@ -1765,8 +1753,8 @@ const CoursPublic = ({ embedded, apprenantOverride }: CoursPublicProps) => {
     lastKnownUserIdRef.current = null;
     fetchAttemptRef.current = 0;
     lastFetchedUserIdRef.current = null;
-    return { ok: true, synchronisationEnAttente };
-  }, [endConnexion, signOut, user?.id, apprenant?.id]);
+    return { ok: true, synchronisationEnAttente: true };
+  }, [endConnexion, signOutLocalVerifie]);
 
   const pageContent = useMemo(() => {
 

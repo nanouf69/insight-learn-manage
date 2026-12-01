@@ -17,6 +17,7 @@ interface AuthContextType {
   profile: Profile | null;
   /** true seulement si la session locale a réellement été fermée. */
   signOut: () => Promise<boolean>;
+  signOutLocalVerifie: () => Promise<{ ok: boolean; detail?: string }>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -242,16 +243,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [applySession, clearAuthState]);
 
-  const signOut = useCallback(async () => {
+  // Fermeture locale vérifiée (cet appareil seulement, scope "local").
+  // auth-js renvoie une erreur réseau de /logout APRÈS avoir déjà retiré la
+  // session locale : l'erreur seule ne prouve donc pas que la session reste.
+  // Le succès est décidé par relecture du stockage (getSession), jamais supposé.
+  const signOutLocalVerifie = useCallback(async (): Promise<{ ok: boolean; detail?: string }> => {
     manualSignOutRef.current = true;
-    // Ne ferme que l'appareil utilisé : les autres connexions restent ouvertes.
-    try {
-      const { error } = await supabase.auth.signOut({ scope: "local" });
-      if (error) { manualSignOutRef.current = false; return false; }
-    } catch { manualSignOutRef.current = false; return false; }
-    clearAuthState();
-    return true;
+    const details: string[] = [];
+    const tenter = async () => {
+      try {
+        const { error } = await supabase.auth.signOut({ scope: "local" });
+        if (error) details.push(`signOut: ${error.name ?? "Erreur"} ${error.message ?? ""}`.trim());
+      } catch (e) { details.push(`signOut: ${e instanceof Error ? e.message : String(e)}`); }
+    };
+    const sessionRestante = async (): Promise<boolean | string> => {
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        if (error) return `lecture session: ${error.message}`;
+        return !!data.session;
+      } catch (e) { return `lecture session: ${e instanceof Error ? e.message : String(e)}`; }
+    };
+    await tenter();
+    let reste = await sessionRestante();
+    if (reste !== false) {
+      // Repli local unique, même méthode supportée (fonctionne aussi avec le stockage d'aperçu).
+      if (typeof reste === "string") details.push(reste);
+      await tenter();
+      reste = await sessionRestante();
+    }
+    if (reste === false) {
+      if (details.length) console.warn("[auth] Fermeture serveur non confirmée, session locale bien retirée :", details.join(" | "));
+      clearAuthState();
+      return { ok: true };
+    }
+    if (typeof reste === "string") details.push(reste);
+    else details.push("une session restaurable est toujours présente sur cet appareil");
+    manualSignOutRef.current = false;
+    const detail = details.join(" | ");
+    console.error("[auth] Déconnexion locale impossible :", detail);
+    return { ok: false, detail };
   }, [clearAuthState]);
+
+  const signOut = useCallback(async () => (await signOutLocalVerifie()).ok, [signOutLocalVerifie]);
 
   const isAdmin = profile?.role === 'admin';
   useAppVersionCheck(!!user, isAdmin);
@@ -260,8 +293,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // actually change — NOT when session token refreshes (which happens every 10min).
   // This prevents exam pages from being remounted during token refresh.
   const contextValue = useMemo(
-    () => ({ user, session, loading, profile, signOut }),
-    [user, session, loading, profile, signOut],
+    () => ({ user, session, loading, profile, signOut, signOutLocalVerifie }),
+    [user, session, loading, profile, signOut, signOutLocalVerifie],
   );
 
   return (

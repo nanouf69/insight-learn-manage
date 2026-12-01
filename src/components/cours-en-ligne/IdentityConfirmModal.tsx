@@ -11,7 +11,7 @@ interface IdentityConfirmModalProps {
   nom: string;
   civilite?: "M." | "Mme" | null;
   onConfirm: () => void;
-  onDeny: () => Promise<{ ok: boolean; synchronisationEnAttente?: boolean }>;
+  onDeny: () => Promise<{ ok: boolean; synchronisationEnAttente?: boolean; detail?: string }>;
 }
 
 /**
@@ -234,12 +234,14 @@ function IdentityConfirmation({
     saveRequest.current += 1;
     closeCamera();
     let ok = false;
-    try { ok = (await onDeny()).ok; } catch { ok = false; }
+    let detail: string | undefined;
+    try { const r = await onDeny(); ok = r.ok; detail = r.detail; }
+    catch (e) { ok = false; detail = e instanceof Error ? e.message : String(e); console.error("[identité] Déconnexion échouée :", e); }
     if (ok) return; // le composant est démonté par la fermeture de session
     actionEnCours.current = false;
     setLoggingOut(false);
     setSavingPhoto(false);
-    setLogoutError("La déconnexion a échoué : votre session est toujours ouverte. Réessayez, ou fermez ce navigateur.");
+    setLogoutError(`La déconnexion a échoué : votre session est toujours ouverte. Réessayez, ou fermez ce navigateur.${detail ? ` (Détail : ${detail})` : ""}`);
   }
 
   useEffect(() => {
