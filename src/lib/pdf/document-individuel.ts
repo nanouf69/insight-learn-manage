@@ -546,6 +546,8 @@ function renderCasesCocheesBienvenue(doc: jsPDF, d: any, y: number, margin: numb
   const box = (v: unknown) => (v === true ? '[X]' : '[ ]');
   if (d.parcours_chauffeur_ack !== undefined) lignes.push(`${box(d.parcours_chauffeur_ack)} J'ai bien pris en compte le parcours pour devenir chauffeur Taxi ou VTC.`);
   if (d.b2_vierge !== undefined) lignes.push(`${box(d.b2_vierge)} Je confirme que mon casier judiciaire (B2) est vierge et ne comporte aucune condamnation incompatible avec l'exercice de la profession de conducteur VTC/Taxi.`);
+  const engRes = Array.isArray(d.engagements_resultats?.cases) ? d.engagements_resultats.cases : [];
+  for (const c of engRes) if (c && typeof c.texte === 'string') lignes.push(`${box(c.coche)} ${c.texte}`);
   const regles = Array.isArray(d.regles_supplementaires?.regles) ? d.regles_supplementaires.regles : [];
   for (const r of regles) if (r && typeof r.texte === 'string') lignes.push(`${box(r.coche)} ${r.texte}`);
   if (d.etapes_confirmees && typeof d.etapes_confirmees === 'object') {
@@ -560,6 +562,11 @@ function renderCasesCocheesBienvenue(doc: jsPDF, d: any, y: number, margin: numb
     for (const line of doc.splitTextToSize(t, pw - margin * 2 - 12)) { y = ensureSpace(doc, y, 6); doc.text(line, margin + 6, y); y += 4.8; }
     y += 2;
   }
+  if (engRes.length && d.engagements_resultats?.version) {
+    y = ensureSpace(doc, y, 6); doc.setFontSize(7); doc.setTextColor(110, 110, 110);
+    doc.text(`Engagements resultats examen theorique : version ${d.engagements_resultats.version}`, margin + 6, y); y += 6;
+    doc.setFontSize(9); doc.setTextColor(30, 30, 30);
+  }
   if (regles.length && d.regles_supplementaires?.version) {
     y = ensureSpace(doc, y, 6); doc.setFontSize(7); doc.setTextColor(110, 110, 110);
     doc.text(`Regles supplementaires : version ${d.regles_supplementaires.version}`, margin + 6, y); y += 6;
@@ -571,9 +578,9 @@ function renderCasesCocheesBienvenue(doc: jsPDF, d: any, y: number, margin: numb
 function renderDocContent(doc: jsPDF, typeDocument: string, donnees: any, y: number, margin: number, pw: number): number {
   switch (typeDocument) {
     case 'dossier-bienvenue': {
-      const { engagements_elearning, b2_vierge, parcours_chauffeur_ack, regles_supplementaires, etapes_confirmees, ...historique } = donnees ?? {};
+      const { engagements_elearning, b2_vierge, parcours_chauffeur_ack, engagements_resultats, regles_supplementaires, etapes_confirmees, ...historique } = donnees ?? {};
       y = renderGenericContent(doc, historique, y, margin, pw);
-      y = renderCasesCocheesBienvenue(doc, { b2_vierge, parcours_chauffeur_ack, regles_supplementaires, etapes_confirmees }, y, margin, pw);
+      y = renderCasesCocheesBienvenue(doc, { b2_vierge, parcours_chauffeur_ack, engagements_resultats, regles_supplementaires, etapes_confirmees }, y, margin, pw);
       if (engagements_elearning?.version === 1) {
         y = renderSectionHeader(doc, 'VOTRE FORMATION E-LEARNING', y, margin, pw);
         doc.setFont('helvetica', 'normal');

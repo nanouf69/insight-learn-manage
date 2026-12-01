@@ -28,6 +28,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { generateRecapitulatifPDF } from "@/lib/pdf/recapitulatif-inscription";
 import { supabase } from "@/integrations/supabase/client";
+import { ENGAGEMENTS_RESULTATS_TEXTES, engagementsResultatsOk, figerEngagementsResultats } from "@/lib/bienvenueEngagementsResultats";
 import parcoursChauffeurImg from "@/assets/parcours-chauffeur-vtc-taxi.png.asset.json";
 import type { Database } from "@/integrations/supabase/types";
 import { callOnboardingInvitation } from '@/lib/onboardingInvitation';
@@ -95,6 +96,8 @@ export default function Step12() {
   const [identifiantCma, setIdentifiantCma] = useState(() => localStorage.getItem('onboarding_identifiant_cma') || '');
   const [b2Vierge, setB2Vierge] = useState(false);
   const [parcoursAck, setParcoursAck] = useState(false);
+  const [resultatsAck, setResultatsAck] = useState<boolean[]>(() => ENGAGEMENTS_RESULTATS_TEXTES.map(() => false));
+  const resultatsOk = engagementsResultatsOk(resultatsAck);
   const [signature, setSignature] = useState('');
   const [dossierAcces, setDossierAcces] = useState<AccesBienvenue | null>(null);
   const [lectureAcces, setLectureAcces] = useState<'chargement' | 'ok' | 'erreur'>('chargement');
@@ -244,6 +247,7 @@ export default function Step12() {
       engagementsElearning: dossierAcces && estBienvenueElearning(dossierAcces)
         ? engagementsBienvenue(dossierAcces, accesAck, pratiqueAck) : undefined,
       reglesSupplementaires: reglesFigeesRef.current,
+      engagementsResultats: figerEngagementsResultats(resultatsAck),
     };
   };
 
@@ -301,6 +305,10 @@ export default function Step12() {
     }
     if (!engagementsOk) {
       toast.error('Veuillez vérifier vos dates d’accès et confirmer les deux engagements e-learning avant de finaliser.');
+      return;
+    }
+      if (!resultatsOk) {
+      toast.error("Veuillez cocher les deux cases concernant les résultats de l'examen théorique avant de signer.");
       return;
     }
       if (!parcoursAck) {
@@ -408,6 +416,7 @@ export default function Step12() {
             lieu_examen: selectedExamFinal?.lieu || '',
             b2_vierge: b2Vierge,
             parcours_chauffeur_ack: parcoursAck,
+            engagements_resultats: figerEngagementsResultats(resultatsAck),
             ...(reglesFigeesRef.current ? { regles_supplementaires: reglesFigeesRef.current } : {}),
             ...(buildRecapData().engagementsElearning ? { engagements_elearning: buildRecapData().engagementsElearning } : {}),
             etapes_confirmees: {
@@ -766,6 +775,30 @@ export default function Step12() {
             </div>
           </div>
 
+          {/* Engagements après l'examen théorique */}
+          <div className={`border rounded-xl p-5 mb-6 ${resultatsOk ? 'border-green-200 bg-green-50' : 'border-blue-200 bg-blue-50'}`}>
+            <div className="flex items-center gap-3 mb-4">
+              <Clock className="w-5 h-5 text-blue-500" />
+              <h3 className="font-semibold text-gray-900">
+                Après les résultats de l'examen théorique <span className="text-red-500">*</span>
+              </h3>
+            </div>
+            <div className="space-y-4">
+              {ENGAGEMENTS_RESULTATS_TEXTES.map((texte, i) => (
+                <div key={i} className="flex items-start gap-3">
+                  <Checkbox
+                    id={`resultats-ack-${i}`}
+                    checked={resultatsAck[i]}
+                    onCheckedChange={(checked) => setResultatsAck((prev) => prev.map((v, j) => (j === i ? checked === true : v)))}
+                    disabled={isSubmitted}
+                    className="mt-0.5"
+                  />
+                  <Label htmlFor={`resultats-ack-${i}`} className="text-gray-700 cursor-pointer leading-relaxed">{texte}</Label>
+                </div>
+              ))}
+            </div>
+          </div>
+
           {/* Confirmation B2 vierge */}
           <div className={`border rounded-xl p-5 mb-6 ${!b2Vierge && isSubmitted === false ? 'border-gray-200 bg-amber-50' : b2Vierge ? 'border-green-200 bg-green-50' : 'border-gray-200'}`}>
             <div className="flex items-center gap-3 mb-4">
@@ -796,11 +829,11 @@ export default function Step12() {
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-6">
             <button
               onClick={handleSubmit}
-              disabled={isSubmitting || isSubmitted || !engagementsOk || !reglesOk || !b2Vierge || !parcoursAck || !signature || !motDePasseCma.trim() || !identifiantCma.trim()}
+              disabled={isSubmitting || isSubmitted || !engagementsOk || !reglesOk || !resultatsOk || !b2Vierge || !parcoursAck || !signature || !motDePasseCma.trim() || !identifiantCma.trim()}
               className={`inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl font-medium text-lg transition-colors ${
                 isSubmitted 
                   ? "bg-green-500 text-white cursor-default" 
-                  : (engagementsOk && b2Vierge && parcoursAck && signature && motDePasseCma.trim() && identifiantCma.trim())
+                  : (engagementsOk && resultatsOk && b2Vierge && parcoursAck && signature && motDePasseCma.trim() && identifiantCma.trim())
                     ? "bg-blue-600 hover:bg-blue-700 text-white"
                     : "bg-gray-300 text-gray-500 cursor-not-allowed"
               }`}
@@ -838,14 +871,6 @@ export default function Step12() {
           </div>
 
           <div className="space-y-4">
-            <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 flex items-start gap-3">
-              <Clock className="w-5 h-5 text-blue-500 flex-shrink-0 mt-0.5" />
-              <p className="text-blue-700 text-sm">
-                <strong>En cas de réussite à l'épreuve d'admissibilité :</strong> Merci de nous contacter dans les 48h après la réception des résultats 
-                pour garantir un véhicule pour le passage à l'épreuve pratique.
-              </p>
-            </div>
-
             <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 flex items-start gap-3">
               <Clock className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
               <p className="text-gray-600 text-sm">

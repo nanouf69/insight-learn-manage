@@ -1,3 +1,4 @@
+import type { EngagementsResultats } from '@/lib/bienvenueEngagementsResultats';
 import type { ReglesConfirmees } from '@/lib/bienvenueRegles';
 import jsPDF from 'jspdf';
 import { ALL_DATES_EXAMEN_THEORIQUE } from '@/lib/examDatesConfig';
@@ -31,6 +32,7 @@ interface RecapitulatifData {
   contactSiDeplaceAck?: boolean;
   engagementsElearning?: EngagementsBienvenue;
   reglesSupplementaires?: ReglesConfirmees;
+  engagementsResultats?: EngagementsResultats;
 }
 
 
@@ -311,6 +313,33 @@ export function generateRecapitulatifPDF(data: RecapitulatifData, options?: { re
         yPos += 6;
       }
       yPos += 6;
+    }
+  }
+
+  if (data.engagementsResultats && data.engagementsResultats.cases.length > 0) {
+    const er = data.engagementsResultats;
+    doc.addPage();
+    yPos = 25;
+    doc.setTextColor(0, 0, 0);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(14);
+    doc.text("APRÈS LES RÉSULTATS DE L'EXAMEN THÉORIQUE", margin, yPos);
+    yPos += 8;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.setTextColor(80, 80, 80);
+    const dateEr = new Date(er.confirme_le).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'long', timeStyle: 'short' });
+    doc.text(`Version ${er.version} — confirmé le ${dateEr}`, margin, yPos);
+    yPos += 10;
+    doc.setTextColor(0, 0, 0);
+    doc.setFontSize(11);
+    for (const c of er.cases) {
+      for (const line of doc.splitTextToSize(`${c.coche ? '[X]' : '[ ]'} ${c.texte}`, pageWidth - 2 * margin) as string[]) {
+        if (yPos > pageH - 35) { doc.addPage(); yPos = 25; }
+        doc.text(line, margin, yPos);
+        yPos += 6;
+      }
+      yPos += 4;
     }
   }
 
