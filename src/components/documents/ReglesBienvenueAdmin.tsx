@@ -119,6 +119,22 @@ export function ReglesBienvenueAdmin() {
           {apercu.length > 0 && <p className="text-xs text-muted-foreground">Cases obligatoires, non précochées : l’envoi du dossier reste bloqué tant qu’elles ne sont pas toutes cochées.</p>}
         </CardContent>
       </Card>
+      <Card className="lg:col-span-2">
+        <CardHeader><CardTitle>Les 12 étapes du dossier de bienvenue</CardTitle></CardHeader>
+        <CardContent>
+          <ol className="grid gap-3 grid-cols-2 md:grid-cols-4 lg:grid-cols-6">
+            {ETAPES_BIENVENUE.map((e, i) => (
+              <li key={e} className="rounded-xl border p-3 text-center">
+                <div className="w-8 h-8 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center mx-auto mb-1">{i + 1}</div>
+                <span className="text-sm">{e}</span>
+              </li>
+            ))}
+          </ol>
+          <p className="text-xs text-muted-foreground mt-3">Les règles supplémentaires ci-dessus s’affichent à l’étape 12 (Confirmation), avant la signature.</p>
+        </CardContent>
+      </Card>
     </div>
   );
 }
+
+const ETAPES_BIENVENUE = ["Documents requis", "Inscription CMA", "Département", "Type d'épreuve", "Date d'examen", "Formulaire", "Mot de passe", "Validation email", "Activer compte", "Documents CMA", "Numéro dossier", "Confirmation"];
