@@ -1,6 +1,7 @@
 import type { EngagementsResultats } from '@/lib/bienvenueEngagementsResultats';
 import type { ReglesConfirmees } from '@/lib/bienvenueRegles';
 import jsPDF from 'jspdf';
+import { lignesInstantaneBienvenue, type InstantaneBienvenue } from '@/lib/bienvenueInstantane';
 import { ALL_DATES_EXAMEN_THEORIQUE } from '@/lib/examDatesConfig';
 import { parseFrenchDate } from '@/lib/filterPastDates';
 import { lignesEngagementsBienvenue, type EngagementsBienvenue } from '@/lib/bienvenueElearning';
@@ -33,6 +34,7 @@ interface RecapitulatifData {
   engagementsElearning?: EngagementsBienvenue;
   reglesSupplementaires?: ReglesConfirmees;
   engagementsResultats?: EngagementsResultats;
+  instantane?: InstantaneBienvenue;
 }
 
 
@@ -368,6 +370,26 @@ export function generateRecapitulatifPDF(data: RecapitulatifData, options?: { re
         yPos += 6;
       }
       yPos += 4;
+    }
+  }
+
+  if (data.instantane) {
+    doc.addPage();
+    yPos = 25;
+    doc.setTextColor(0, 0, 0);
+    doc.setFontSize(13);
+    doc.setFont('helvetica', 'bold');
+    doc.text('RÉCAPITULATIF DE VALIDATION', margin, yPos);
+    yPos += 8;
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'normal');
+    const ph = doc.internal.pageSize.getHeight();
+    for (const t of lignesInstantaneBienvenue(data.instantane)) {
+      for (const line of doc.splitTextToSize(t, pageWidth - 2 * margin)) {
+        if (yPos > ph - 30) { doc.addPage(); yPos = 20; }
+        doc.text(line, margin, yPos); yPos += 4.6;
+      }
+      yPos += 2;
     }
   }
 

@@ -28,6 +28,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { generateRecapitulatifPDF } from "@/lib/pdf/recapitulatif-inscription";
 import { supabase } from "@/integrations/supabase/client";
+import { construireInstantaneBienvenue, type InstantaneBienvenue } from "@/lib/bienvenueInstantane";
+import { lignesEngagementsBienvenue } from "@/lib/bienvenueElearning";
 import { ENGAGEMENTS_RESULTATS_TEXTES, engagementsResultatsOk, figerEngagementsResultats } from "@/lib/bienvenueEngagementsResultats";
 import parcoursChauffeurImg from "@/assets/parcours-chauffeur-vtc-taxi.png.asset.json";
 import type { Database } from "@/integrations/supabase/types";
@@ -98,6 +100,7 @@ export default function Step12() {
   const [identifiantCma, setIdentifiantCma] = useState(() => localStorage.getItem('onboarding_identifiant_cma') || '');
   const [b2Vierge, setB2Vierge] = useState(false);
   const [parcoursAck, setParcoursAck] = useState(false);
+  const instantaneEngagementsRef = useRef<ReturnType<typeof figerEngagementsResultats> | null>(null);
   const [resultatsAck, setResultatsAck] = useState<boolean[]>(() => ENGAGEMENTS_RESULTATS_TEXTES.map(() => false));
   const resultatsOk = engagementsResultatsOk(resultatsAck);
   const [signature, setSignature] = useState('');
@@ -230,7 +233,7 @@ export default function Step12() {
     return type ? type.label : value;
   };
 
-  const buildRecapData = (emailFinal: string = email) => {
+  const buildRecapData = (emailFinal: string = email, instantane?: InstantaneBienvenue) => {
     const selectedExam = datesExamenTheorique.find(e => e.value === dateExamen);
     const responsableContactCentre = localStorage.getItem('onboarding_responsable_contact_centre') === 'true';
     const mobiliteTaxiAck = localStorage.getItem('onboarding_mobilite_taxi_ack') === 'true';
@@ -255,7 +258,8 @@ export default function Step12() {
       engagementsElearning: dossierAcces && estBienvenueElearning(dossierAcces)
         ? engagementsBienvenue(dossierAcces, accesAck, pratiqueAck) : undefined,
       reglesSupplementaires: reglesFigeesRef.current,
-      engagementsResultats: figerEngagementsResultats(resultatsAck),
+      engagementsResultats: instantaneEngagementsRef.current ?? figerEngagementsResultats(resultatsAck),
+      instantane,
     };
   };
 
@@ -388,7 +392,38 @@ export default function Step12() {
         setIsSubmitting(false);
         return;
       }
-      const emailConfirmation = { adresse: emailFinal, ancienne_adresse: emailAncienne || null, confirmee_le: new Date().toISOString() };
+      // Un seul instant réel de validation pour tout le dossier (cases, signature, e-mail).
+      const valideLe = new Date();
+      const emailConfirmation = { adresse: emailFinal, ancienne_adresse: emailAncienne || null, confirmee_le: valideLe.toISOString() };
+      const engagementsResultatsFiges = figerEngagementsResultats(resultatsAck, valideLe);
+      instantaneEngagementsRef.current = engagementsResultatsFiges;
+      const lsBool = (k: string) => { const v = localStorage.getItem(k); return v === null ? undefined : v === 'true'; };
+      const etapesConfirmees = {
+        etape_3_departement: localStorage.getItem('onboarding_step3_confirmed') === 'true',
+        etape_4_type_epreuve: localStorage.getItem('onboarding_step4_confirmed') === 'true',
+        etape_5_date_examen: localStorage.getItem('onboarding_step5_confirmed') === 'true',
+        etape_6_formulaire: localStorage.getItem('onboarding_step6_confirmed') === 'true',
+        etape_7_mot_de_passe: localStorage.getItem('onboarding_step7_confirmed') === 'true',
+        etape_8_email_validation: localStorage.getItem('onboarding_step8_confirmed') === 'true',
+        etape_9_activation_compte: localStorage.getItem('onboarding_step9_confirmed') === 'true',
+        etape_10_documents: localStorage.getItem('onboarding_step10_confirmed') === 'true',
+      };
+      const engagementsElearningFiges = buildRecapData(emailFinal).engagementsElearning;
+      const instantane = construireInstantaneBienvenue({
+        valideLe: valideLe.toISOString(),
+        isTaxi: typeExamen.startsWith('taxi'),
+        responsableContactCentre: lsBool('onboarding_responsable_contact_centre'),
+        contactSiDeplaceAck: lsBool('onboarding_contact_si_deplace_ack'),
+        mobiliteTaxiAck: lsBool('onboarding_mobilite_taxi_ack'),
+        etapes: etapesConfirmees,
+        parcoursAck,
+        b2Vierge,
+        engagementsResultats: engagementsResultatsFiges,
+        reglesSupplementaires: reglesFigeesRef.current ?? null,
+        engagementsElearningLignes: engagementsElearningFiges ? lignesEngagementsBienvenue(engagementsElearningFiges) : undefined,
+        signaturePresente: !!signature,
+        email: emailConfirmation,
+      });
 
       // Get the lieu from the selected exam date
       const selectedExam = datesExamenTheorique.find(e => e.value === dateExamen);
@@ -421,7 +456,7 @@ export default function Step12() {
 
       let recapSaved = true;
       try {
-        await persistRecapDocument(apprenantId, buildRecapData(emailFinal));
+        await persistRecapDocument(apprenantId, buildRecapData(emailFinal, instantane));
       } catch (recapError) {
         recapSaved = false;
         console.error('Erreur sauvegarde auto du récapitulatif:', recapError);
@@ -451,20 +486,15 @@ export default function Step12() {
             lieu_examen: selectedExamFinal?.lieu || '',
             b2_vierge: b2Vierge,
             parcours_chauffeur_ack: parcoursAck,
-            engagements_resultats: figerEngagementsResultats(resultatsAck),
+            engagements_resultats: engagementsResultatsFiges,
             ...(reglesFigeesRef.current ? { regles_supplementaires: reglesFigeesRef.current } : {}),
-            ...(buildRecapData().engagementsElearning ? { engagements_elearning: buildRecapData().engagementsElearning } : {}),
-            etapes_confirmees: {
-              etape_3_departement: localStorage.getItem('onboarding_step3_confirmed') === 'true',
-              etape_4_type_epreuve: localStorage.getItem('onboarding_step4_confirmed') === 'true',
-              etape_5_date_examen: localStorage.getItem('onboarding_step5_confirmed') === 'true',
-              etape_6_formulaire: localStorage.getItem('onboarding_step6_confirmed') === 'true',
-              etape_7_mot_de_passe: localStorage.getItem('onboarding_step7_confirmed') === 'true',
-              etape_8_email_validation: localStorage.getItem('onboarding_step8_confirmed') === 'true',
-              etape_9_activation_compte: localStorage.getItem('onboarding_step9_confirmed') === 'true',
-              etape_10_documents: localStorage.getItem('onboarding_step10_confirmed') === 'true',
-            },
-            date_completion: new Date().toISOString(),
+            ...(engagementsElearningFiges ? { engagements_elearning: engagementsElearningFiges } : {}),
+            etapes_confirmees: etapesConfirmees,
+            responsable_contact_centre: instantane.cases.find((c) => c.cle === 'responsable_contact_centre')?.coche === true,
+            contact_si_deplace_ack: instantane.cases.find((c) => c.cle === 'contact_si_deplace')?.coche === true,
+            ...(typeExamen.startsWith('taxi') ? { mobilite_taxi_ack: instantane.cases.find((c) => c.cle === 'mobilite_taxi')?.coche === true } : {}),
+            instantane_validation: instantane,
+            date_completion: valideLe.toISOString(),
             signature,
           },
         });

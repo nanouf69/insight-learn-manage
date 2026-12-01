@@ -1,3 +1,4 @@
+import { estInstantaneBienvenue, lignesInstantaneBienvenue } from '@/lib/bienvenueInstantane';
 import jsPDF from 'jspdf';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
@@ -578,7 +579,21 @@ function renderCasesCocheesBienvenue(doc: jsPDF, d: any, y: number, margin: numb
 function renderDocContent(doc: jsPDF, typeDocument: string, donnees: any, y: number, margin: number, pw: number): number {
   switch (typeDocument) {
     case 'dossier-bienvenue': {
-      const { engagements_elearning, b2_vierge, parcours_chauffeur_ack, engagements_resultats, regles_supplementaires, etapes_confirmees, ...historique } = donnees ?? {};
+      const { instantane_validation, responsable_contact_centre, contact_si_deplace_ack, mobilite_taxi_ack, email_contact_confirme, ...reste } = donnees ?? {};
+      if (estInstantaneBienvenue(instantane_validation)) {
+        // Dossier récent : l'instantané figé fait foi (aucun doublon avec les anciens champs).
+        const { engagements_elearning: _e, b2_vierge: _b, parcours_chauffeur_ack: _p, engagements_resultats: _r, regles_supplementaires: _s, etapes_confirmees: _t, ...hist } = reste;
+        y = renderGenericContent(doc, hist, y, margin, pw);
+        y = renderSectionHeader(doc, 'INSTANTANE DE VALIDATION - CASES COCHEES ET TEXTES ACCEPTES', y, margin, pw);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(30, 30, 30);
+        for (const t of lignesInstantaneBienvenue(instantane_validation)) {
+          for (const line of doc.splitTextToSize(t, pw - margin * 2 - 12)) { y = ensureSpace(doc, y, 6); doc.text(line, margin + 6, y); y += 4.8; }
+          y += 2;
+        }
+        return y;
+      }
+      const ancien = { ...reste, ...(email_contact_confirme !== undefined ? { email_contact_confirme } : {}), ...(responsable_contact_centre !== undefined ? { responsable_contact_centre } : {}), ...(contact_si_deplace_ack !== undefined ? { contact_si_deplace_ack } : {}), ...(mobilite_taxi_ack !== undefined ? { mobilite_taxi_ack } : {}) };
+      const { engagements_elearning, b2_vierge, parcours_chauffeur_ack, engagements_resultats, regles_supplementaires, etapes_confirmees, ...historique } = ancien ?? {};
       y = renderGenericContent(doc, historique, y, margin, pw);
       y = renderCasesCocheesBienvenue(doc, { b2_vierge, parcours_chauffeur_ack, engagements_resultats, regles_supplementaires, etapes_confirmees }, y, margin, pw);
       if (engagements_elearning?.version === 1) {
