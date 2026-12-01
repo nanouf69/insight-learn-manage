@@ -14,7 +14,7 @@ export default function Step4() {
   };
 
   return (
-    <OnboardingLayout currentStep={4} totalSteps={11} title="Type d'épreuve">
+    <OnboardingLayout currentStep={4} totalSteps={12} title="Type d'épreuve">
       <div className="space-y-8">
         <div className="bg-white border border-gray-200 rounded-2xl p-6 lg:p-8">
           <div className="mb-6">

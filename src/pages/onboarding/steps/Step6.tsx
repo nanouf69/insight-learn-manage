@@ -13,7 +13,7 @@ export default function Step6() {
   };
 
   return (
-    <OnboardingLayout currentStep={6} totalSteps={11} title="Remplissez le formulaire">
+    <OnboardingLayout currentStep={6} totalSteps={12} title="Remplissez le formulaire">
       <div className="space-y-8">
         <div className="bg-white border border-gray-200 rounded-2xl p-6 lg:p-8">
           <div className="bg-red-50 border-2 border-red-500 rounded-xl p-4 mb-6">

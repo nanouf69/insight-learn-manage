@@ -13,7 +13,7 @@ export default function Step3() {
   };
 
   return (
-    <OnboardingLayout currentStep={3} totalSteps={11} title="Choix du département d'exercice">
+    <OnboardingLayout currentStep={3} totalSteps={12} title="Choix du département d'exercice">
       <div className="space-y-8">
         <div className="bg-white border border-gray-200 rounded-2xl p-6 lg:p-8">
           <div className="bg-red-50 border border-red-200 rounded-xl p-4 mb-6 flex items-start gap-3">

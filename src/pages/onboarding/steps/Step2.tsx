@@ -35,7 +35,7 @@ export default function Step2() {
   };
 
   return (
-    <OnboardingLayout currentStep={2} totalSteps={11} title="Inscription sur la plateforme CMA">
+    <OnboardingLayout currentStep={2} totalSteps={12} title="Inscription sur la plateforme CMA">
       <div className="space-y-8">
         <div className="bg-white border border-gray-200 rounded-2xl p-6 lg:p-8">
           <p className="text-gray-700 mb-6">

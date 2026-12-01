@@ -213,6 +213,37 @@ export default function OnboardingWelcome() {
             </p>
           </div>
 
+          {/* Vue d'ensemble des 12 étapes, visible dès l'accueil */}
+          <div className="mb-12">
+            <h2 className="text-2xl font-semibold mb-6 text-center">Les 12 étapes de votre inscription</h2>
+            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+              {[
+                "Documents requis",
+                "Inscription CMA",
+                "Département",
+                "Type d'épreuve",
+                "Date d'examen",
+                "Formulaire",
+                "Mot de passe",
+                "Validation email",
+                "Activer compte",
+                "Documents CMA",
+                "Numéro dossier",
+                "Confirmation",
+              ].map((step, index) => (
+                <div
+                  key={step}
+                  className="bg-white/5 border border-white/10 rounded-xl p-4 text-center hover:bg-white/10 transition-colors"
+                >
+                  <div className="w-10 h-10 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center font-bold mx-auto mb-2">
+                    {index + 1}
+                  </div>
+                  <span className="text-xs text-white/70">{step}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
           {/* Formulaire d'identification */}
           <div className="bg-white/10 border border-white/20 rounded-2xl p-6 lg:p-8 mb-12 max-w-xl mx-auto">
             <div className="flex items-center gap-3 mb-6">
@@ -361,35 +392,6 @@ export default function OnboardingWelcome() {
             </div>
           </div>
 
-          {/* Steps overview */}
-          <div className="mb-12">
-            <h2 className="text-2xl font-semibold mb-6 text-center">Les 11 étapes de votre inscription</h2>
-            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
-              {[
-                "Documents requis",
-                "Inscription CMA",
-                "Département",
-                "Type d'épreuve",
-                "Date d'examen",
-                "Formulaire",
-                "Mot de passe",
-                "Validation email",
-                "Activer compte",
-                "Documents CMA",
-                "Numéro dossier",
-              ].map((step, index) => (
-                <div 
-                  key={index}
-                  className="bg-white/5 border border-white/10 rounded-xl p-4 text-center hover:bg-white/10 transition-colors"
-                >
-                  <div className="w-10 h-10 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center font-bold mx-auto mb-2">
-                    {index + 1}
-                  </div>
-                  <span className="text-xs text-white/70">{step}</span>
-                </div>
-              ))}
-            </div>
-          </div>
         </div>
       </div>
 

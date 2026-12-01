@@ -268,7 +268,7 @@ export default function Step1() {
   const canProceed = hasNameInfo && identityConfirmed && allDocumentsValid && allQuestionsAnswered && !hasYesAnswer && !!justificatifMonthValid;
 
   return (
-    <OnboardingLayout currentStep={1} totalSteps={11} title="Confirmation d'identité et documents requis">
+    <OnboardingLayout currentStep={1} totalSteps={12} title="Confirmation d'identité et documents requis">
       <div className="space-y-6">
         {/* Confirmation d'identité */}
         <div className={`bg-white rounded-xl p-4 sm:p-5 border-2 ${

@@ -13,7 +13,7 @@ export default function Step9() {
   };
 
   return (
-    <OnboardingLayout currentStep={9} totalSteps={11} title="Activez votre compte">
+    <OnboardingLayout currentStep={9} totalSteps={12} title="Activez votre compte">
       <div className="space-y-8">
         <div className="bg-white border border-gray-200 rounded-2xl p-6 lg:p-8">
           <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6 flex items-start gap-3">

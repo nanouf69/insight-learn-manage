@@ -14,7 +14,7 @@ export default function Step8() {
   };
 
   return (
-    <OnboardingLayout currentStep={8} totalSteps={11} title="Validation de votre email">
+    <OnboardingLayout currentStep={8} totalSteps={12} title="Validation de votre email">
       <div className="space-y-8">
         <div className="bg-white border border-gray-200 rounded-2xl p-6 lg:p-8">
           <div className="bg-green-50 border border-green-200 rounded-xl p-4 mb-6 flex items-start gap-3">

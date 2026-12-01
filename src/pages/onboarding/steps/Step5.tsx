@@ -46,7 +46,7 @@ export default function Step5() {
   const canProceed = selectedExamId && confirmed;
 
   return (
-    <OnboardingLayout currentStep={5} totalSteps={11} title="Choisissez la date d'examen">
+    <OnboardingLayout currentStep={5} totalSteps={12} title="Choisissez la date d'examen">
       <div className="space-y-8">
         <div className="bg-white border border-gray-200 rounded-2xl p-6 lg:p-8">
           <div className="bg-red-50 border border-red-200 rounded-xl p-4 mb-6 flex items-start gap-3">

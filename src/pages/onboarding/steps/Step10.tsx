@@ -14,7 +14,7 @@ export default function Step10() {
   };
 
   return (
-    <OnboardingLayout currentStep={10} totalSteps={11} title="Insérez vos documents">
+    <OnboardingLayout currentStep={10} totalSteps={12} title="Insérez vos documents">
       <div className="space-y-8">
         <div className="bg-white border border-gray-200 rounded-2xl p-6 lg:p-8">
           <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6 flex items-start gap-3">

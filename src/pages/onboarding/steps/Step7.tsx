@@ -71,7 +71,7 @@ export default function Step7() {
   const canProceed = identifiant.trim().length > 0 && password.trim().length > 0 && confirmed;
 
   return (
-    <OnboardingLayout currentStep={7} totalSteps={11} title="Créez votre mot de passe">
+    <OnboardingLayout currentStep={7} totalSteps={12} title="Créez votre mot de passe">
       <div className="space-y-8">
         <div className="bg-white border border-gray-200 rounded-2xl p-6 lg:p-8">
           <div className="bg-red-50 border-2 border-red-500 rounded-xl p-4 mb-6">
