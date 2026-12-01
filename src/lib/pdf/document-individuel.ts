@@ -529,12 +529,51 @@ function renderCGV(doc: jsPDF, donnees: any, y: number, margin: number, pw: numb
   return y;
 }
 
+const ETAPES_BIENVENUE_LIBELLES: Record<string, string> = {
+  etape_3_departement: "Etape 3 - Departement d'examen confirme",
+  etape_4_type_epreuve: "Etape 4 - Type d'epreuve confirme",
+  etape_5_date_examen: "Etape 5 - Date d'examen confirmee",
+  etape_6_formulaire: 'Etape 6 - Formulaire CMA rempli',
+  etape_7_mot_de_passe: 'Etape 7 - Mot de passe cree',
+  etape_8_email_validation: "Etape 8 - E-mail de validation recu",
+  etape_9_activation_compte: 'Etape 9 - Compte active',
+  etape_10_documents: 'Etape 10 - Documents deposes',
+};
+
+/** Liste fidèle des cases enregistrées au moment de la signature ; une valeur absente n'est jamais présentée comme cochée. */
+function renderCasesCocheesBienvenue(doc: jsPDF, d: any, y: number, margin: number, pw: number): number {
+  const lignes: string[] = [];
+  const box = (v: unknown) => (v === true ? '[X]' : '[ ]');
+  if (d.parcours_chauffeur_ack !== undefined) lignes.push(`${box(d.parcours_chauffeur_ack)} J'ai bien pris en compte le parcours pour devenir chauffeur Taxi ou VTC.`);
+  if (d.b2_vierge !== undefined) lignes.push(`${box(d.b2_vierge)} Je confirme que mon casier judiciaire (B2) est vierge et ne comporte aucune condamnation incompatible avec l'exercice de la profession de conducteur VTC/Taxi.`);
+  const regles = Array.isArray(d.regles_supplementaires?.regles) ? d.regles_supplementaires.regles : [];
+  for (const r of regles) if (r && typeof r.texte === 'string') lignes.push(`${box(r.coche)} ${r.texte}`);
+  if (d.etapes_confirmees && typeof d.etapes_confirmees === 'object') {
+    for (const [k, v] of Object.entries(d.etapes_confirmees)) lignes.push(`${box(v)} ${ETAPES_BIENVENUE_LIBELLES[k] ?? getLabel(k)}`);
+  }
+  if (lignes.length === 0) return y;
+  y = renderSectionHeader(doc, 'CASES COCHEES AVANT SIGNATURE', y, margin, pw);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(30, 30, 30);
+  for (const t of lignes) {
+    for (const line of doc.splitTextToSize(t, pw - margin * 2 - 12)) { y = ensureSpace(doc, y, 6); doc.text(line, margin + 6, y); y += 4.8; }
+    y += 2;
+  }
+  if (regles.length && d.regles_supplementaires?.version) {
+    y = ensureSpace(doc, y, 6); doc.setFontSize(7); doc.setTextColor(110, 110, 110);
+    doc.text(`Regles supplementaires : version ${d.regles_supplementaires.version}`, margin + 6, y); y += 6;
+  }
+  return y + 2;
+}
+
 // ---- Dispatch ----
 function renderDocContent(doc: jsPDF, typeDocument: string, donnees: any, y: number, margin: number, pw: number): number {
   switch (typeDocument) {
     case 'dossier-bienvenue': {
-      const { engagements_elearning, ...historique } = donnees ?? {};
+      const { engagements_elearning, b2_vierge, parcours_chauffeur_ack, regles_supplementaires, etapes_confirmees, ...historique } = donnees ?? {};
       y = renderGenericContent(doc, historique, y, margin, pw);
+      y = renderCasesCocheesBienvenue(doc, { b2_vierge, parcours_chauffeur_ack, regles_supplementaires, etapes_confirmees }, y, margin, pw);
       if (engagements_elearning?.version === 1) {
         y = renderSectionHeader(doc, 'VOTRE FORMATION E-LEARNING', y, margin, pw);
         doc.setFont('helvetica', 'normal');
