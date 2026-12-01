@@ -11063,6 +11063,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      bienvenue_regles_version_courante: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       bilan_alignment_canonical: { Args: { q: Json }; Returns: Json }
       bilan_alignment_future: { Args: { q: Json }; Returns: Json }
       bilan_alignment_set_questions: {
