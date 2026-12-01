@@ -18,6 +18,7 @@ import {
 import { sourcesForIndicateur, type CrmSourceItem } from "@/lib/qualiopi/crm-sources";
 import { PreuveFormDialog } from "./PreuveFormDialog";
 import { AdaptationsIndicateur6 } from "./AdaptationsIndicateur6";
+import { EvaluationDirigeantI21 } from "./EvaluationDirigeantI21";
 import { estEmploiDuTemps, joindreOriginal } from "./indicateur6";
 import { configOriginalRecu, joindreOriginalRecu } from "./originauxRecus";
 
@@ -230,6 +231,7 @@ export function IndicateurDialog({ indicateur, etat, preuves, onOpenChange, onCh
               ))}
 
               {indicateur.numero === 6 && <AdaptationsIndicateur6 />}
+              {indicateur.numero === 21 && <EvaluationDirigeantI21 onChanged={onChanged} />}
 
               {archivees.length > 0 && (
                 <div className="pt-2">
