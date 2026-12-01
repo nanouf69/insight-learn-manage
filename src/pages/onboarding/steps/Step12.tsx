@@ -803,6 +803,9 @@ export default function Step12() {
                 Après les résultats de l'examen théorique <span className="text-red-500">*</span>
               </h3>
             </div>
+            <p className="mb-4 rounded-lg border border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-600">
+              Attention : la Chambre des Métiers et de l'Artisanat gère les examens et peut publier les résultats avant la date convenue. Vérifiez régulièrement vos mails.
+            </p>
             <div className="space-y-4">
               {ENGAGEMENTS_RESULTATS_TEXTES.map((texte, i) => (
                 <div key={i} className="flex items-start gap-3">
