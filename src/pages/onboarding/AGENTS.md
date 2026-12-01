@@ -1,0 +1,2 @@
+# Onboarding (dossier de bienvenue)
+- Welcome-dossier extra rules: append-only bienvenue_regles_versions (admin RPC bienvenue_regles_publier with CAS + readback), per-learner checks only via onboarding-invitation token actions; Step12 blocks submit on stale/unverified version and freezes version/rules/date into the PDF and dossier data; why: finalized dossiers never change and learners only touch their own answers.

@@ -29,6 +29,7 @@ import { EmailTemplatesEditor } from "./EmailTemplatesEditor";
 import { BulkDownloadDialog } from "./BulkDownloadDialog";
 import { DocumentsASigner } from "./DocumentsASigner";
 import { DocumentAdminElements } from "./DocumentAdminElements";
+import { ReglesBienvenueAdmin } from "./ReglesBienvenueAdmin";
 
 
 const documents = [
@@ -134,8 +135,15 @@ export function DocumentsList() {
           <TabsTrigger value="signature-tampon" className="gap-2">
             <Stamp className="h-4 w-4" /> Ma signature / tampon
           </TabsTrigger>
+          <TabsTrigger value="bienvenue" className="gap-2">
+            <FileCheck className="h-4 w-4" /> Document de bienvenue
+          </TabsTrigger>
 
         </TabsList>
+
+        <TabsContent value="bienvenue" className="mt-4">
+          <ReglesBienvenueAdmin />
+        </TabsContent>
 
         <TabsContent value="documents" className="space-y-6 mt-4">
           {/* Actions Bar */}

@@ -567,6 +567,45 @@ Deno.serve(async (req) => {
       return json({ url: signed.signedUrl });
     }
 
+    // ---------- PUBLIC (jeton personnel) : règles supplémentaires du dossier de bienvenue ----------
+    // Lecture de la version courante + cases de CET apprenant ; écriture d'une case seulement
+    // pour la version courante et une règle active de cette version. Jamais d'autre dossier.
+    if (action === "bienvenue_regles_etat" || action === "bienvenue_regles_cocher") {
+      const apprenantId = typeof body?.apprenant_id === "string" ? body.apprenant_id : "";
+      const sessionToken = typeof body?.session_token === "string" ? body.session_token : "";
+      if (!apprenantId || !(await verifySessionToken(apprenantId, sessionToken))) {
+        return json({ error: "Session d'inscription expirée." }, 403);
+      }
+      const { data: courante, error: vErr } = await supabase.from("bienvenue_regles_versions")
+        .select("id, version, regles, created_at").order("version", { ascending: false }).limit(1).maybeSingle();
+      if (vErr) return json({ error: "Lecture des règles indisponible." }, 500);
+      if (action === "bienvenue_regles_cocher") {
+        const versionId = typeof body?.version_id === "string" ? body.version_id : "";
+        const regleId = typeof body?.regle_id === "string" ? body.regle_id : "";
+        const coche = body?.coche === true;
+        if (!courante || courante.id !== versionId) {
+          return json({ error: "Les règles ont changé. Veuillez relire les nouvelles règles.", code: "version_perimee" }, 409);
+        }
+        const regles = Array.isArray(courante.regles) ? courante.regles as Array<Record<string, unknown>> : [];
+        if (!regles.some((r) => r?.id === regleId && r?.actif === true)) {
+          return json({ error: "Règle inconnue." }, 400);
+        }
+        const { error: wErr } = await supabase.from("bienvenue_regles_reponses").upsert(
+          { apprenant_id: apprenantId, version_id: versionId, regle_id: regleId, coche, updated_at: new Date().toISOString() },
+          { onConflict: "apprenant_id,version_id,regle_id" },
+        );
+        if (wErr) return json({ error: "Enregistrement impossible. Réessayez." }, 500);
+      }
+      let reponses: Array<{ regle_id: string; coche: boolean; updated_at: string }> = [];
+      if (courante) {
+        const { data: rows, error: rErr } = await supabase.from("bienvenue_regles_reponses")
+          .select("regle_id, coche, updated_at").eq("apprenant_id", apprenantId).eq("version_id", courante.id);
+        if (rErr) return json({ error: "Lecture des réponses indisponible." }, 500);
+        reponses = rows ?? [];
+      }
+      return json({ version: courante ?? null, reponses });
+    }
+
     return json({ error: "Action inconnue" }, 400);
   } catch (err) {
     console.error("onboarding-invitation", err);

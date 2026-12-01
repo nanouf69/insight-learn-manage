@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { uploadInscriptionDocument } from "@/lib/documentUpload";
 import { filterFutureExamValues } from "@/lib/filterPastDates";
 import { Link, useNavigate } from "react-router-dom";
@@ -32,6 +32,8 @@ import parcoursChauffeurImg from "@/assets/parcours-chauffeur-vtc-taxi.png.asset
 import type { Database } from "@/integrations/supabase/types";
 import { callOnboardingInvitation } from '@/lib/onboardingInvitation';
 import { EngagementsElearning } from '@/components/onboarding/EngagementsElearning';
+import { ReglesBienvenueSupplementaires, type EtatReglesBienvenue } from '@/components/onboarding/ReglesBienvenueSupplementaires';
+import type { ReglesConfirmees } from '@/lib/bienvenueRegles';
 import { CLE_ENGAGEMENTS, estBienvenueElearning, engagementsBienvenue, peutConfirmerBienvenue, restaurerEngagements, type AccesBienvenue } from '@/lib/bienvenueElearning';
 
 // Dates centralisées
@@ -98,6 +100,9 @@ export default function Step12() {
   const [lectureAcces, setLectureAcces] = useState<'chargement' | 'ok' | 'erreur'>('chargement');
   const [accesAck, setAccesAck] = useState(false);
   const [pratiqueAck, setPratiqueAck] = useState(false);
+  const [reglesEtat, setReglesEtat] = useState<EtatReglesBienvenue | null>(null);
+  const reglesFigeesRef = useRef<ReglesConfirmees | undefined>(undefined);
+  const reglesOk = reglesEtat?.pret === true;
   const engagementsOk = lectureAcces === 'ok' && peutConfirmerBienvenue(dossierAcces, accesAck, pratiqueAck);
 
   useEffect(() => {
@@ -238,6 +243,7 @@ export default function Step12() {
       contactSiDeplaceAck,
       engagementsElearning: dossierAcces && estBienvenueElearning(dossierAcces)
         ? engagementsBienvenue(dossierAcces, accesAck, pratiqueAck) : undefined,
+      reglesSupplementaires: reglesFigeesRef.current,
     };
   };
 
@@ -289,6 +295,10 @@ export default function Step12() {
   };
 
   const handleSubmit = async () => {
+    if (!reglesEtat || !reglesOk) {
+      toast.error(reglesEtat?.blocage || 'Veuillez cocher toutes les règles obligatoires.');
+      return;
+    }
     if (!engagementsOk) {
       toast.error('Veuillez vérifier vos dates d’accès et confirmer les deux engagements e-learning avant de finaliser.');
       return;
@@ -319,6 +329,13 @@ export default function Step12() {
     }
 
     setIsSubmitting(true);
+
+    if (!(await reglesEtat.verifierAvantEnvoi())) {
+      toast.error('Les règles ont changé ou n’ont pas pu être vérifiées : relisez-les et confirmez-les avant l’envoi.');
+      setIsSubmitting(false);
+      return;
+    }
+    reglesFigeesRef.current = reglesEtat.figer();
 
     try {
       // Get the apprenant ID from localStorage
@@ -391,6 +408,7 @@ export default function Step12() {
             lieu_examen: selectedExamFinal?.lieu || '',
             b2_vierge: b2Vierge,
             parcours_chauffeur_ack: parcoursAck,
+            ...(reglesFigeesRef.current ? { regles_supplementaires: reglesFigeesRef.current } : {}),
             ...(buildRecapData().engagementsElearning ? { engagements_elearning: buildRecapData().engagementsElearning } : {}),
             etapes_confirmees: {
               etape_3_departement: localStorage.getItem('onboarding_step3_confirmed') === 'true',
@@ -772,12 +790,13 @@ export default function Step12() {
           {lectureAcces === 'chargement' && <p role="status" className="mb-6 text-muted-foreground">Lecture de votre formation et de vos dates d’accès…</p>}
           {lectureAcces === 'erreur' && <p role="alert" className="mb-6 text-destructive">Impossible de vérifier votre formation et vos dates d’accès. Merci de recharger la page ou de contacter le centre ; aucune date n’a été inventée.</p>}
           {dossierAcces && estBienvenueElearning(dossierAcces) && <EngagementsElearning dossier={dossierAcces} acces={accesAck} pratique={pratiqueAck} disabled={isSubmitted || isSubmitting} onChange={changeEngagements} />}
+          {!isSubmitted && <ReglesBienvenueSupplementaires onChange={setReglesEtat} />}
 
           {/* Boutons d'action */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-6">
             <button
               onClick={handleSubmit}
-              disabled={isSubmitting || isSubmitted || !engagementsOk || !b2Vierge || !parcoursAck || !signature || !motDePasseCma.trim() || !identifiantCma.trim()}
+              disabled={isSubmitting || isSubmitted || !engagementsOk || !reglesOk || !b2Vierge || !parcoursAck || !signature || !motDePasseCma.trim() || !identifiantCma.trim()}
               className={`inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl font-medium text-lg transition-colors ${
                 isSubmitted 
                   ? "bg-green-500 text-white cursor-default" 

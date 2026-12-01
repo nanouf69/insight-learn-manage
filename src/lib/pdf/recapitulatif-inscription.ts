@@ -1,3 +1,4 @@
+import type { ReglesConfirmees } from '@/lib/bienvenueRegles';
 import jsPDF from 'jspdf';
 import { ALL_DATES_EXAMEN_THEORIQUE } from '@/lib/examDatesConfig';
 import { parseFrenchDate } from '@/lib/filterPastDates';
@@ -29,6 +30,7 @@ interface RecapitulatifData {
   mobiliteTaxiAck?: boolean;
   contactSiDeplaceAck?: boolean;
   engagementsElearning?: EngagementsBienvenue;
+  reglesSupplementaires?: ReglesConfirmees;
 }
 
 
@@ -309,6 +311,34 @@ export function generateRecapitulatifPDF(data: RecapitulatifData, options?: { re
         yPos += 6;
       }
       yPos += 6;
+    }
+  }
+
+  if (data.reglesSupplementaires && data.reglesSupplementaires.regles.length > 0) {
+    const rs = data.reglesSupplementaires;
+    doc.addPage();
+    yPos = 25;
+    doc.setTextColor(0, 0, 0);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(14);
+    doc.text('RÈGLES DU DOSSIER DE BIENVENUE', margin, yPos);
+    yPos += 8;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.setTextColor(80, 80, 80);
+    const dateConf = new Date(rs.confirme_le).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'long', timeStyle: 'short' });
+    doc.text(`Version de configuration n° ${rs.version} — confirmé le ${dateConf}`, margin, yPos);
+    yPos += 10;
+    doc.setTextColor(0, 0, 0);
+    doc.setFontSize(11);
+    for (const regle of rs.regles) {
+      const lines: string[] = doc.splitTextToSize(`${regle.coche ? '[X]' : '[ ]'} ${regle.texte}`, pageWidth - 2 * margin);
+      for (const line of lines) {
+        if (yPos > pageH - 35) { doc.addPage(); yPos = 25; }
+        doc.text(line, margin, yPos);
+        yPos += 6;
+      }
+      yPos += 4;
     }
   }
 
