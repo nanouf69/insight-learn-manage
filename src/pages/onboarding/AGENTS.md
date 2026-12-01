@@ -1,2 +1,3 @@
 # Onboarding (dossier de bienvenue)
 - Welcome-dossier extra rules: append-only bienvenue_regles_versions (admin RPC bienvenue_regles_publier with CAS + readback), per-learner checks only via onboarding-invitation token actions; Step12 blocks submit on stale/unverified version and freezes version/rules/date into the PDF and dossier data; why: finalized dossiers never change and learners only touch their own answers.
+- Step12 contact email: learner confirms it explicitly (reset on edit); onboarding-invitation action confirmer_email_contact writes only apprenants.email of the token-bound dossier, refuses addresses used by another dossier (409, no merge) and never touches auth; why: no arbitrary public writes, duplicates or login changes.

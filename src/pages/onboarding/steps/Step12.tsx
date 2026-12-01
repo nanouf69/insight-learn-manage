@@ -31,6 +31,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { ENGAGEMENTS_RESULTATS_TEXTES, engagementsResultatsOk, figerEngagementsResultats } from "@/lib/bienvenueEngagementsResultats";
 import parcoursChauffeurImg from "@/assets/parcours-chauffeur-vtc-taxi.png.asset.json";
 import type { Database } from "@/integrations/supabase/types";
+
+const EMAIL_CONTACT_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 import { callOnboardingInvitation } from '@/lib/onboardingInvitation';
 import { EngagementsElearning } from '@/components/onboarding/EngagementsElearning';
 import { ReglesBienvenueSupplementaires, type EtatReglesBienvenue } from '@/components/onboarding/ReglesBienvenueSupplementaires';
@@ -99,6 +101,12 @@ export default function Step12() {
   const [resultatsAck, setResultatsAck] = useState<boolean[]>(() => ENGAGEMENTS_RESULTATS_TEXTES.map(() => false));
   const resultatsOk = engagementsResultatsOk(resultatsAck);
   const [signature, setSignature] = useState('');
+  const [emailEdition, setEmailEdition] = useState(false);
+  const [emailBrouillon, setEmailBrouillon] = useState('');
+  const [emailConfirme, setEmailConfirme] = useState(false);
+  const emailValide = EMAIL_CONTACT_REGEX.test(email.trim());
+  // Toute modification de l'adresse annule la confirmation explicite.
+  useEffect(() => { setEmailConfirme(false); }, [email]);
   const [dossierAcces, setDossierAcces] = useState<AccesBienvenue | null>(null);
   const [lectureAcces, setLectureAcces] = useState<'chargement' | 'ok' | 'erreur'>('chargement');
   const [accesAck, setAccesAck] = useState(false);
@@ -222,7 +230,7 @@ export default function Step12() {
     return type ? type.label : value;
   };
 
-  const buildRecapData = () => {
+  const buildRecapData = (emailFinal: string = email) => {
     const selectedExam = datesExamenTheorique.find(e => e.value === dateExamen);
     const responsableContactCentre = localStorage.getItem('onboarding_responsable_contact_centre') === 'true';
     const mobiliteTaxiAck = localStorage.getItem('onboarding_mobilite_taxi_ack') === 'true';
@@ -231,7 +239,7 @@ export default function Step12() {
     return {
       nom,
       prenom,
-      email,
+      email: emailFinal,
       telephone,
       numeroDossier,
       typeExamen: getTypeExamenLabel(typeExamen),
@@ -335,6 +343,14 @@ export default function Step12() {
       toast.error("Veuillez dessiner votre signature avant d'envoyer le dossier");
       return;
     }
+    if (emailEdition || !emailValide) {
+      toast.error("Veuillez saisir une adresse e-mail valide puis la valider.");
+      return;
+    }
+    if (!emailConfirme) {
+      toast.error("Veuillez confirmer votre adresse e-mail avant d'envoyer le dossier.");
+      return;
+    }
 
     setIsSubmitting(true);
 
@@ -355,6 +371,25 @@ export default function Step12() {
         return;
       }
 
+      // Adresse de contact confirmée : synchronisée côté serveur avec CETTE fiche (identifiant + jeton).
+      let emailFinal = email.trim().toLowerCase();
+      let emailAncienne = '';
+      try {
+        const res = await callOnboardingInvitation({
+          action: 'confirmer_email_contact',
+          apprenant_id: apprenantId,
+          session_token: localStorage.getItem('onboarding_session_token') || '',
+          email: emailFinal,
+        });
+        emailFinal = String(res?.email || emailFinal);
+        emailAncienne = String(res?.ancienne_adresse || '');
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Impossible d'enregistrer votre adresse e-mail.");
+        setIsSubmitting(false);
+        return;
+      }
+      const emailConfirmation = { adresse: emailFinal, ancienne_adresse: emailAncienne || null, confirmee_le: new Date().toISOString() };
+
       // Get the lieu from the selected exam date
       const selectedExam = datesExamenTheorique.find(e => e.value === dateExamen);
       const lieuExamen = selectedExam?.lieu || '';
@@ -370,7 +405,6 @@ export default function Step12() {
         b2_vierge: b2Vierge,
         documents_complets: true,
       };
-      if (email) updateData.email = email;
       if (telephone) updateData.telephone = telephone;
 
       const { error } = await supabase
@@ -387,7 +421,7 @@ export default function Step12() {
 
       let recapSaved = true;
       try {
-        await persistRecapDocument(apprenantId, buildRecapData());
+        await persistRecapDocument(apprenantId, buildRecapData(emailFinal));
       } catch (recapError) {
         recapSaved = false;
         console.error('Erreur sauvegarde auto du récapitulatif:', recapError);
@@ -406,7 +440,8 @@ export default function Step12() {
           donnees: {
             nom,
             prenom,
-            email,
+            email: emailFinal,
+            email_contact_confirme: emailConfirmation,
             telephone,
             numero_dossier_cma: numeroDossier,
             identifiant_cma: identifiantCma.trim(),
@@ -444,7 +479,7 @@ export default function Step12() {
         type_document: "dossier-bienvenue",
         nom,
         prenom,
-        email,
+        email: emailFinal,
         telephone,
         numero_dossier_cma: numeroDossier,
         identifiant_cma: identifiantCma.trim(),
@@ -732,21 +767,6 @@ export default function Step12() {
           </div>
 
 
-          {/* Signature du stagiaire */}
-          <div className={`border rounded-xl p-5 mb-6 ${signature ? 'border-green-200 bg-green-50' : 'border-blue-200 bg-blue-50'}`}>
-            <div className="flex items-center gap-3 mb-4">
-              <PenTool className="w-5 h-5 text-blue-500" />
-              <h3 className="font-semibold text-gray-900">
-                Votre signature <span className="text-red-500">*</span>
-              </h3>
-            </div>
-            <SignaturePad
-              value={signature}
-              onChange={setSignature}
-              disabled={isSubmitted}
-            />
-          </div>
-
           {/* Parcours pour devenir chauffeur VTC ou Taxi */}
           <div className={`border rounded-xl p-5 mb-6 ${parcoursAck ? 'border-green-200 bg-green-50' : 'border-blue-200 bg-blue-50'}`}>
             <div className="flex items-center gap-3 mb-4">
@@ -825,15 +845,98 @@ export default function Step12() {
           {dossierAcces && estBienvenueElearning(dossierAcces) && <EngagementsElearning dossier={dossierAcces} acces={accesAck} pratique={pratiqueAck} disabled={isSubmitted || isSubmitting} onChange={changeEngagements} />}
           {!isSubmitted && <ReglesBienvenueSupplementaires onChange={setReglesEtat} />}
 
+          {/* Signature du stagiaire */}
+          <div className={`border rounded-xl p-5 mb-6 ${signature ? 'border-green-200 bg-green-50' : 'border-blue-200 bg-blue-50'}`}>
+            <div className="flex items-center gap-3 mb-4">
+              <PenTool className="w-5 h-5 text-blue-500" />
+              <h3 className="font-semibold text-gray-900">
+                Votre signature <span className="text-red-500">*</span>
+              </h3>
+            </div>
+            <SignaturePad
+              value={signature}
+              onChange={setSignature}
+              disabled={isSubmitted}
+            />
+          </div>
+
+          {/* Adresse e-mail de contact à confirmer */}
+          <div className={`border rounded-xl p-5 mb-6 ${emailConfirme && emailValide && !emailEdition ? 'border-green-200 bg-green-50' : 'border-blue-200 bg-blue-50'}`}>
+            <div className="flex items-center justify-between mb-3 gap-3">
+              <h3 className="font-semibold text-gray-900">
+                Votre adresse e-mail <span className="text-red-500">*</span>
+              </h3>
+              {!emailEdition && (
+                <button
+                  type="button"
+                  onClick={() => { setEmailBrouillon(email); setEmailEdition(true); }}
+                  disabled={isSubmitted || isSubmitting}
+                  className="flex items-center gap-1 text-blue-600 hover:text-blue-700 text-sm font-medium disabled:opacity-50"
+                >
+                  <Edit2 className="w-4 h-4" />
+                  Modifier
+                </button>
+              )}
+            </div>
+            <p className="text-sm text-gray-700 mb-3">
+              Veuillez vérifier votre adresse e-mail. Celle-ci sera utilisée pour recevoir vos convocations, vos dates d'entraînement pratique et les communications du centre de formation.
+            </p>
+            {emailEdition ? (
+              <div className="space-y-2">
+                <Label htmlFor="email-contact">Adresse e-mail</Label>
+                <Input id="email-contact" type="email" value={emailBrouillon} onChange={(e) => setEmailBrouillon(e.target.value)} maxLength={254} />
+                {emailBrouillon.trim() && !EMAIL_CONTACT_REGEX.test(emailBrouillon.trim()) && (
+                  <p role="alert" className="text-sm text-red-700">Format d'adresse e-mail invalide.</p>
+                )}
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const v = emailBrouillon.trim().toLowerCase();
+                      if (!EMAIL_CONTACT_REGEX.test(v)) { toast.error("Format d'adresse e-mail invalide."); return; }
+                      setEmail(v);
+                      localStorage.setItem('onboarding_email', v);
+                      setEmailConfirme(false);
+                      setEmailEdition(false);
+                    }}
+                    className="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium"
+                  >
+                    Valider cette adresse
+                  </button>
+                  <button type="button" onClick={() => setEmailEdition(false)} className="px-4 py-2 rounded-lg border text-sm">
+                    Annuler
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <p className="text-lg font-semibold text-gray-900 break-all mb-3">{email || '—'}</p>
+                {!emailValide && <p role="alert" className="text-sm text-red-700 mb-3">Adresse absente ou invalide : cliquez sur « Modifier ».</p>}
+                <div className="flex items-start gap-3">
+                  <Checkbox
+                    id="email-confirme"
+                    checked={emailConfirme}
+                    onCheckedChange={(checked) => setEmailConfirme(checked === true)}
+                    disabled={isSubmitted || isSubmitting || !emailValide}
+                    className="mt-0.5"
+                  />
+                  <Label htmlFor="email-confirme" className="text-gray-700 cursor-pointer leading-relaxed">
+                    Je confirme que cette adresse e-mail est correcte.
+                  </Label>
+                </div>
+              </>
+            )}
+          </div>
+
           {/* Boutons d'action */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-6">
             <button
               onClick={handleSubmit}
-              disabled={isSubmitting || isSubmitted || !engagementsOk || !reglesOk || !resultatsOk || !b2Vierge || !parcoursAck || !signature || !motDePasseCma.trim() || !identifiantCma.trim()}
+              disabled={isSubmitting || isSubmitted || !engagementsOk || !reglesOk || !resultatsOk || !b2Vierge || !parcoursAck || !signature || !emailConfirme || !emailValide || emailEdition || !motDePasseCma.trim() || !identifiantCma.trim()}
               className={`inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl font-medium text-lg transition-colors ${
                 isSubmitted 
                   ? "bg-green-500 text-white cursor-default" 
-                  : (engagementsOk && resultatsOk && b2Vierge && parcoursAck && signature && motDePasseCma.trim() && identifiantCma.trim())
+                  : (engagementsOk && resultatsOk && b2Vierge && parcoursAck && signature && emailConfirme && emailValide && !emailEdition && motDePasseCma.trim() && identifiantCma.trim())
                     ? "bg-blue-600 hover:bg-blue-700 text-white"
                     : "bg-gray-300 text-gray-500 cursor-not-allowed"
               }`}
