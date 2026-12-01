@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Mail, Phone, MapPin, Landmark, ChevronRight, Inbox, Send, Eye, RefreshCw, Loader2, PenLine, FileText, Search, X } from "lucide-react";
+import { Mail, Phone, MapPin, Landmark, ChevronRight, Inbox, Send, Eye, RefreshCw, Loader2, PenLine, FileText, Search, X, Save } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -32,6 +32,10 @@ export function OrganisationsList() {
   const ouvrirRelai = (mode: "transfert" | "renvoi") => {
     if (!selectedEmail) return;
     const sujet = selectedEmail.subject || "";
+    try {
+      const b = localStorage.getItem(`brouillon-relai:${selectedEmail.id}:${mode}`);
+      if (b) { const d = JSON.parse(b); setRelai({ mode, to: d.to ?? "", subject: d.subject ?? "", note: d.note ?? "", contenu: d.contenu ?? "" }); toast.info("Brouillon restauré"); return; }
+    } catch { /* brouillon illisible : ignoré */ }
     setRelai({
       mode,
       to: mode === "renvoi" ? (selectedEmail.recipients || []).join(", ") : "",
@@ -43,6 +47,14 @@ export function OrganisationsList() {
         return (d.body.textContent || "").replace(/\n{3,}/g, "\n\n").trim();
       })(),
     });
+  };
+
+  const enregistrerBrouillonRelai = () => {
+    if (!relai || !selectedEmail) return;
+    try {
+      localStorage.setItem(`brouillon-relai:${selectedEmail.id}:${relai.mode}`, JSON.stringify({ to: relai.to, subject: relai.subject, note: relai.note, contenu: relai.contenu, enregistre_le: new Date().toISOString() }));
+      toast.success("Brouillon enregistré");
+    } catch { toast.error("Impossible d'enregistrer le brouillon"); }
   };
 
   const envoyerRelai = async () => {
@@ -73,6 +85,7 @@ export function OrganisationsList() {
           sender_email: 'contact@ftransport.fr', recipients: [to], type: 'sent', is_read: true, sent_at: new Date().toISOString(),
         });
       }
+      try { localStorage.removeItem(`brouillon-relai:${selectedEmail.id}:${relai.mode}`); } catch { /* rien */ }
       toast.success(relai.mode === "transfert" ? "Email transféré !" : "Email renvoyé !");
       setRelai(null);
       queryClient.invalidateQueries({ queryKey: ['org-emails'] });
@@ -571,6 +584,9 @@ export function OrganisationsList() {
                   <Textarea aria-label="Message ajouté" placeholder="Message à ajouter au-dessus (facultatif)" rows={3} value={relai.note} onChange={(e) => setRelai({ ...relai, note: e.target.value })} />
                   <div className="flex justify-end gap-2">
                     <Button variant="ghost" size="sm" onClick={() => setRelai(null)} disabled={relaiEnvoi}>Annuler</Button>
+                    <Button variant="outline" size="sm" className="gap-2" onClick={enregistrerBrouillonRelai} disabled={relaiEnvoi}>
+                      <Save className="h-4 w-4" /> Enregistrer le brouillon
+                    </Button>
                     <Button size="sm" className="gap-2" onClick={envoyerRelai} disabled={relaiEnvoi}>
                       {relaiEnvoi ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Envoyer
                     </Button>
