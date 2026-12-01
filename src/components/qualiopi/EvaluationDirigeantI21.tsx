@@ -40,6 +40,7 @@ export function EvaluationDirigeantI21({ onChanged }: { onChanged: () => void })
   const [existantes, setExistantes] = useState<any[] | null>(null);
   const [erreurLecture, setErreurLecture] = useState("");
   const [busy, setBusy] = useState(false);
+  const [ouvert, setOuvert] = useState(false);
   const [message, setMessage] = useState("");
   const preuveId = useRef(crypto.randomUUID());
   const enCours = useRef(false);
@@ -115,8 +116,18 @@ export function EvaluationDirigeantI21({ onChanged }: { onChanged: () => void })
     <CardHeader>
       <CardTitle className="text-lg">Évaluer et signer — compétences du dirigeant (I21)</CardTitle>
       <CardDescription>Aucun niveau prérempli. Chaque critère, la date réelle, l’évaluateur et la signature manuscrite sont obligatoires.</CardDescription>
+      <div className="flex flex-wrap items-center gap-3 pt-2">
+        {existantes === null
+          ? <span className="rounded-full bg-muted px-3 py-1 text-sm font-semibold" data-testid="statut-i21">{erreurLecture ? "Statut inconnu (lecture impossible)" : "Chargement du statut…"}</span>
+          : existantes.length > 0
+            ? <span className="rounded-full bg-green-600 px-3 py-1 text-sm font-semibold text-white" data-testid="statut-i21">Signée ({existantes.length})</span>
+            : <span className="rounded-full bg-destructive px-3 py-1 text-sm font-semibold text-destructive-foreground" data-testid="statut-i21">Non signée</span>}
+        <Button size="lg" className="text-base font-bold" onClick={() => setOuvert(o => !o)} aria-expanded={ouvert}>
+          {ouvert ? "Fermer le formulaire" : "Évaluer et signer mes compétences"}
+        </Button>
+      </div>
     </CardHeader>
-    <CardContent className="space-y-4">
+    {ouvert && <CardContent className="space-y-4">
       {erreurLecture && <p className="text-sm text-destructive">{erreurLecture}</p>}
       {existantes && existantes.length > 0 && <div className="rounded-md border p-3 text-sm space-y-1">
         <p className="font-medium">Évaluations déjà signées ({existantes.length})</p>
@@ -142,6 +153,6 @@ export function EvaluationDirigeantI21({ onChanged }: { onChanged: () => void })
       <label className="flex items-start gap-2 text-sm"><Checkbox checked={confirme} onCheckedChange={v => setConfirme(v === true)} />Je confirme avoir réellement réalisé cette évaluation et signer moi-même.</label>
       <Button disabled={!complet || busy || existantes === null || bloqueDoublon} onClick={enregistrer}>{busy ? "Enregistrement…" : "Signer et enregistrer la preuve I21"}</Button>
       {message && <p className="text-sm" role="status">{message}</p>}
-    </CardContent>
+    </CardContent>}
   </Card>;
 }

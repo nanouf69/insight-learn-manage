@@ -136,6 +136,7 @@ export function IndicateurDialog({ indicateur, etat, preuves, onOpenChange, onCh
             </TabsList>
 
             <TabsContent value="a" className="space-y-3 pt-4">
+              {indicateur.numero === 21 && <EvaluationDirigeantI21 onChanged={onChanged} />}
               <Card>
                 <CardHeader className="pb-2"><CardTitle className="text-sm">Ce que demande Qualiopi</CardTitle></CardHeader>
                 <CardContent className="text-sm text-muted-foreground whitespace-pre-line">
@@ -231,7 +232,6 @@ export function IndicateurDialog({ indicateur, etat, preuves, onOpenChange, onCh
               ))}
 
               {indicateur.numero === 6 && <AdaptationsIndicateur6 />}
-              {indicateur.numero === 21 && <EvaluationDirigeantI21 onChanged={onChanged} />}
 
               {archivees.length > 0 && (
                 <div className="pt-2">
