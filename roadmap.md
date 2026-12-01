@@ -1,4 +1,9 @@
 # Roadmap — chantiers ouverts (13/11/2026)
+## Consolidation Qualiopi I8/I22/I27 — 01/12/2026 23:14 UTC
+- [x] I8 : session du 29/06 et pré-informations retrouvées ; 46 tests avant entrée mais aucune validation avant début, trois `signatureAdmin=false` ; statut corrigé à documenté, 242 liens relus.
+- [x] I22 : évaluation dirigeant, plan Meryem, compétences Albert et deux exploitations de veille reliés ; aucune participation externe inventée, statut conforme interne maintenu, 13 liens.
+- [x] I27 : mail de septembre avec pièce jointe et cinq DOCX privés de mars retrouvés ; 800 €/16 h rapprochés de l'agenda sans preuve complète des heures, statut conforme interne avec réserves, 29 liens.
+- [x] Relecture sans doublon ; I3/I30/I31, autres modules, site, emails et historique Rim inchangés. Rapport `docs/qualiopi-consolidation-i8-i22-i27-2026-12-01.md`.
 ## Quatre défauts de l'audit — 27/11
 - [x] Préserver les ajouts pendant un flush Bilan et leur reprise après reload ; ancienne réponse remplacée non renvoyée.
 - [x] Confirmation tardive du quiz : même compte/brouillon/version/réponses, une seule remise ; saisie plus récente protégée.
