@@ -133,8 +133,41 @@ export function ReglesBienvenueAdmin() {
           <p className="text-xs text-muted-foreground mt-3">Les règles supplémentaires ci-dessus s’affichent à l’étape 12 (Confirmation), avant la signature.</p>
         </CardContent>
       </Card>
+      <ApercuEtapesEleve />
     </div>
   );
 }
 
 const ETAPES_BIENVENUE = ["Documents requis", "Inscription CMA", "Département", "Type d'épreuve", "Date d'examen", "Formulaire", "Mot de passe", "Validation email", "Activer compte", "Documents CMA", "Numéro dossier", "Confirmation"];
+
+function ApercuEtapesEleve() {
+  const [etape, setEtape] = useState(0);
+  const [hauteur, setHauteur] = useState(1200);
+  const url = etape === 0 ? "/bienvenue" : `/bienvenue/etape-${etape}`;
+  const ajuster = (f: HTMLIFrameElement) => {
+    const mesurer = () => {
+      try { const h = f.contentDocument?.documentElement.scrollHeight; if (h) setHauteur(h + 20); } catch { /* ignore */ }
+    };
+    mesurer();
+    let n = 0;
+    const t = setInterval(() => { mesurer(); if (++n > 10) clearInterval(t); }, 500);
+  };
+  return (
+    <Card>
+      <CardHeader><CardTitle>Ce que voit l’élève (aperçu, lecture seule)</CardTitle></CardHeader>
+      <CardContent className="space-y-3">
+        <div className="flex flex-wrap gap-2">
+          {["Accueil", ...ETAPES_BIENVENUE].map((e, i) => (
+            <button key={e} type="button" onClick={() => setEtape(i)}
+              className={`rounded-full border px-3 py-1 text-sm ${etape === i ? "bg-primary text-primary-foreground" : "bg-background"}`}>
+              {i === 0 ? e : `${i}. ${e}`}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground">Page réelle affichée telle que l’élève la voit, sans ses données personnelles. Aucun clic n’est possible dans l’aperçu : rien n’est enregistré.</p>
+        <iframe key={url} src={url} title={`Aperçu ${url}`} onLoad={(ev) => ajuster(ev.currentTarget)}
+          className="w-full rounded-xl border pointer-events-none" style={{ height: hauteur }} tabIndex={-1} />
+      </CardContent>
+    </Card>
+  );
+}
