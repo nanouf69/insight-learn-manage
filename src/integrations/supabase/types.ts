@@ -4521,6 +4521,45 @@ export type Database = {
           },
         ]
       }
+      emargement_decisions: {
+        Row: {
+          admin_id: string
+          apprenant_id: string
+          created_at: string
+          decision: string
+          emargement_id: string
+          id: string
+          raison: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_id: string
+          apprenant_id: string
+          created_at?: string
+          decision: string
+          emargement_id: string
+          id?: string
+          raison: string
+        }
+        Update: {
+          admin_id?: string
+          apprenant_id?: string
+          created_at?: string
+          decision?: string
+          emargement_id?: string
+          id?: string
+          raison?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "emargement_decisions_emargement_id_fkey"
+            columns: ["emargement_id"]
+            isOneToOne: false
+            referencedRelation: "emargements_fc"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       emargement_dossiers_lies: {
         Row: {
           apprenant_id: string
@@ -11721,6 +11760,10 @@ export type Database = {
         Returns: Json
       }
       eb_reponses_renseignees: { Args: { _r: Json }; Returns: boolean }
+      emargement_annuler_refus: {
+        Args: { p_emargement_id: string; p_raison: string }
+        Returns: Json
+      }
       emargement_controle_creneau: {
         Args: { p_apprenant_id: string; p_creneau: string; p_date: string }
         Returns: Json
@@ -11755,6 +11798,10 @@ export type Database = {
       emargement_pratique_matin_signe: {
         Args: { p_apprenant_id: string; p_date: string }
         Returns: boolean
+      }
+      emargement_refuser: {
+        Args: { p_emargement_id: string; p_raison: string }
+        Returns: Json
       }
       emargement_theorie_inscrite: {
         Args: { p_apprenant_id: string; p_session_id?: string }

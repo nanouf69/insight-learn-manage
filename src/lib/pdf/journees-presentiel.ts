@@ -13,7 +13,7 @@ export function buildJourneesPresentiel(
 
   const byDate = new Map<string, Set<string>>();
   for (const r of emargements || []) {
-    if (r?.absent) continue;
+    if (r?.absent || r?.masque) continue;
     const date = String(r?.date_emargement || "").slice(0, 10);
     const slot = String(r?.demi_journee || "").trim().toLowerCase();
     if (!date) continue;

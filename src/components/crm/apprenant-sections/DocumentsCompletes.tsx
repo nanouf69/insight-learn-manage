@@ -33,6 +33,7 @@ import { regleSuiviFormation } from '@/lib/suiviFormationIndicateurs';
 import { tauxTotalPresence } from '@/lib/tauxTotalPresence';
 import { CompteurHeuresNonSignees } from './CompteurHeuresNonSignees';
 import { PresencesManuellesDetail } from './PresencesManuellesDetail';
+import { SignaturesToutesListe } from './SignaturesToutesListe';
 import { ContexteFormulaire } from './ContexteFormulaire';
 import { TYPES_PEDAGOGIQUES, type ContextePedagogique } from '@/lib/formulairePedagogique';
 
@@ -866,6 +867,7 @@ export function DocumentsCompletes({ apprenant, onOuvrirRelanceSignatures, onOuv
           />
         </CardContent>
         <CardContent className="px-4 pb-2 pt-0"><PresencesManuellesDetail apprenantId={apprenant.id}/></CardContent>
+        <CardContent className="px-4 pb-2 pt-0"><SignaturesToutesListe apprenantId={apprenant.id}/></CardContent>
         <CardContent className="px-4 pb-2 pt-0" data-testid="bilan-signatures-edof">
           {/e-?learning/i.test(formationEdof) ? null : bilanEdofErreur ? (
             <p role="alert" className="text-sm text-destructive">Total des signatures : indisponible (erreur de lecture).</p>

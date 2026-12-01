@@ -2185,6 +2185,13 @@
       "when": 1796145688813,
       "tag": "0311_eleve_lecture_photo_identite",
       "breakpoints": true
+    },
+    {
+      "idx": 312,
+      "version": "7",
+      "when": 1796147093850,
+      "tag": "0312_emargement_refus_admin",
+      "breakpoints": true
     }
   ]
 }
