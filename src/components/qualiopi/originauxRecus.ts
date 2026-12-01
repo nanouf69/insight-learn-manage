@@ -4,6 +4,8 @@ import { verifierDocx } from "./indicateur6";
 
 export const REF_ORIGINAL_I32 = "i32-procedure-appreciations-reclamations-20261125";
 export const REF_ORIGINAL_I22 = "i22-plan-developpement-competences-meryem-baissa-2026-2027";
+export const REF_ORIGINAL_I3_RAPPORT_2025 = "i3-rapport-activite-ftransport-2025";
+const SOURCE_RECU_CHATGPT = "Pièce reçue et inspectée dans ChatGPT le 25/11/2026 ; original binaire déposé par le centre dans le stockage privé Qualiopi.";
 
 export async function verifierPdfOriginal(file: File) {
   if (!/\.pdf$/i.test(file.name) || file.size === 0) throw new Error("Joignez un PDF original non vide.");
@@ -16,11 +18,19 @@ const CONFIGS = {
     nom: "32.docx",
     accept: ".docx",
     verifier: verifierDocx,
+    source: SOURCE_RECU_CHATGPT,
   },
   [REF_ORIGINAL_I22]: {
     nom: "CCF_000546(1).pdf",
     accept: ".pdf,application/pdf",
     verifier: verifierPdfOriginal,
+    source: SOURCE_RECU_CHATGPT,
+  },
+  [REF_ORIGINAL_I3_RAPPORT_2025]: {
+    nom: "rapport d'activité FTRANSPORT 2025 (PDF 3 pages)",
+    accept: ".pdf,application/pdf",
+    verifier: verifierPdfOriginal,
+    source: "Chiffres déclarés le 01/12/2026 d'après le PDF de 3 pages ; original binaire déposé par le centre dans le stockage privé Qualiopi.",
   },
 } as const;
 
@@ -71,7 +81,7 @@ export async function joindreOriginalRecu(preuve: QualiopiPreuve, file: File) {
   const updated = await supabase.from("qualiopi_preuves").update({
     fichiers: fichiers as any,
     emplacement: "Stockage privé — Qualiopi — original déposé ; historique des fichiers conservé",
-    source_libelle: "Pièce reçue et inspectée dans ChatGPT le 25/11/2026 ; original binaire déposé par le centre dans le stockage privé Qualiopi.",
+    source_libelle: config.source,
     remarque_interne: metadataApresDepot(avant.data.remarque_interne, uploaded),
   }).eq("id", preuve.id).eq("updated_at", avant.data.updated_at).select("id,fichiers").maybeSingle();
   if (updated.error) throw updated.error;

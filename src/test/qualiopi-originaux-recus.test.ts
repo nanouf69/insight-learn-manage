@@ -57,3 +57,11 @@ describe("Originaux Qualiopi reçus le 25/11/2026", () => {
     await expect(configOriginalRecu(REF_ORIGINAL_I32)?.verifier(file)).resolves.toBeUndefined();
   });
 });
+
+import { REF_ORIGINAL_I3_RAPPORT_2025 } from "@/components/qualiopi/originauxRecus";
+describe("original rapport 2025 I3", () => {
+  it("accepte uniquement un PDF", () => {
+    expect(configOriginalRecu(REF_ORIGINAL_I3_RAPPORT_2025)?.verifier).toBe(verifierPdfOriginal);
+    expect(configOriginalRecu(REF_ORIGINAL_I3_RAPPORT_2025)?.accept).toContain(".pdf");
+  });
+});
