@@ -746,10 +746,6 @@ export function generateDocumentIndividuelPdf(
   if (!pedagogique) doc.text(`Complete le : ${completedDateStr}`, pw - margin - 4, y + 2, { align: 'right' });
 
   y += 24;
-  if (pedagogique) {
-    if (document.contexte_pedagogique) y = renderQA(doc, 'Statut', 'APERÇU LOCAL — NON ENREGISTRÉ', y, margin, pw);
-    for (const [label, value] of lignesContexte(contexte)) y = renderQA(doc, label, value, y, margin, pw);
-  }
 
   // ---- Document content ----
   if (document.donnees && typeof document.donnees === 'object') {
@@ -825,6 +821,12 @@ export function generateDocumentIndividuelPdf(
       ly += 5;
     }
     y = boxY + boxH + 4;
+  }
+
+  // ---- Décision et dates réelles, apposées juste avant les signatures ----
+  if (pedagogique) {
+    if (document.contexte_pedagogique) y = renderQA(doc, 'Statut', 'APERÇU LOCAL — NON ENREGISTRÉ', y, margin, pw);
+    for (const [label, value] of lignesContexte(contexte)) y = renderQA(doc, label, value, y, margin, pw);
   }
 
   // ---- Signatures section ----
