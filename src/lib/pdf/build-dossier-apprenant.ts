@@ -84,7 +84,7 @@ export async function buildDossierApprenantIntoZip(
         {
           type_document: it.docType,
           titre: it.titre,
-          donnees: ensureDocumentSignatures(d.donnees, sharedSignature, sharedSignatureName),
+          donnees: ensureDocumentSignatures(d.donnees),
           completed_at: d.completed_at,
         },
         { returnBlob: true },

@@ -1,4 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
+import { signatureDocumentValide, MESSAGE_SIGNATURE_OBLIGATOIRE } from '@/lib/signatureDocumentObligatoire';
+import { toast } from 'sonner';
 
 interface SavePublicFormParams {
   apprenantId: string;
@@ -17,6 +19,7 @@ export async function savePublicFormDocument({
   financeur,
   mode,
 }: SavePublicFormParams): Promise<boolean> {
+  if (!await signatureDocumentValide(typeDocument, donnees, !donnees._status || donnees._status === 'completed')) { toast.error(MESSAGE_SIGNATURE_OBLIGATOIRE); return false; }
   const baseUrl = import.meta.env.VITE_SUPABASE_URL;
   const apikey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 

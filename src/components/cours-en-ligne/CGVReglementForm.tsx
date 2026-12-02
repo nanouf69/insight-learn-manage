@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { saveFormDocument } from "@/lib/saveFormDocument";
 import { sendAdminNotification } from "@/lib/sendAdminNotification";
+import { SignaturePad } from '@/components/onboarding/SignaturePad';
 import { RI_SERVICES_PRO_V1, RI_SERVICES_PRO_V2, RI_SERVICES_PRO_VERSION, snapshotReglementServicesPro, versionReglementPourInscription } from "@/lib/reglementServicesPro";
 
 interface CGVReglementFormProps {
@@ -223,6 +224,7 @@ export default function CGVReglementForm({
 }: CGVReglementFormProps) {
   const CGV_SECTIONS = getCGVSections(apprenantType);
   const [cgvAccepted, setCgvAccepted] = useState(false);
+  const [signature, setSignature] = useState('');
   const [riAccepted, setRiAccepted] = useState(false);
   const [nom, setNom] = useState(apprenantNom || "");
   const [prenom, setPrenom] = useState(apprenantPrenom || "");
@@ -273,6 +275,7 @@ export default function CGVReglementForm({
   }, [apprenantNom, apprenantPrenom, apprenantAdresse]);
 
   const handleSubmit = async () => {
+    if (!signature) { toast.error('Veuillez dessiner votre signature avant de valider les CGV et le règlement intérieur.'); return; }
     if (apprenantId && (!inscriptionVersion || versionLoading)) return;
     if (!cgvAccepted || !riAccepted) {
       toast.error("Vous devez cocher les deux cases (CGV et Reglement interieur) pour continuer.");
@@ -298,6 +301,7 @@ export default function CGVReglementForm({
           adresse,
           date_signature: dateSignature,
           signed_at: new Date().toISOString(),
+          signature,
         },
       };
       let ok = await saveFormDocument(payload);
@@ -450,6 +454,8 @@ export default function CGVReglementForm({
             </div>
           </div>
 
+          <p className="font-medium">Signature du stagiaire *</p>
+          <SignaturePad value={signature} onChange={setSignature} />
           <Button
             onClick={handleSubmit}
             disabled={saving || !cgvAccepted || !riAccepted}

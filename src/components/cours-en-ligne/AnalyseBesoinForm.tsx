@@ -137,7 +137,6 @@ export default function AnalyseBesoinForm({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     setIsDrawing(true);
-    setHasSigned(true);
     const rect = canvas.getBoundingClientRect();
     const x = "touches" in e ? e.touches[0].clientX - rect.left : e.clientX - rect.left;
     const y = "touches" in e ? e.touches[0].clientY - rect.top : e.clientY - rect.top;
@@ -159,6 +158,7 @@ export default function AnalyseBesoinForm({
     ctx.strokeStyle = "#000";
     ctx.lineTo(x, y);
     ctx.stroke();
+    setHasSigned(true);
   };
 
   const stopDraw = () => setIsDrawing(false);

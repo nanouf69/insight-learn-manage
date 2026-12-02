@@ -4,6 +4,8 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
+// This suite isolates queue ordering; signature enforcement has its own concrete tests.
+vi.mock('@/lib/signatureDocumentObligatoire', () => ({ signatureDocumentValide: async () => true, MESSAGE_SIGNATURE_OBLIGATOIRE: 'Signature requise' }));
 
 const upserts: any[] = [];
 let releaseFirst: (() => void) | null = null;

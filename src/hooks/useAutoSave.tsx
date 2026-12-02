@@ -4,6 +4,8 @@ import { savePublicFormDocument } from "@/lib/savePublicFormDocument";
 import { assurerSessionFraiche } from "@/lib/sessionExpiree";
 import { bounded } from "@/lib/sessionRpc";
 import { enregistrerFormulaireMonte, donneesBrouillon, META_BROUILLON, confirmerParRelecture, depsBrouillonsNavigateur } from "@/lib/brouillonsFormulaires";
+import { signatureDocumentValide, MESSAGE_SIGNATURE_OBLIGATOIRE } from '@/lib/signatureDocumentObligatoire';
+import { toast } from 'sonner';
 
 type SaveStatus = "idle" | "saving" | "saved" | "error";
 
@@ -237,6 +239,7 @@ export function useAutoSave({
   const triggerSave = useCallback(async (data: Record<string, any>): Promise<boolean> => {
     if (!apprenantId || !enabled) return false;
     const isFinal = data?._status === "completed";
+    if (!await signatureDocumentValide(typeDocument, data, isFinal)) { toast.error(MESSAGE_SIGNATURE_OBLIGATOIRE); return false; }
     const identity = `${apprenantId}:${typeDocument}`;
     // After a final validation, drafts can never be sent again for this document.
     if (finalizedRef.current && !isFinal) return false;

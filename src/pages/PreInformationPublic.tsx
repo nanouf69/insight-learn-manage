@@ -11,6 +11,8 @@ import { toast } from "sonner";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { getCompetencesForFormation } from "@/components/cours-en-ligne/competences-checklist-data";
 import { sendAdminNotification } from "@/lib/sendAdminNotification";
+import { SignaturePad } from '@/components/onboarding/SignaturePad';
+import { pixelsSignatureVisibles, signatureDocumentValide, MESSAGE_SIGNATURE_OBLIGATOIRE } from '@/lib/signatureDocumentObligatoire';
 
 interface ApprenantInfo {
   id: string;
@@ -341,7 +343,11 @@ function SignatureCanvas({ onSignatureChange }: { onSignatureChange: (data: stri
   const stopDrawing = useCallback(() => {
     if (isDrawing && canvasRef.current) {
       setIsDrawing(false);
-      onSignatureChange(canvasRef.current.toDataURL("image/png"));
+      const canvas = canvasRef.current;
+      const ctx = canvas.getContext('2d');
+      const visible = ctx ? pixelsSignatureVisibles(ctx.getImageData(0, 0, canvas.width, canvas.height).data) : false;
+      setHasSignature(visible);
+      onSignatureChange(visible ? canvas.toDataURL('image/png') : null);
     }
   }, [isDrawing, onSignatureChange]);
 
@@ -495,6 +501,7 @@ export default function PreInformationPublic() {
   const [competencesAnswers, setCompetencesAnswers] = useState<Record<string, "oui" | "non">>({});
 
   const [signature, setSignature] = useState("");
+  const [competencesSignature, setCompetencesSignature] = useState('');
   const [signatureDate] = useState(new Date().toLocaleDateString("fr-FR"));
 
   // Canvas signature for first two documents
@@ -550,6 +557,7 @@ export default function PreInformationPublic() {
   };
 
   const saveForm = async (typeDocument: string, titre: string, donnees: Record<string, any>) => {
+    if (!await signatureDocumentValide(typeDocument, donnees)) { toast.error(MESSAGE_SIGNATURE_OBLIGATOIRE); return false; }
     setSaving(true);
     try {
       const baseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -672,13 +680,14 @@ export default function PreInformationPublic() {
       return;
     }
     if (!signature.trim()) { toast.error("Veuillez signer le document"); return; }
+    if (!competencesSignature) { toast.error('Veuillez dessiner votre signature sur le test de compétences.'); return; }
     const saved = await saveForm("test-competences", `Test de compétences – ${formationLabel}`, {
       answers: competencesAnswers,
       sections: competencesData.sections.map((s) => s.titre),
       sectionItems: competencesData.sections.map((s) => s.items),
       formationLabel: competencesData.formationLabel,
-      signature: projetSignatureData || analyseSignatureData,
-      _signature_image: projetSignatureData || analyseSignatureData,
+      signature: competencesSignature,
+      _signature_image: competencesSignature,
       signatureNom: signature,
     });
     if (saved) {
@@ -921,6 +930,7 @@ export default function PreInformationPublic() {
               <div className="border-t pt-4 space-y-2">
                 <label className="text-sm font-medium">Signature (Nom et Prénom) *</label>
                 <Input value={signature} onChange={(e) => setSignature(e.target.value)} placeholder="Votre nom et prénom pour valider" />
+                <SignaturePad value={competencesSignature} onChange={setCompetencesSignature} />
               </div>
 
               <Button className="w-full" onClick={handleSubmitCompetences} disabled={saving || answeredCompetences < totalCompetences}>

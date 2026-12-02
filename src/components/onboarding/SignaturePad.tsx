@@ -1,5 +1,7 @@
 import { useRef, useState, useEffect, useCallback } from "react";
 import { Eraser, PenTool } from "lucide-react";
+import { Button } from '@/components/ui/button';
+import { pixelsSignatureVisibles } from '@/lib/signatureDocumentObligatoire';
 
 interface SignaturePadProps {
   value: string; // base64 data URL
@@ -84,10 +86,12 @@ export function SignaturePad({ value, onChange, disabled }: SignaturePadProps) {
   const endDraw = () => {
     if (!isDrawing) return;
     setIsDrawing(false);
-    setHasDrawn(true);
     const canvas = canvasRef.current;
     if (canvas) {
-      onChange(canvas.toDataURL("image/png"));
+      const ctx = getCtx();
+      const visible = ctx ? pixelsSignatureVisibles(ctx.getImageData(0, 0, canvas.width, canvas.height).data) : false;
+      setHasDrawn(visible);
+      onChange(visible ? canvas.toDataURL("image/png") : '');
     }
   };
 
@@ -106,25 +110,28 @@ export function SignaturePad({ value, onChange, disabled }: SignaturePadProps) {
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 text-sm text-gray-600">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <PenTool className="w-4 h-4" />
           <span>Dessinez votre signature ci-dessous</span>
         </div>
         {hasDrawn && !disabled && (
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={clear}
-            className="flex items-center gap-1 text-sm text-red-500 hover:text-red-600"
+            className="flex items-center gap-1 text-sm text-destructive"
           >
             <Eraser className="w-4 h-4" />
             Effacer
-          </button>
+          </Button>
         )}
       </div>
       <canvas
         ref={canvasRef}
-        className={`w-full h-32 border-2 rounded-lg bg-white cursor-crosshair touch-none ${
-          disabled ? "opacity-50 cursor-not-allowed border-gray-200" : "border-gray-300 hover:border-blue-400"
+        aria-label="Signature du stagiaire"
+        className={`w-full h-32 border-2 rounded-lg bg-background cursor-crosshair touch-none ${
+          disabled ? "opacity-50 cursor-not-allowed border-border" : "border-border hover:border-primary"
         }`}
         onMouseDown={startDraw}
         onMouseMove={draw}
@@ -135,7 +142,7 @@ export function SignaturePad({ value, onChange, disabled }: SignaturePadProps) {
         onTouchEnd={endDraw}
       />
       {!hasDrawn && (
-        <p className="text-xs text-gray-400 text-center">
+        <p className="text-xs text-muted-foreground text-center">
           Utilisez votre doigt ou votre souris pour signer
         </p>
       )}

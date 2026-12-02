@@ -177,7 +177,7 @@ export function BulkDownloadDialog() {
             {
               type_document: "test-competences",
               titre: "Fiche de positionnement stagiaire",
-              donnees: ensureDocumentSignatures(d.donnees, sharedSignature, sharedSignatureName),
+              donnees: ensureDocumentSignatures(d.donnees),
               completed_at: d.completed_at,
             },
             { returnBlob: true },
@@ -200,7 +200,7 @@ export function BulkDownloadDialog() {
             {
               type_document: "projet-professionnel",
               titre: "Questionnaire projet professionnel",
-              donnees: ensureDocumentSignatures(d.donnees, sharedSignature, sharedSignatureName),
+              donnees: ensureDocumentSignatures(d.donnees),
               completed_at: d.completed_at,
             },
             { returnBlob: true },

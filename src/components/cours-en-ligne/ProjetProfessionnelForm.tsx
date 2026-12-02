@@ -10,6 +10,7 @@ import { saveFormDocument } from "@/lib/saveFormDocument";
 import { toast } from "sonner";
 import { useAutoSave, useLoadDraft } from "@/hooks/useAutoSave";
 import { sendAdminNotification } from "@/lib/sendAdminNotification";
+import { SignaturePad } from '@/components/onboarding/SignaturePad';
 
 interface Props {
   apprenantNom?: string;
@@ -104,6 +105,7 @@ export default function ProjetProfessionnelForm({
   const [niveauMotivation, setNiveauMotivation] = useState<RadioAnswer>(null);
   const [observations, setObservations] = useState("");
   const [signatureAdmin, setSignatureAdmin] = useState(false);
+  const [signature, setSignature] = useState('');
 
   // Validation state: set of field keys that are invalid
   const [invalidFields, setInvalidFields] = useState<Set<string>>(new Set());
@@ -118,6 +120,7 @@ export default function ProjetProfessionnelForm({
 
   // Restore saved draft from Supabase on mount
   useLoadDraft(apprenantId || "", "projet-professionnel", (draft) => {
+    if (typeof draft.signature === 'string') setSignature(draft.signature);
     if (draft.dateEntretien) setDateEntretien(draft.dateEntretien);
     if (draft.conseiller) setConseiller(draft.conseiller);
     if (draft.lieuNaissance) setLieuNaissance(draft.lieuNaissance);
@@ -164,7 +167,7 @@ export default function ProjetProfessionnelForm({
     demarchesEntreprise, craintes, commentConnu, consulteProgram,
     saitExamen, connaitZone, conduiteUrbaine, connaitSites,
     besoinsAdaptation, accesOrdinateur, precisionsBesoins,
-    coherenceProjet, niveauMotivation, observations, signatureAdmin,
+    coherenceProjet, niveauMotivation, observations, signatureAdmin, signature,
   });
 
   useEffect(() => {
@@ -174,7 +177,7 @@ export default function ProjetProfessionnelForm({
     modeExercice, diffTaxiVtc, modeExerciceTaxi, demandeADS, zoneExercice, zoneAutre,
     activitesCompl, demarchesEntreprise, craintes, commentConnu, consulteProgram,
     saitExamen, connaitZone, conduiteUrbaine, connaitSites, besoinsAdaptation,
-    accesOrdinateur, precisionsBesoins, coherenceProjet, niveauMotivation, observations, signatureAdmin]);
+    accesOrdinateur, precisionsBesoins, coherenceProjet, niveauMotivation, observations, signatureAdmin, signature]);
 
   // Refs for scrolling to first invalid field
   const fieldRefs: Record<string, React.RefObject<HTMLDivElement>> = {
@@ -553,11 +556,16 @@ export default function ProjetProfessionnelForm({
       </Card>
 
       {/* Submit */}
+      <div className="space-y-3">
+        <Label>Signature du stagiaire *</Label>
+        <SignaturePad value={signature} onChange={setSignature} />
+      </div>
       <div className="flex justify-center">
         <Button
           onClick={async () => {
             // Validation des champs obligatoires
             const missing: { key: string; label: string }[] = [];
+            if (!signature) missing.push({ key: 'signature', label: 'Signature du stagiaire' });
             if (!statutActuel) missing.push({ key: "statutActuel", label: "Statut actuel" });
             if (!motivations.trim()) missing.push({ key: "motivations", label: "Motivations" });
             if (!dejaTransport) missing.push({ key: "dejaTransport", label: "Activité de transport" });

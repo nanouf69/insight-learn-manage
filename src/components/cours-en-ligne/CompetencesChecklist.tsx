@@ -9,6 +9,7 @@ import { saveFormDocument } from "@/lib/saveFormDocument";
 import { toast } from "sonner";
 import { useAutoSave, useLoadDraft } from "@/hooks/useAutoSave";
 import { sendAdminNotification } from "@/lib/sendAdminNotification";
+import { SignaturePad } from '@/components/onboarding/SignaturePad';
 
 
 interface Props {
@@ -22,6 +23,7 @@ interface Props {
 
 export default function CompetencesChecklist({ data, apprenantNom, apprenantId, suppressAdminNotification = false, onComplete, completed }: Props) {
   const [answers, setAnswers] = useState<Record<string, "oui" | "non">>({});
+  const [signature, setSignature] = useState('');
   const [invalidKeys, setInvalidKeys] = useState<Set<string>>(new Set());
   const itemRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
@@ -39,12 +41,14 @@ export default function CompetencesChecklist({ data, apprenantNom, apprenantId, 
 
   // Restore saved draft from Supabase on mount
   useLoadDraft(apprenantId || "", "test-competences", (draft) => {
+    if (typeof draft.signature === 'string') setSignature(draft.signature);
     if (draft.answers && typeof draft.answers === "object") {
       setAnswers(draft.answers);
     }
   }, !!apprenantId && !completed);
 
   const collectData = () => ({
+    signature,
     answers,
     sections: data.sections.map(s => s.titre),
     sectionItems: data.sections.map(s => s.items),
@@ -55,7 +59,7 @@ export default function CompetencesChecklist({ data, apprenantNom, apprenantId, 
     if (Object.keys(answers).length > 0) {
       queueSave(collectData());
     }
-  }, [answers]);
+  }, [answers, signature]);
 
   // Scroll to the first unanswered question when validation fails
   useEffect(() => {
@@ -96,6 +100,7 @@ export default function CompetencesChecklist({ data, apprenantNom, apprenantId, 
   };
 
   const handleSubmit = async () => {
+    if (!signature) { toast.error('Veuillez dessiner votre signature avant de valider le test.'); return; }
     const missing: string[] = [];
     data.sections.forEach((section, sIdx) => {
       section.items.forEach((_, iIdx) => {
@@ -242,6 +247,8 @@ export default function CompetencesChecklist({ data, apprenantNom, apprenantId, 
 
       <Card className="border-primary/30 bg-primary/5">
         <CardContent className="p-4 space-y-3">
+          <p className="font-medium">Signature du stagiaire *</p>
+          <SignaturePad value={signature} onChange={setSignature} />
           <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-center">
             <p className="text-sm font-semibold text-amber-800 flex items-center justify-center gap-2">
               <AlertTriangle className="w-4 h-4" />

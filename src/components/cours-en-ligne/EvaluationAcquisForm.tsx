@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { saveFormDocument } from "@/lib/saveFormDocument";
 import { sendAdminNotification } from "@/lib/sendAdminNotification";
 import { useAutoSave, useLoadDraft } from "@/hooks/useAutoSave";
+import { SignaturePad } from '@/components/onboarding/SignaturePad';
 
 type NiveauAcquis = "A" | "B" | "C" | "D";
 
@@ -178,6 +179,7 @@ const EvaluationAcquisForm = ({ formationType, apprenantId, onComplete }: Evalua
   const [parties, setParties] = useState<PartieData[]>(getFormationData(formationType));
   const [commentaires, setCommentaires] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [signature, setSignature] = useState('');
   const [invalidKeys, setInvalidKeys] = useState<Set<string>>(new Set());
   const itemRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
@@ -190,6 +192,7 @@ const EvaluationAcquisForm = ({ formationType, apprenantId, onComplete }: Evalua
 
   // Restore saved draft from Supabase on mount
   useLoadDraft(apprenantId || "", "evaluation-acquis", (draft) => {
+    if (typeof draft.signature === 'string') setSignature(draft.signature);
     if (draft.parties && Array.isArray(draft.parties)) {
       setParties(draft.parties);
     }
@@ -197,6 +200,7 @@ const EvaluationAcquisForm = ({ formationType, apprenantId, onComplete }: Evalua
   }, !!apprenantId && !submitted);
 
   const collectData = () => ({
+    signature,
     formationType,
     parties: parties.map(p => ({ titre: p.titre, competences: p.competences })),
     commentaires,
@@ -204,7 +208,7 @@ const EvaluationAcquisForm = ({ formationType, apprenantId, onComplete }: Evalua
 
   useEffect(() => {
     queueSave(collectData());
-  }, [parties, commentaires]);
+  }, [parties, commentaires, signature]);
 
   const updateCompetence = (partieIdx: number, compIdx: number, value: NiveauAcquis) => {
     setParties(prev => {
@@ -221,6 +225,7 @@ const EvaluationAcquisForm = ({ formationType, apprenantId, onComplete }: Evalua
   const allFilled = parties.every(p => p.competences.every(c => c.value !== null));
 
   const handleSubmit = async () => {
+    if (!signature) { toast.error('Veuillez dessiner votre signature avant de valider l’évaluation.'); return; }
     const missing: string[] = [];
     parties.forEach((p, pi) => {
       p.competences.forEach((c, ci) => {
@@ -317,6 +322,8 @@ const EvaluationAcquisForm = ({ formationType, apprenantId, onComplete }: Evalua
             />
           </div>
 
+          <Label>Signature du stagiaire *</Label>
+          <SignaturePad value={signature} onChange={setSignature} />
           <Button size="lg" className="w-full gap-2" onClick={handleSubmit} disabled={!allFilled}>
             <CheckCircle2 className="w-5 h-5" />
             Valider l'évaluation des acquis

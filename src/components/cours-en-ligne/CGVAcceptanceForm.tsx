@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { saveFormDocument } from "@/lib/saveFormDocument";
 import { sendAdminNotification } from "@/lib/sendAdminNotification";
+import { SignaturePad } from '@/components/onboarding/SignaturePad';
 
 interface CGVAcceptanceFormProps {
   apprenantId?: string;
@@ -114,6 +115,7 @@ Formateurs :
 
 export default function CGVAcceptanceForm({ apprenantId, completed, onComplete }: CGVAcceptanceFormProps) {
   const [accepted, setAccepted] = useState(false);
+  const [signature, setSignature] = useState('');
   const [saving, setSaving] = useState(false);
   const [alreadyCompleted, setAlreadyCompleted] = useState(completed || false);
 
@@ -134,6 +136,7 @@ export default function CGVAcceptanceForm({ apprenantId, completed, onComplete }
   }, [apprenantId]);
 
   const handleSubmit = async () => {
+    if (!signature) { toast.error('Veuillez dessiner votre signature avant de valider les CGV.'); return; }
     if (!accepted) {
       toast.error("Vous devez cocher la case pour accepter les CGV avant de continuer.");
       return;
@@ -144,7 +147,7 @@ export default function CGVAcceptanceForm({ apprenantId, completed, onComplete }
         apprenantId,
         typeDocument: "cgv-acceptation",
         titre: "Conditions Générales de Vente — Acceptation",
-        donnees: { accepted: true, accepted_at: new Date().toISOString() },
+        donnees: { accepted: true, accepted_at: new Date().toISOString(), signature },
       };
       let ok = await saveFormDocument(payload);
       if (!ok) {
@@ -224,6 +227,8 @@ export default function CGVAcceptanceForm({ apprenantId, completed, onComplete }
             </div>
           </div>
 
+          <p className="font-medium">Signature du stagiaire *</p>
+          <SignaturePad value={signature} onChange={setSignature} />
           <Button
             onClick={handleSubmit}
             disabled={saving || !accepted}

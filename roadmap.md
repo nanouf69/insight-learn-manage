@@ -1,4 +1,9 @@
 # Roadmap — chantiers ouverts (13/11/2026)
+## Signatures obligatoires documents importants — 02/12 18:03
+- [x] Expliquer la protection supplémentaire après « pas compris » ; aucun accord serveur déduit.
+- [x] Zones de signature propre sur projet professionnel, test, évaluation et CGV/RI ; analyse/public/dossier contrôlés, brouillons autorisés, anciens intacts.
+- [x] Refus vide/clic et acceptation tracé souris/tactile vérifiés sur formulaire isolé PC/mobile, contrôles client et autosave testés ; correctif aperçu, aucune remise élève réelle ni publication. Inventaire docs/signatures-documents-importants-2026-12-02.md.
+- [ ] Protection anti-contournement serveur : attend autorisation explicite, aucune migration ni activation effectuée.
 ## Consolidation Qualiopi I8/I22/I27 — 01/12/2026 23:14 UTC
 - [x] I8 : session du 29/06 et pré-informations retrouvées ; 46 tests avant entrée mais aucune validation avant début, trois `signatureAdmin=false` ; statut corrigé à documenté, 242 liens relus.
 - [x] I22 : évaluation dirigeant, plan Meryem, compétences Albert et deux exploitations de veille reliés ; aucune participation externe inventée, statut conforme interne maintenu, 13 liens.

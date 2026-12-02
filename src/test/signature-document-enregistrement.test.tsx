@@ -1,0 +1,20 @@
+import { act, renderHook } from '@testing-library/react';
+import { expect, it, vi } from 'vitest';
+const mocks = vi.hoisted(() => ({ valide: vi.fn(async () => false), upsert: vi.fn(async (_row: unknown) => ({ error: null })) }));
+vi.mock('@/lib/signatureDocumentObligatoire', () => ({ signatureDocumentValide: mocks.valide, MESSAGE_SIGNATURE_OBLIGATOIRE: 'Signature requise' }));
+vi.mock('@/lib/sessionExpiree', () => ({ assurerSessionFraiche: async () => {} }));
+vi.mock('@/lib/sessionRpc', () => ({ bounded: (p: unknown) => p }));
+vi.mock('@/integrations/supabase/client', () => ({ supabase: { auth: { getUser: async () => ({ data: { user: { id: 'fictif' } } }) }, from: () => ({ upsert: mocks.upsert }) } }));
+import { useAutoSave } from '@/hooks/useAutoSave';
+it('refuse sans signature avant tout envoi et permet de signer ensuite sans perdre le formulaire', async () => {
+  const { result } = renderHook(() => useAutoSave({ apprenantId: 'fictif', typeDocument: 'projet-professionnel', titre: 'Fictif' }));
+  let ok = true;
+  await act(async () => { ok = await result.current.triggerSave({ motivations: 'Fictif', _status: 'completed' }); });
+  expect(ok).toBe(false);
+  expect(mocks.upsert).not.toHaveBeenCalled();
+  mocks.valide.mockResolvedValue(true);
+  await act(async () => { ok = await result.current.triggerSave({ motivations: 'Fictif', signature: 'image fictive du test', _status: 'completed' }); });
+  expect(ok).toBe(true);
+  expect(mocks.upsert).toHaveBeenCalledTimes(1);
+  expect(mocks.upsert.mock.calls[0]?.[0]).toEqual(expect.objectContaining({ donnees: expect.objectContaining({ motivations: 'Fictif', signature: 'image fictive du test' }) }));
+});

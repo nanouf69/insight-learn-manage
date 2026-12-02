@@ -1,5 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { savePublicFormDocument } from "@/lib/savePublicFormDocument";
+import { signatureDocumentValide, MESSAGE_SIGNATURE_OBLIGATOIRE } from '@/lib/signatureDocumentObligatoire';
+import { toast } from 'sonner';
 
 export async function saveFormDocument(params: {
   apprenantId: string;
@@ -8,6 +10,7 @@ export async function saveFormDocument(params: {
   donnees: Record<string, any>;
   moduleId?: number;
 }) {
+  if (!await signatureDocumentValide(params.typeDocument, params.donnees, !params.donnees._status || params.donnees._status === 'completed')) { toast.error(MESSAGE_SIGNATURE_OBLIGATOIRE); return false; }
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {
