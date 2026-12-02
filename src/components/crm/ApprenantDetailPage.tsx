@@ -1396,7 +1396,7 @@ export default function ApprenantDetailPage({ apprenantId, onBack }: ApprenantDe
               <JalonsPonderesCard apprenant={apprenant} apprenantId={apprenant.id} typeApprenant={(apprenant as any).type_apprenant} formationChoisie={(apprenant as any).formation_choisie} defaultOpen afficherObjectifs titre="Jalons — ce qui a été fait" />
             </div>
           )}
-          {activeTab === "docs-formation" && <DocumentsFormation apprenant={apprenant} />}
+          {activeTab === "docs-formation" && <DocumentsFormation apprenant={apprenant} premiereActivite={taux?.premiereActiviteAt ?? null} derniereActivite={taux?.derniereActiviteAt ?? null} heuresPrevues={taux?.reqTotal ?? null} />}
           {activeTab === "attestation-fin" && <AttestationFinFormationTab apprenant={apprenant} />}
           {activeTab === "dossier" && <DocumentsDossier apprenant={apprenant} />}
           {activeTab === "docs-inscription" && <DocumentsInscription apprenant={apprenant} />}

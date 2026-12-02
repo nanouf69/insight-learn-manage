@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSepa
 import { generateAttestationInscription } from "@/lib/pdf/attestation-inscription";
 import { generateAttestationFinFormation } from "@/lib/pdf/attestation-fin-formation";
 import { fetchPratiqueSlotDetails } from "@/lib/pratiqueSlots";
-import { generateAttestationFranceTravail } from "@/lib/pdf/attestation-france-travail";
+import { datesStageFranceTravail, estElearning, remplirFormulaireFranceTravail } from "@/lib/pdf/remplirFormulaireFranceTravail";
 import { generateBienvenueFtransport } from "@/lib/pdf/bienvenue-ftransport";
 import { generateEmargementPDF } from "@/components/sessions/EmargementGenerator";
 import { generateEmargementIndividuelPDF } from "@/components/sessions/EmargementIndividuelGenerator";
@@ -27,11 +27,35 @@ import { ContratFormationSection } from './ContratFormationSection';
 
 interface DocumentsFormationProps {
   apprenant: any;
+  premiereActivite?: string | null;
+  derniereActivite?: string | null;
+  heuresPrevues?: number | null;
 }
 
 type DocType = 'inscription' | 'fin-formation' | 'france-travail' | 'bienvenue' | 'emargement' | 'progression' | 'attestation-fc';
 
-export function DocumentsFormation({ apprenant }: DocumentsFormationProps) {
+export function DocumentsFormation({ apprenant, premiereActivite, derniereActivite, heuresPrevues }: DocumentsFormationProps) {
+  const ftInputRef = useRef<HTMLInputElement | null>(null);
+  const remplirFT = async (file: File) => {
+    setGeneratingDoc('france-travail');
+    try {
+      const aujourdhui = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+      const { data: resa, error } = await supabase.from('reservations_pratique').select('date_choisie').eq('apprenant_id', apprenant.id);
+      if (error) throw new Error("Lecture des journées d'entraînement impossible");
+      const dates = datesStageFranceTravail({ apprenant, premiereActivite, derniereActivite, datesPratique: (resa ?? []).map((r: any) => r.date_choisie), aujourdhui });
+      const filiere = `${apprenant.type_apprenant || ''}`.toLowerCase();
+      const heures = estElearning(apprenant)
+        ? (filiere.startsWith('taxi-pour') || filiere.startsWith('passerelle') || filiere.startsWith('ta-') ? 36 : filiere.startsWith('taxi') ? 96 : filiere.startsWith('vtc') ? 66 : null)
+        : (heuresPrevues ?? null);
+      const bytes = await remplirFormulaireFranceTravail(await file.arrayBuffer(), { ...dates, heures, aujourdhui });
+      const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }));
+      const a = document.createElement('a'); a.href = url; a.download = `France_Travail_${apprenant.nom || ''}_${apprenant.prenom || ''}.pdf`; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      toast.success(`Formulaire rempli${dates.debut ? '' : ' (date de début inconnue, laissée vide)'}`);
+    } catch (e: any) {
+      toast.error(e?.message || 'Remplissage impossible');
+    } finally { setGeneratingDoc(null); }
+  };
   const [generatingDoc, setGeneratingDoc] = useState<string | null>(null);
   const [uploadingDoc, setUploadingDoc] = useState<string | null>(null);
   const [sendingEmail, setSendingEmail] = useState<string | null>(null);
@@ -105,8 +129,8 @@ export function DocumentsFormation({ apprenant }: DocumentsFormationProps) {
         await genererAttestationFin();
         toast.success("Attestation de fin de formation générée");
       } else if (type === 'france-travail') {
-        await generateAttestationFranceTravail(apprenant);
-        toast.success("Attestation France Travail générée");
+        ftInputRef.current?.click();
+        return;
       } else if (type === 'attestation-fc') {
         const ctrl = await controlerAttestationFC(apprenant.id);
         if (!ctrl.autorise) { toast.error(messageRefusAttestationFC(ctrl)); return; }
@@ -569,8 +593,8 @@ export function DocumentsFormation({ apprenant }: DocumentsFormationProps) {
     {
       id: 'france-travail',
       title: "Attestation France Travail",
-      description: "Formulaire à retourner à France Travail (auto-rempli sauf type de rémunération)",
-      status: apprenant.mode_financement === 'france-travail' ? 'disponible' : 'non_applicable',
+      description: "Choisir le formulaire reçu de France Travail : dates de stage, heures, date du jour et cachet remplis",
+      status: 'disponible',
       type: 'france-travail' as const,
       icon: FileText,
     },
@@ -598,6 +622,8 @@ export function DocumentsFormation({ apprenant }: DocumentsFormationProps) {
 
   return (
     <>
+    <input type="file" accept="application/pdf,.pdf" className="hidden" ref={ftInputRef}
+      onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void remplirFT(f); }} />
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
