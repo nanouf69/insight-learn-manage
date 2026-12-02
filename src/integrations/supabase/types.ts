@@ -4791,6 +4791,65 @@ export type Database = {
         }
         Relationships: []
       }
+      enquete_satisfaction_envois: {
+        Row: {
+          accuse_id: string | null
+          apprenant_id: string
+          created_at: string
+          declenche_le: string
+          destinataire: string | null
+          motif: string | null
+          statut: string
+          traite_le: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          accuse_id?: string | null
+          apprenant_id: string
+          created_at?: string
+          declenche_le?: string
+          destinataire?: string | null
+          motif?: string | null
+          statut?: string
+          traite_le?: string | null
+        }
+        Update: {
+          accuse_id?: string | null
+          apprenant_id?: string
+          created_at?: string
+          declenche_le?: string
+          destinataire?: string | null
+          motif?: string | null
+          statut?: string
+          traite_le?: string | null
+        }
+        Relationships: []
+      }
+      enquete_satisfaction_journal: {
+        Row: {
+          apprenant_id: string
+          created_at: string
+          detail: string | null
+          evenement: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          apprenant_id: string
+          created_at?: string
+          detail?: string | null
+          evenement: string
+          id?: string
+        }
+        Update: {
+          apprenant_id?: string
+          created_at?: string
+          detail?: string | null
+          evenement?: string
+          id?: string
+        }
+        Relationships: []
+      }
       envois_lien_teams: {
         Row: {
           created_at: string
@@ -12047,6 +12106,33 @@ export type Database = {
         Returns: {
           closed_max_duration: number
           closed_no_response: number
+        }[]
+      }
+      enquete_satisfaction_conclure: {
+        Args: {
+          _accuse: string
+          _apprenant_id: string
+          _destinataire: string
+          _detail: string
+          _statut: string
+        }
+        Returns: undefined
+      }
+      enquete_satisfaction_est_afajdar: {
+        Args: { _texte: string }
+        Returns: boolean
+      }
+      enquete_satisfaction_motif_refus: {
+        Args: { _apprenant_id: string }
+        Returns: string
+      }
+      enquete_satisfaction_reclamer: {
+        Args: { _apprenant_id: string }
+        Returns: {
+          destinataire: string
+          formation: string
+          nom: string
+          prenom: string
         }[]
       }
       enregistrer_questions_affichees: {

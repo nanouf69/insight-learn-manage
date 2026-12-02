@@ -112,3 +112,6 @@ verify_jwt = false
 
 [functions.signaler-remarque-bug]
 verify_jwt = false
+
+[functions.enquete-satisfaction-auto]
+verify_jwt = false
