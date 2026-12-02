@@ -116,6 +116,8 @@ CREATE TABLE public.comptes_test_techniques(apprenant_id uuid);
 CREATE TABLE public.module_editor_state(module_id int, module_data jsonb);
 CREATE TABLE public.module_admin_audit_log(module_id int, exercice_id text, question_id text, field text, created_at timestamptz);
 CREATE TABLE public.quiz_lyon_cohortes(apprenant_id uuid);
+CREATE TABLE public.quiz_instantane_exercices(module_id int, exercice_id int, actif boolean, active_le timestamptz);
+CREATE TABLE public.quiz_instantanes_ouverture(apprenant_id uuid, exercice_id text, question_ids text[], corriges jsonb, generation int, created_at timestamptz);
 CREATE TABLE public.module_regles_validation(module_id int, protection_serveur boolean, contient_questions boolean);
 -- Présentes uniquement pour rejouer le candidat RLS configuration avec ce contrat réel.
 CREATE TABLE public.bilan_future_opening(id int, open_to_new boolean);

@@ -12719,6 +12719,19 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      quiz_instantane_note_remise: {
+        Args: {
+          _apprenant_id: string
+          _cree: string
+          _exercice_id: string
+          _reponses: Json
+        }
+        Returns: Record<string, unknown>
+      }
+      quiz_instantane_remises_non_prouvees: {
+        Args: { _apprenant_id: string; _module_id: number }
+        Returns: string
+      }
       quiz_lyon_reponses_completes: {
         Args: { _apprenant_id: string; _reponses?: Json }
         Returns: boolean

@@ -95,7 +95,8 @@ class Module2(unittest.TestCase):
         self.assertIn('permission denied', err(as_user(U, f"INSERT INTO quiz_instantanes_ouverture(apprenant_id,exercice_id,module_id,question_ids,question_versions,empreinte) VALUES ('{A}','module_2_exo_2',2,'{{x}}','{{x}}','x')")))
 
     def test_08_anciennes_remises_intactes(self):
-        sql(f"INSERT INTO reponses_apprenants(apprenant_id, exercice_id, reponses, status, submitted_at, score, created_at) VALUES ('{A}','module_2_exo_1','{{\"1-6\": [\"C\"]}}','submitted', now()-interval '3 day', 12, now()-interval '3 day')")
+        # Remise historique déjà en base (les déclencheurs ne rejouent jamais une ligne existante).
+        sql(f"ALTER TABLE reponses_apprenants DISABLE TRIGGER USER; INSERT INTO reponses_apprenants(apprenant_id, exercice_id, reponses, status, submitted_at, score, created_at) VALUES ('{A}','module_2_exo_1','{{\"1-6\": [\"C\"]}}','submitted', now()-interval '3 day', 12, now()-interval '3 day'); ALTER TABLE reponses_apprenants ENABLE TRIGGER USER")
         avant = sql("SELECT md5(row(reponses, score, submitted_at)::text) FROM reponses_apprenants")
         self.assertIn('antérieure', err(ouvrir(U, 'module_2_exo_1')))
         self.assertEqual(sql("SELECT count(*) FROM quiz_instantanes_ouverture"), '0')
@@ -136,7 +137,7 @@ def main():
         for f in ('fn_has_role.sql', 'fn_est_proprietaire_apprenant.sql'):
             sql((base.ROOT / 'src/test/fixtures' / f).read_text())
         sql(base.POL)
-        for m in (base.MIG, base.MIG2, base.MIG3, CAND):
+        for m in (base.MIG, base.MIG2, base.MIG3, CAND, base.ROOT / 'docs/sql-revue/2026-12-02-quiz-instantane-contournement.sql'):
             sql(m.read_text())
         sql(f"INSERT INTO apprenants VALUES ('{A}','{U}'),('{B}','{UB}'); INSERT INTO user_roles VALUES ('{ADMIN}','admin');")
         r = unittest.TextTestRunner(verbosity=2).run(unittest.TestLoader().loadTestsFromTestCase(Module2))
