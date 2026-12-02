@@ -2276,6 +2276,13 @@
       "when": 1796225598204,
       "tag": "0324_bilan_fc_104_activation",
       "breakpoints": true
+    },
+    {
+      "idx": 325,
+      "version": "7",
+      "when": 1796227127906,
+      "tag": "0325_mqrs_lecture_admin_seulement",
+      "breakpoints": true
     }
   ]
 }

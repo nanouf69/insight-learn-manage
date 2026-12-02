@@ -1,0 +1,2 @@
+DROP POLICY IF EXISTS mqrs_lecture ON public.module_quiz_requis_serveur;
+CREATE POLICY mqrs_lecture_admin ON public.module_quiz_requis_serveur FOR SELECT TO authenticated USING ((select public.has_role((select auth.uid()), 'admin')));
