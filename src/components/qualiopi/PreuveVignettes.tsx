@@ -11,7 +11,7 @@ ensurePdfWorker();
 
 type Vignette =
   | { kind: "image"; path: string; titre: string; date: string; mention: string; fichier?: PreuveFichier; apercu?: boolean }
-  | { kind: "pdf"; path: string; titre: string; date: string; mention: string; fichier: PreuveFichier };
+  | { kind: "pdf"; path: string; titre: string; date: string; mention: string; fichier: PreuveFichier; apercu?: boolean };
 
 const estImage = (f: PreuveFichier) => /^image\//.test(f.type || "") || /\.(png|jpe?g|webp)$/i.test(f.path);
 const estPdf = (f: PreuveFichier) => f.type === "application/pdf" || /\.pdf$/i.test(f.path);
