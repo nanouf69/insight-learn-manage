@@ -13,5 +13,5 @@ it('applique une confirmation uniquement au document choisi sans sauvegarde', as
  fireEvent.click(screen.getByRole('checkbox'));
  const button=screen.getByRole('button', { name: 'Appliquer à l’aperçu uniquement' });
  await vi.waitFor(() => expect(button).not.toBeDisabled()); fireEvent.click(button);
- expect(preview).toHaveBeenCalledWith(expect.objectContaining({ formation: 'FC TAXI', decision: null, session_id: null, valide_le: null }));
+ expect(preview).toHaveBeenCalledWith(expect.objectContaining({ formation: 'FC TAXI', decision: 'admis', session_id: null, valide_le: null }));
 });
