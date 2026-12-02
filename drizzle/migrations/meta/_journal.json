@@ -2269,6 +2269,13 @@
       "when": 1796225092759,
       "tag": "0323_bilan_fc_code_fin_module",
       "breakpoints": true
+    },
+    {
+      "idx": 324,
+      "version": "7",
+      "when": 1796225598204,
+      "tag": "0324_bilan_fc_104_activation",
+      "breakpoints": true
     }
   ]
 }
