@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { ChoixApresQuiz } from "@/components/cours-en-ligne/learnerQuizUi";
 import { questionAvecCleFigee, exoIdDepuisArchive } from "@/components/cours-en-ligne/passagesFiges";
 import { buildExerciceId, buildRevisionExerciceId, exoIdDepuisRevision, isAttemptSubmitted } from "@/lib/quizAttempts";
-import { faussesSelonCorrigeActuel } from "@/lib/revisionCorrigeActuel";
+import { faussesSelonCorrigeActuel, perimetreCopieInitiale } from "@/lib/revisionCorrigeActuel";
 import { revisionRepriseProuvee, questionsRevisionRestantes, validationEcritRevision } from "@/lib/revisionFaussesEtat";
 
 // Execute the actual nested functions, not a copied algorithm. Every dependency
@@ -119,7 +119,7 @@ describe("Quiz : confirmation tardive de la même version", () => {
 });
 
 describe("Archive : proposer une révision sans l'ouvrir ni changer le résultat initial", () => {
-  async function fixture(reponses: Record<string, string[]>, archiveError = false, submitted = false) {
+  async function fixture(reponses: Record<string, string[]>, archiveError = false, submitted = false, idsActuels = [1, 2, 3]) {
     const initiales = { "100-1": ["B"], "100-2": ["B"], "100-3": ["A"] };
     const archive = { exercice_id: "module_4_exo_100", reponses: initiales,
       cle_figee: Object.fromEntries([1, 2, 3].map(id => [`100-${id}`, { choix: [{ lettre: "A", correct: true }, { lettre: "B", correct: false }] }])),
@@ -130,12 +130,12 @@ describe("Archive : proposer une révision sans l'ouvrir ni changer le résultat
       then: (resolve: any) => resolve({ data: archiveError ? null : [archive], error: archiveError ? { code: "503" } : null }) };
     const deps: Record<string, any> = {
       apprenantId: "synthetic-owner", module: { id: 4 },
-      activeExercicesRef: { current: [{ id: 100, questions: [1, 2, 3].map(id => ({ id, choix: [{ lettre: "A", correct: true }] })) }] },
+      activeExercicesRef: { current: [{ id: 100, questions: idsActuels.map(id => ({ id, choix: [{ lettre: "A", correct: true }] })) }] },
       fetchQuizAttempts: vi.fn(async () => [{ exercice_id: "module_4_revision_exo_100", status: "in_progress", reponses, write_seq: 2 }]),
       supabase: { from: vi.fn(() => query) }, primeKnownWriteSeq: vi.fn(),
       mergeSavedAndPendingAnswers: (base: unknown) => base,
       exoIdDepuisRevision, exoIdDepuisArchive, buildExerciceId, buildRevisionExerciceId, isAttemptSubmitted,
-      questionAvecCleFigee, faussesSelonCorrigeActuel, revisionRepriseProuvee, questionsRevisionRestantes,
+      questionAvecCleFigee, faussesSelonCorrigeActuel, perimetreCopieInitiale, revisionRepriseProuvee, questionsRevisionRestantes,
       revisionActiveRef: { current: new Set() }, revisionOuverteRef: { current: new Set() },
       setSelectedAnswers: (f: any) => { state.answers = f(state.answers); },
       setShowResultsFor: (f: any) => { state.results = f(state.results); },
@@ -180,6 +180,12 @@ describe("Archive : proposer une révision sans l'ouvrir ni changer le résultat
     const f = await fixture({ "100-1": [], "100-2": [] }, true);
     expect(f.state.pending).toEqual({}); expect(f.state.done).toEqual({});
     expect(f.state.answers).toEqual(f.archive.reponses); expect(f.deps.revisionOuverteRef.current.size).toBe(0);
+  });
+  it("question ajoutée après remise (absente de la copie initiale) : jamais proposée comme fausse au reload", async () => {
+    const f = await fixture({ "100-1": ["C"], "100-2": [], "100-3": ["A"] }, false, false, [1, 2, 3, 4]);
+    expect(f.state.pending[100].questions).toEqual([2]);
+    expect(f.state.answers["100-4"]).toBeUndefined();
+    expect(JSON.stringify(f.archive)).toBe(f.before);
   });
   it("quiz soumis non archivé garde le choix de reprise existant", async () => {
     const f = await fixture({ "100-1": ["C"], "100-2": [], "100-3": ["A"] }, false, true);

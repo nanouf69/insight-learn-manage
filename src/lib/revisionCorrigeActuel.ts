@@ -26,11 +26,33 @@ export function questionSelonProvenance<Q extends { id: number | string; choix?:
 
 export type QuestionQcm = { id: number | string; choix?: any[] };
 
-/** Fausses de la copie initiale selon le corrigé actuel, ordre et identités de la liste actuelle, sans doublon. */
+/**
+ * Questions réellement présentées dans la copie initiale (clés `${exoId}-${id}`).
+ * Priorité : liste de l'instantané serveur, puis clés de l'archive figée (cle_figee, blancs inclus),
+ * à défaut clés des réponses initiales elles-mêmes — jamais la liste actuelle du client.
+ */
+export function perimetreCopieInitiale(
+  exoId: number | string,
+  sources: { questionIdsInstantane?: (string | number)[] | null; passage?: PassageFige | null; reponsesInitiales?: Record<string, unknown> | null },
+): Set<string> {
+  const p = `${exoId}-`;
+  if (Array.isArray(sources.questionIdsInstantane) && sources.questionIdsInstantane.length > 0)
+    return new Set(sources.questionIdsInstantane.map(id => `${p}${id}`));
+  const figee = sources.passage?.cle_figee;
+  if (figee && typeof figee === "object" && Object.keys(figee).length > 0)
+    return new Set(Object.keys(figee).filter(k => k.startsWith(p)));
+  return new Set(Object.keys(sources.reponsesInitiales ?? {}).filter(k => k.startsWith(p)));
+}
+
+/**
+ * Fausses de la copie initiale selon le corrigé actuel : intersection liste actuelle ∩ périmètre initial,
+ * ordre et identités de la liste actuelle, sans doublon. Une question ajoutée après la remise n'est jamais fausse.
+ */
 export function faussesSelonCorrigeActuel<Q extends QuestionQcm>(
   questionsActuelles: Q[], exoId: number | string,
   reponsesInitiales: Record<string, unknown>,
   estCorrecte: (rep: unknown, q: Q) => boolean,
+  perimetre: Set<string> = perimetreCopieInitiale(exoId, { reponsesInitiales }),
 ): { id: number | string; cle: string; question: Q }[] {
   const vues = new Set<string>();
   const out: { id: number | string; cle: string; question: Q }[] = [];
@@ -39,6 +61,7 @@ export function faussesSelonCorrigeActuel<Q extends QuestionQcm>(
     const cle = `${exoId}-${q.id}`;
     if (vues.has(cle)) continue;
     vues.add(cle);
+    if (!perimetre.has(cle)) continue;
     if (!estCorrecte(reponsesInitiales?.[cle], q)) out.push({ id: q.id, cle, question: q });
   }
   return out;

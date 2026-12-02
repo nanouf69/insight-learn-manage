@@ -213,7 +213,7 @@ import {
 } from "./shared-exercise-overrides";
 import { resolveOverrideConflict, buildAdminEditJournalMap } from "@/components/fournisseurs/quiz-editor-utils";
 import { exoIdDepuisArchive, type PassageFige } from "./passagesFiges";
-import { questionSelonProvenance, faussesSelonCorrigeActuel, MESSAGE_CORRIGE_NON_VERIFIABLE } from "@/lib/revisionCorrigeActuel";
+import { questionSelonProvenance, faussesSelonCorrigeActuel, perimetreCopieInitiale, MESSAGE_CORRIGE_NON_VERIFIABLE } from "@/lib/revisionCorrigeActuel";
 import { BilanFutureExam, lireRouteBilanFuture } from "./BilanFutureExam";
 import { BilanVtcComplements, type CibleComplementVtc } from "./BilanVtcComplements";
 import { estComplementBilanVtc } from "@/lib/bilanVtcComplements";
@@ -7899,7 +7899,8 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
           const exoR = activeExercicesRef.current.find((e: any) => e.id === exoId);
           // Fausses = réponses initiales inchangées évaluées selon le corrigé ACTUEL (jamais l'archive).
           const faussesInitiales = faussesSelonCorrigeActuel(((exoR?.questions ?? []) as any[]), exoId, initiales,
-            (rep, q) => isAnswerCorrect(rep as any, q));
+            (rep, q) => isAnswerCorrect(rep as any, q),
+            perimetreCopieInitiale(exoId, { passage: archive ?? null, reponsesInitiales: initiales }));
           const clesFausses = faussesInitiales.map(({ cle }) => cle);
           if (!revisionRepriseProuvee(initiales, rep, clesFausses)) {
             setRepriseEnAttente((prev) => {
@@ -9352,7 +9353,10 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
         const r = qrcResults[key];
         return estQuestionQrc(q) && typeof r === "object" && r !== null && r.estCorrect === true;
       };
-      const compterFausses = (questionsSafe: any[]) => questionsSafe.filter((q: any) => !justePourRefaire(`${exo.id}-${q.id}`, q)).length;
+      // Périmètre : questions réellement présentées dans la copie initiale (archive figée, sinon ses propres clés).
+      const perimetreInitial = perimetreCopieInitiale(exo.id, { passage: passagesFiges[Number(exo.id)] ?? null, reponsesInitiales: selectedAnswers });
+      const fauxPourRefaire = (key: string, q: any): boolean => perimetreInitial.has(key) && !justePourRefaire(key, q);
+      const compterFausses = (questionsSafe: any[]) => questionsSafe.filter((q: any) => fauxPourRefaire(`${exo.id}-${q.id}`, q)).length;
       // Corrigé ACTUEL publié d'une question (même identité), jamais l'archive figée de la copie initiale.
       const versCorrigeActuel = (q: any): any => {
         const brut = (exo.questions ?? []).find((x: any) => x && String(x.id) === String(q?.id));
@@ -9369,6 +9373,7 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
                               questionsSafe.forEach((q: any) => {
                                 const key = `${exo.id}-${q.id}`;
                                 if (selectedAnswers[key] !== undefined) snapshot[key] = selectedAnswers[key];
+                                if (!perimetreInitial.has(key)) return;
                                 if (justePourRefaire(key, q)) {
                                   snapCorrect++;
                                 } else {
@@ -10305,7 +10310,7 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
                                 let count = 0;
                                 questionsSafe.forEach((q: any) => {
                                   const key = `${exo.id}-${q.id}`;
-                                  if (!justePourRefaire(key, q)) count++;
+                                  if (fauxPourRefaire(key, q)) count++;
                                 });
                                 return count;
                               })()})

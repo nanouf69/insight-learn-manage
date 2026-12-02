@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { questionSelonProvenance, faussesSelonCorrigeActuel, provenanceCorrige } from "@/lib/revisionCorrigeActuel";
+import { questionSelonProvenance, faussesSelonCorrigeActuel, provenanceCorrige, perimetreCopieInitiale } from "@/lib/revisionCorrigeActuel";
 import { scoreAffichePassageFige, type PassageFige } from "@/components/cours-en-ligne/passagesFiges";
 import { isAnswerCorrect } from "@/components/cours-en-ligne/__tests__/answerHelpers";
 
@@ -59,5 +59,22 @@ describe("refaire les fausses : provenance du corrigé", () => {
     const q71Remodifiee = { ...q71Actuelle, choix: [{ lettre: "A", texte: "Oui", correct: true }, { lettre: "B", texte: "Non", correct: false }] };
     const f = faussesSelonCorrigeActuel([q71Remodifiee, q226Actuelle, q18Actuelle], 9, archive.reponses, ok).map(x => x.cle);
     expect(f).toEqual(["9-226"]);
+  });
+
+  it("périmètre initial : question ajoutée après remise jamais fausse, blanc prouvé par l'archive inclus", () => {
+    const qNouvelle = { id: 300, enonce: "ajoutée", choix: [{ lettre: "A", correct: true }, { lettre: "B" }] };
+    const qBlanche = { id: 40, enonce: "blanche", choix: [{ lettre: "A", correct: true }, { lettre: "B" }] };
+    const arch: PassageFige = { ...archive, cle_figee: { ...archive.cle_figee, "9-40": { choix: [{ lettre: "A", correct: true }] } } };
+    const avant = JSON.stringify(arch);
+    const per = perimetreCopieInitiale(9, { passage: arch, reponsesInitiales: arch.reponses });
+    const f = faussesSelonCorrigeActuel([...actuelles, qNouvelle, qBlanche], 9, arch.reponses, ok, per).map(x => x.cle);
+    expect(f).toEqual(["9-71", "9-226", "9-40"]);
+    // sans archive : seules les clés propres des réponses initiales, jamais la liste actuelle
+    expect(faussesSelonCorrigeActuel([...actuelles, qNouvelle], 9, arch.reponses, ok).map(x => x.cle)).toEqual(["9-71", "9-226"]);
+    // instantané serveur prioritaire
+    expect([...perimetreCopieInitiale(9, { questionIdsInstantane: [71, 40], passage: arch })]).toEqual(["9-71", "9-40"]);
+    // suppression actuelle : conservée dans l'archive, absente de la liste => exclue
+    expect(faussesSelonCorrigeActuel([q18Actuelle], 9, arch.reponses, ok, per)).toHaveLength(0);
+    expect(JSON.stringify(arch)).toBe(avant);
   });
 });
