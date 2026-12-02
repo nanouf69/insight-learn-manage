@@ -2043,6 +2043,56 @@ export type Database = {
         }
         Relationships: []
       }
+      bilan_projection_reference: {
+        Row: {
+          enonce_normalise: string
+          exercice_id: number
+          module_cours: number
+          question_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          enonce_normalise: string
+          exercice_id: number
+          module_cours: number
+          question_id: number
+        }
+        Update: {
+          enonce_normalise?: string
+          exercice_id?: number
+          module_cours?: number
+          question_id?: number
+        }
+        Relationships: []
+      }
+      bilan_projection_sources: {
+        Row: {
+          cree_le: string
+          exercice_id: number
+          module_bilan: number
+          module_cours: number
+          motif: string
+          sources: number[]
+        }
+        ComputedFields: never
+        Insert: {
+          cree_le?: string
+          exercice_id: number
+          module_bilan: number
+          module_cours: number
+          motif: string
+          sources: number[]
+        }
+        Update: {
+          cree_le?: string
+          exercice_id?: number
+          module_bilan?: number
+          module_cours?: number
+          motif?: string
+          sources?: number[]
+        }
+        Relationships: []
+      }
       bilan_question_identite_etats: {
         Row: {
           created_at: string
@@ -11298,9 +11348,19 @@ export type Database = {
         Args: { p_exercice_id: number; p_module_id: number; p_question: Json }
         Returns: Json
       }
+      bilan_normaliser_enonce: { Args: { _t: string }; Returns: string }
       bilan_ouvrir_passage_eleve: {
         Args: { p_exercice_id: number; p_module_id: number }
         Returns: Json
+      }
+      bilan_projection_questions: {
+        Args: { _exercice: number; _module_bilan: number }
+        Returns: {
+          corrige: Json
+          ord: number
+          question_id: string
+          version: string
+        }[]
       }
       bilan_reponse_identite_valide: {
         Args: {

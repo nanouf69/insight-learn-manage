@@ -2213,6 +2213,20 @@
       "when": 1796219622227,
       "tag": "0315_quiz_instantane_banque",
       "breakpoints": true
+    },
+    {
+      "idx": 316,
+      "version": "7",
+      "when": 1796220651913,
+      "tag": "0316_bilan_projection_serveur",
+      "breakpoints": true
+    },
+    {
+      "idx": 317,
+      "version": "7",
+      "when": 1796221063186,
+      "tag": "0317_bilan_projection_ouverture",
+      "breakpoints": true
     }
   ]
 }

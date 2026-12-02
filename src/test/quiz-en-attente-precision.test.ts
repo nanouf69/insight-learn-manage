@@ -41,6 +41,9 @@ describe("instantané serveur à l'ouverture (module 2, classe prouvée)", () =>
     for (const ex of [1, 2, 3, 4, 5, 6, 7, 50, 60, 61, 62, 72, 80, 81, 82]) expect(quizSousInstantane(2, ex)).toBe(true);
     for (const ex of [8, 63]) expect(quizSousInstantane(2, ex)).toBe(false);
     for (const m of [4, 9, 13, 27, 28]) expect(quizSousInstantane(m, 1)).toBe(false);
+    for (const ex of [100, 101, 102, 103, 104, 105, 106]) expect(quizSousInstantane(4, ex)).toBe(true);
+    for (const ex of [100, 101, 102, 103, 105]) expect(quizSousInstantane(9, ex)).toBe(true);
+    for (const [m, ex] of [[9, 104], [9, 203], [9, 204], [27, 250], [27, 251]]) expect(quizSousInstantane(m, ex)).toBe(false);
   });
   it("avant remise : liste serveur conforme et complète = remise autorisée", async () => {
     rpc.mockResolvedValue({ data: [{ question_ids: ["6", "7"], empreinte: "e" }], error: null });
