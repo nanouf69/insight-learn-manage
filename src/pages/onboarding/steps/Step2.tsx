@@ -66,7 +66,7 @@ export default function Step2() {
                   Rappel important
                 </AlertDialogTitle>
                 <AlertDialogDescription className="text-base leading-relaxed">
-                  N'oubliez pas : après avoir créé un compte sur le site qui va apparaître, <strong className="text-foreground">merci de revenir dans les étapes de la procédure pour terminer votre inscription</strong>.
+                  Cliquez sur l'onglet <strong className="text-foreground">« Accéder à exament3p.fr »</strong>, puis allez sur le site <strong className="text-foreground">www.exament3p.fr</strong>. N'oubliez pas : après avoir créé un compte sur le site qui va apparaître, <strong className="text-foreground">merci de revenir dans les étapes de la procédure pour terminer votre inscription</strong>.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -81,20 +81,40 @@ export default function Step2() {
           <div className="space-y-6">
             <div>
               <h3 className="text-lg font-semibold text-gray-900 mb-4">Chambres des Métiers et d'Artisanat</h3>
-              <img 
-                src={step2Cma} 
-                alt="Site CMA" 
-                className="max-w-lg mx-auto rounded-xl border border-gray-200"
-              />
+              <button
+                type="button"
+                onClick={handleOpenSite}
+                aria-label="Ouvrir le site www.exament3p.fr"
+                className="group block mx-auto rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              >
+                <img
+                  src={step2Cma}
+                  alt="Site CMA"
+                  className="w-full max-w-lg mx-auto rounded-xl border border-gray-200 transition group-hover:ring-2 group-hover:ring-blue-400"
+                />
+              </button>
+              <p className="text-center text-sm font-bold text-blue-700 mt-2 break-words px-1">
+                Allez sur le site www.exament3p.fr — cliquez sur l'image ou sur l'onglet « Accéder à exament3p.fr »
+              </p>
             </div>
 
             <div>
               <h3 className="text-lg font-semibold text-gray-900 mb-4">Choisissez votre type d'examen</h3>
-              <img 
-                src={step2Cards} 
-                alt="Types d'examens" 
-                className="max-w-lg mx-auto rounded-xl border border-gray-200"
-              />
+              <button
+                type="button"
+                onClick={handleOpenSite}
+                aria-label="Ouvrir le site www.exament3p.fr"
+                className="group block mx-auto rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              >
+                <img
+                  src={step2Cards}
+                  alt="Types d'examens"
+                  className="w-full max-w-lg mx-auto rounded-xl border border-gray-200 transition group-hover:ring-2 group-hover:ring-blue-400"
+                />
+              </button>
+              <p className="text-center text-sm font-bold text-blue-700 mt-2 break-words px-1">
+                Allez sur le site www.exament3p.fr — cliquez sur l'image ou sur l'onglet « Accéder à exament3p.fr »
+              </p>
               <div className="mt-4 grid md:grid-cols-3 gap-4">
                 <div className="bg-gray-50 border border-gray-200 rounded-xl p-4">
                   <h4 className="font-medium text-blue-600 mb-2">Examen Taxi</h4>
