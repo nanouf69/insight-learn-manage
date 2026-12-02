@@ -9,16 +9,19 @@ import { contexteDocument, lignesContexte, verifierContexte, type ContextePedago
 import { lireInscriptionsPedagogiques } from '@/lib/formulairePedagogiqueTransport';
 import { toast } from 'sonner';
 
+// La date de décision par défaut est celle où la personne a réellement rempli le formulaire.
+const dateDecisionDefaut = (c: ContextePedagogique): string => c.rempli_le?.slice(0, 10) ?? new Date().toISOString().slice(0, 10);
+
 export function ContexteFormulaire({ apprenantId, donnees, contexte, onPreview }: { apprenantId: string; donnees: Record<string, unknown>; contexte?: ContextePedagogique; onPreview: (c: ContextePedagogique) => void }) {
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(() => { const c = contexteDocument(donnees, contexte); return c.decision ? c : { ...c, decision: 'admis' as const, decision_le: c.decision_le ?? new Date().toISOString().slice(0, 10) }; });
+  const [draft, setDraft] = useState(() => { const c = contexteDocument(donnees, contexte); return c.decision ? c : { ...c, decision: 'admis' as const, decision_le: c.decision_le ?? dateDecisionDefaut(c) }; });
   const [preuve, setPreuve] = useState('');
   const [confirmed, setConfirmed] = useState(false);
   const { data: inscriptions = [], isError, isLoading } = useQuery({ queryKey: ['inscriptions-formulaires', apprenantId], queryFn: () => lireInscriptionsPedagogiques(apprenantId) });
   const current = contexteDocument(donnees, contexte);
   const avecDefauts = (c: ContextePedagogique): ContextePedagogique => {
     const i = !c.inscription_id && inscriptions.length > 0 ? inscriptions[0] : null;
-    return { ...c, ...(c.decision ? {} : { decision: 'admis' as const, decision_le: c.decision_le ?? new Date().toISOString().slice(0, 10) }), ...(i ? { inscription_id: i.id, session_id: i.session_id, session_libelle: `${i.session.nom} — ${i.session.date_debut} au ${i.session.date_fin}` } : {}) };
+    return { ...c, ...(c.decision ? {} : { decision: 'admis' as const, decision_le: c.decision_le ?? dateDecisionDefaut(c) }), ...(i ? { inscription_id: i.id, session_id: i.session_id, session_libelle: `${i.session.nom} — ${i.session.date_debut} au ${i.session.date_fin}` } : {}) };
   };
   useEffect(() => { if (inscriptions.length > 0) setDraft(d => avecDefauts(d)); }, [inscriptions]); // eslint-disable-line react-hooks/exhaustive-deps
   const changer = (patch: Partial<ContextePedagogique>) => { setDraft(d => ({ ...d, ...patch })); setConfirmed(false); };
