@@ -1557,6 +1557,49 @@ export type Database = {
         }
         Relationships: []
       }
+      bilan_code_reference_questions: {
+        Row: {
+          choix: NonNullable<Json>
+          corrige: Json | null
+          created_at: string
+          enonce: string
+          exercice_id: number
+          module_id: number
+          module_parent: number
+          ord: number
+          question_id: string
+          source: string
+          version: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          choix: NonNullable<Json>
+          corrige?: Json | null
+          created_at?: string
+          enonce: string
+          exercice_id: number
+          module_id: number
+          module_parent: number
+          ord: number
+          question_id: string
+          source?: string
+          version?: string | null
+        }
+        Update: {
+          choix?: NonNullable<Json>
+          corrige?: Json | null
+          created_at?: string
+          enonce?: string
+          exercice_id?: number
+          module_id?: number
+          module_parent?: number
+          ord?: number
+          question_id?: string
+          source?: string
+          version?: string | null
+        }
+        Relationships: []
+      }
       bilan_future_active: {
         Row: {
           subject: number
@@ -7287,6 +7330,37 @@ export type Database = {
           },
         ]
       }
+      module_quiz_requis_serveur: {
+        Row: {
+          created_at: string
+          exercice_id: number
+          module_id: number
+          module_parent: number | null
+          motif: string
+          ordre: number
+          titre: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          exercice_id: number
+          module_id: number
+          module_parent?: number | null
+          motif: string
+          ordre: number
+          titre: string
+        }
+        Update: {
+          created_at?: string
+          exercice_id?: number
+          module_id?: number
+          module_parent?: number | null
+          motif?: string
+          ordre?: number
+          titre?: string
+        }
+        Relationships: []
+      }
       module_regles_validation: {
         Row: {
           contient_questions: boolean | null
@@ -11271,6 +11345,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      bilan_code_corrige: { Args: { _choix: Json }; Returns: Json }
       bilan_corriger_snapshot: {
         Args: { p_reponses: Json; p_snapshot_id: string }
         Returns: Json
@@ -12312,6 +12387,14 @@ export type Database = {
           _user_id?: string
         }
         Returns: string
+      }
+      module_quiz_requis_actifs: {
+        Args: { _module_id: number }
+        Returns: {
+          exercice_id: number
+          ordre: number
+          titre: string
+        }[]
       }
       mon_changement_mdp_requis: {
         Args: Record<PropertyKey, never>

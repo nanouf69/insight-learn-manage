@@ -123,7 +123,12 @@ CREATE TABLE public.module_regles_validation(module_id int, protection_serveur b
 CREATE TABLE public.bilan_future_opening(id int, open_to_new boolean);
 CREATE TABLE public.bilan_identite_flags(module_id int, actif boolean);
 CREATE TABLE public.bilan_snapshot_flags(module_id int, actif boolean);
-CREATE TABLE public.reponses_apprenants(apprenant_id uuid, exercice_id text, reponses jsonb, status text, submitted_at timestamptz);
+CREATE TABLE public.reponses_apprenants(apprenant_id uuid, exercice_id text, reponses jsonb, status text, submitted_at timestamptz, created_at timestamptz DEFAULT now());
+-- Lue par quiz_instantane_remises_non_prouvees (0314/0321, fin de module des quiz/Bilans à instantané).
+CREATE TABLE public.bilan_projection_sources(module_bilan int, exercice_id int, historique_module int);
+-- 0323 : recensement serveur des matières FC 81/82 et référence du code 82/104.
+CREATE TABLE public.module_quiz_requis_serveur(module_id int, exercice_id int, ordre int, titre text, module_parent int);
+CREATE TABLE public.bilan_code_reference_questions(module_id int, exercice_id int);
 CREATE TABLE public.reponses_apprenants_historique(apprenant_id uuid, exercice_id text);
 CREATE TABLE public.quiz_valide_reecritures_refusees(table_cible text, apprenant_id uuid, cle text, champs text[], auteur uuid);
 CREATE TABLE public.donnees_eleves_suppressions(table_nom text, apprenant_id uuid, ligne jsonb, auteur_uid uuid, auteur_role text, compte_test boolean, motif text);
@@ -639,7 +644,7 @@ def main():
                 else (ROOT / f'src/test/fixtures/fn_{fn}.sql').read_text() for fn in DEPS}
     # Après déploiement de 0230, les RPC capturées appellent ces aides : on les recopie d'abord.
     if have_live:
-        for fn in ['reponse_enregistree', 'fusion_details_progression', 'quiz_lyon_seuil', 'quiz_lyon_reponses_completes']:
+        for fn in ['reponse_enregistree', 'fusion_details_progression', 'quiz_lyon_seuil', 'quiz_lyon_reponses_completes', 'quiz_instantane_remises_non_prouvees', 'module_quiz_requis_actifs']:
             d = live(f"select pg_get_functiondef(oid) from pg_proc where proname='{fn}' and pronamespace='public'::regnamespace")
             if d: DEPS.append(fn); DEPS_SQL[fn] = d + ';'
     mig = os.environ.get('MIGRATION_0197') or (sorted(glob.glob(str(ROOT / 'drizzle/migrations/0197_*.sql'))) or [None])[0]

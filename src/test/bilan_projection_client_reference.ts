@@ -68,6 +68,10 @@ for (const bilan of [29, 81, 82]) {
   }
   const cours = resoudreExercicesSourcesBilan({ moduleBilanId: bilan, exercicesEmbarques: data.exercices as any, moduleDataServeur: src.module_data, deletedExercicesServeur: src.deleted_exercices });
   const proj = projeterBilanDepuisCours(bilan, exos as any, cours as any, { exercicesCoursDeReference: data.exercices as any });
+  // Matières affichées sans projection (82/104 Développement commercial, défini dans le code) : liste brute affichée.
+  for (const e of proj as any[]) {
+    if (bilan === 82 && Number(e.id) === 104) out["82/104"] = e.questions.map((q: any) => q.id + ":" + (q.choix ?? []).filter((c: any) => c.correct).map((c: any) => c.lettre).sort().join("") + ":" + require("crypto").createHash("md5").update(String(q.enonce ?? "") + "\u001e" + (q.choix ?? []).map((c: any) => c.lettre + "=" + c.texte).join("\u001f")).digest("hex")).join("|");
+  }
   for (const ex of Object.keys(cfg.correspondances).map(Number)) {
     const e: any = proj.find((x: any) => Number(x.id) === ex);
     if (!e) { out[`${bilan}/${ex}`] = "ABSENT"; continue; }
