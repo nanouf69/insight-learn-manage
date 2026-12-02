@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { documentValidation, DOCUMENT_MAX_BYTES, verifyOnboardingDocumentToken } from '../../supabase/functions/_shared/documentUploadRules';
-import { EXPORT_TABLES, exportManifest } from '../../supabase/functions/sauvegarde-quotidienne-eleves/manifest';
+import { EXPORT_TABLES, EXPORT_VERSION, exportManifest } from '../../supabase/functions/sauvegarde-quotidienne-eleves/manifest';
 import { canonicalAppUrl } from '@/lib/canonicalOrigin';
 const fixture = vi.hoisted(() => ({ owner: 'synthetic-A', token: 'synthetic-token', refreshed: true }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { auth: { getSession: async () => ({ data: { session: fixture.owner ? { user: { id: fixture.owner }, access_token: fixture.token } : null } }) } } }));
@@ -31,18 +31,19 @@ describe('Technical boundaries without learner writes', () => {
     expect(await verifyOnboardingDocumentToken('synthetic-A', 'broken', secret, 1000)).toBe(false);
   });
   it('preserves legacy export indices and appends 3 CMA primary keys', () => {
-    expect(EXPORT_TABLES).toHaveLength(26);
+    // Manifest grew append-only to 39 tables (real evolution): legacy indices must stay put.
+    expect(EXPORT_TABLES).toHaveLength(39);
     expect(EXPORT_TABLES[16]).toEqual(['exam_attempts_v2', 'attempt_id']);
     expect(EXPORT_TABLES[22]).toEqual(['donnees_eleves_suppressions', 'id']);
-    expect(EXPORT_TABLES.slice(23)).toEqual([['cma_planning_lignes', 'id'], ['cma_planning_attente', 'id'], ['cma_planning_attente_rattachements', 'id']]);
+    expect(EXPORT_TABLES.slice(23, 26)).toEqual([['cma_planning_lignes', 'id'], ['cma_planning_attente', 'id'], ['cma_planning_attente_rattachements', 'id']]);
   });
-  it('23 old counts cannot claim completeness at 26', () => {
+  it('23 old counts cannot claim completeness at the current manifest size', () => {
     const legacy = Object.fromEntries(EXPORT_TABLES.slice(0, 23).map(([name]) => [name, 0]));
-    expect(exportManifest(legacy, []).erreurs).toHaveLength(3);
+    expect(exportManifest(legacy, []).erreurs).toHaveLength(EXPORT_TABLES.length - 23);
     expect(exportManifest(legacy, [], EXPORT_TABLES.slice(0, 23).map(([name]) => name)).tables).toBe(23);
     const all = Object.fromEntries(EXPORT_TABLES.map(([name]) => [name, 0]));
     expect(exportManifest(all, []).erreurs).toEqual([]);
-    expect(exportManifest(all, []).version).toBe(2);
+    expect(exportManifest(all, []).version).toBe(EXPORT_VERSION);
   });
   it('canonizes only known trailing-dot host preserving path/query/hash', () => {
     expect(canonicalAppUrl('https://gestion.ftransport.fr./cours?m=8#q3')).toBe('https://gestion.ftransport.fr/cours?m=8#q3');

@@ -42,4 +42,38 @@ describe('Export sous écritures concurrentes (02/12)', () => {
     expect(h.objects.has(`${JOUR}/_incomplet.json`)).toBe(true);
     expect(h.objects.has(`${JOUR}/_export_termine.json`)).toBe(false);
   });
+  it('UUIDv4 aléatoires : la borne n’est PAS un instantané — insertions derrière le curseur = échec signalé, devant = incluses', async () => {
+    let graine = 42;
+    const alea = () => { graine = (graine * 1103515245 + 12345) % 2 ** 31; return graine / 2 ** 31; };
+    const hex = (n: number) => Array.from({ length: n }, () => Math.floor(alea() * 16).toString(16)).join('');
+    const v4 = () => `${hex(8)}-${hex(4)}-4${hex(3)}-8${hex(3)}-${hex(12)}`;
+    const rows = jeuFictif(0);
+    rows[JOURNAL] = Array.from({ length: 4500 }, (_, i) => ({ id: v4(), valeur: `r${i}` }));
+    const initiaux = new Set(rows[JOURNAL].map((r) => r.id));
+    const borne = [...initiaux].sort().at(-1)!;
+    const tri = [...initiaux].sort();
+    const curseurPanne = tri[1999];
+    const nouveaux: string[] = [];
+    let fait = false;
+    const h = harness({ rows, echec: ({ table, kind, gt }) => {
+      if (!fait && table === JOURNAL && kind === 'read' && gt === curseurPanne) {
+        fait = true;
+        for (let i = 0; i < 300; i++) { const id = v4(); nouveaux.push(id); rows[JOURNAL].push({ id, valeur: 'concurrent' }); }
+      }
+      return null;
+    } });
+    const fin = await h.run();
+    const ids = h.parts(`${JOUR}/${JOURNAL}/`).map((r: any) => r.id);
+    const derriere = nouveaux.filter((id) => id <= curseurPanne).length;
+    const devant = nouveaux.filter((id) => id > curseurPanne && id <= borne).length;
+    expect(fait).toBe(true);
+    // Avec des UUID aléatoires presque toutes les insertions tombent DANS le périmètre.
+    expect(derriere + devant).toBeGreaterThan(250);
+    expect(new Set(ids).size).toBe(ids.length);           // jamais de doublon
+    expect(ids.every((id: string) => id <= borne)).toBe(true);
+    expect(ids.filter((id: string) => !initiaux.has(id))).toHaveLength(devant); // lignes postérieures incluses : pas un instantané
+    expect([...initiaux].every((id) => ids.includes(id))).toBe(true); // aucune ligne initiale perdue
+    expect(fin.ok).toBe(false);                              // les insertions derrière le curseur sont détectées, jamais masquées
+    expect(h.objects.has(`${JOUR}/_export_termine.json`)).toBe(false);
+  });
 });
