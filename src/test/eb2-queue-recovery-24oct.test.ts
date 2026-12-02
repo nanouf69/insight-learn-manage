@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 const auth = vi.hoisted(() => ({ fresh: vi.fn() }));
-vi.mock('@/lib/sessionExpiree', () => ({ assurerSessionFraiche: auth.fresh }));
+vi.mock('@/lib/sessionExpiree', () => ({ assurerSessionFraiche: auth.fresh, invaliderRenouvellementSession: () => {} }));
 const A = 'fictitious-user-A', B = 'fictitious-user-B', learner = 'fictitious-learner-A';
 const item = { id: 'EB2__reglementation_vtc__1792632294612__3529fe', payload: { apprenant_id: learner, user_id: A, exercice_id: 'EB2__reglementation_vtc', exercice_type: 'examen_blanc', reponses: { q1: ['A'] }, completed: true }, owner_user_id: A, queued_at: '2026-10-22T01:24:54Z', attempts: 0 };
 let p: typeof import('@/lib/answerPersistence');

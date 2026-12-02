@@ -38,7 +38,7 @@ let unreadableItemKeys = new Set<string>();
  * récente enregistrée entre-temps (autre onglet, autre appareil).
  */
 import { setLearnerPreviewReadOnly, isLearnerPreviewReadOnly } from "@/lib/learnerPreviewGuard";
-import { assurerSessionFraiche } from "@/lib/sessionExpiree";
+import { assurerSessionFraiche, invaliderRenouvellementSession } from "@/lib/sessionExpiree";
 
 
 /** Codec désactivé : aucun stockage durablement marqué ni lecteur complet n'est activé.
@@ -853,6 +853,7 @@ export function setAnswerSaveAuthToken(token: string | null, userId: string | nu
   authUserId = userId;
   if (token !== rejectedAuthToken) rejectedAuthToken = null;
   if (userChanged) {
+    invaliderRenouvellementSession();
     // Tablette partagée : aucun refus (ni message) d'un compte n'est visible
     // ou bloquant pour le compte suivant. Les éléments en file sont intacts.
     definitiveRejections.clear();
