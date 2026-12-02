@@ -2206,6 +2206,13 @@
       "when": 1796208293684,
       "tag": "0314_quiz_instantane_contournement",
       "breakpoints": true
+    },
+    {
+      "idx": 315,
+      "version": "7",
+      "when": 1796219622227,
+      "tag": "0315_quiz_instantane_banque",
+      "breakpoints": true
     }
   ]
 }

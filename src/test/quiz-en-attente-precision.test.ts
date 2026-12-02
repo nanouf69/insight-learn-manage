@@ -38,8 +38,8 @@ describe("instantané serveur à l'ouverture (module 2, classe prouvée)", () =>
   beforeEach(() => rpc.mockReset());
   it("actif seulement sur les 12 quiz ordinaires prouvés du module 2", () => {
     expect(INSTANTANE_OUVERTURE_ACTIF).toBe(true);
-    for (const ex of [1, 2, 3, 4, 5, 6, 50, 60, 61, 80, 81, 82]) expect(quizSousInstantane(2, ex)).toBe(true);
-    for (const ex of [7, 62, 72]) expect(quizSousInstantane(2, ex)).toBe(false);
+    for (const ex of [1, 2, 3, 4, 5, 6, 7, 50, 60, 61, 62, 72, 80, 81, 82]) expect(quizSousInstantane(2, ex)).toBe(true);
+    for (const ex of [8, 63]) expect(quizSousInstantane(2, ex)).toBe(false);
     for (const m of [4, 9, 13, 27, 28]) expect(quizSousInstantane(m, 1)).toBe(false);
   });
   it("avant remise : liste serveur conforme et complète = remise autorisée", async () => {

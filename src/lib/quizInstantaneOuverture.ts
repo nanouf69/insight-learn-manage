@@ -5,7 +5,7 @@
  * Branché UNIQUEMENT sur les quiz ordinaires du module 2 listés ci-dessous (migration
  * 2026-12-02-quiz-instantane-module2) : leur liste serveur reproduit exactement l'affichage.
  * Ce filtre n'est qu'un aiguillage d'appel : l'autorité est la table serveur
- * quiz_instantane_exercices. Bilans 4/9/27, quiz 2/7 (55 vs 66), 2/62 et 2/72 restent exclus.
+ * quiz_instantane_exercices. Quiz 2/7, 2/62, 2/72 ajoutés par 0315 ; Bilans 4/9/27 restent exclus.
  */
 import { supabase } from "@/integrations/supabase/client";
 
@@ -13,7 +13,8 @@ export const INSTANTANE_OUVERTURE_ACTIF = true;
 
 /** Quiz dont l'instantané serveur est prouvé identique à l'affichage (module → exercices). */
 export const QUIZ_INSTANTANE_CLASSES: Readonly<Record<number, readonly number[]>> = {
-  2: [1, 2, 3, 4, 5, 6, 50, 60, 61, 80, 81, 82],
+  // 7 et 72 : liste serveur lue dans la banque commune affichée (0315) ; 62 : clés supprimées non comptées.
+  2: [1, 2, 3, 4, 5, 6, 7, 50, 60, 61, 62, 72, 80, 81, 82],
 };
 
 export function quizSousInstantane(moduleId: number, exoId: number | string): boolean {
