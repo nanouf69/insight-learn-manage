@@ -8,15 +8,11 @@ import { toast } from "sonner";
 import { sendAdminNotification } from "@/lib/sendAdminNotification";
 import { useAutoSave, useLoadDraft } from "@/hooks/useAutoSave";
 
-interface CritereRow {
-  label: string;
-  value: number | null;
-}
-
-interface PartieData {
-  titre: string;
-  criteres: CritereRow[];
-}
+import {
+  buildSatisfactionData,
+  getFormationLabel,
+  type PartieSatisfaction,
+} from "@/lib/satisfaction/questions";
 
 const NOTES = [
   { value: 1, label: "Très insatisfait", emoji: "😞" },
@@ -26,54 +22,6 @@ const NOTES = [
   { value: 5, label: "Très satisfait", emoji: "😊" },
 ];
 
-const buildSatisfactionData = (formationLabel: string): PartieData[] => [
-  {
-    titre: "PARTIE 1 – ORGANISATION ET ACCUEIL",
-    criteres: [
-      "Les informations reçues avant la formation étaient claires et complètes",
-      "Les modalités d'accès à la formation (délais, inscription) ont été satisfaisantes",
-      "Le déroulement de la formation a correspondu au programme annoncé",
-      "L'accueil et les conditions matérielles étaient adaptés",
-    ].map(label => ({ label, value: null })),
-  },
-  {
-    titre: "PARTIE 2 – CONTENU ET PÉDAGOGIE",
-    criteres: [
-      "Le contenu de la formation correspond à mes attentes",
-      "La progression pédagogique était claire et logique",
-      "Les méthodes et supports pédagogiques étaient adaptés",
-      "Les exercices et entraînements m'ont aidé à progresser",
-      "Les évaluations et examens blancs reflètent bien le niveau de l'examen officiel",
-    ].map(label => ({ label, value: null })),
-  },
-  {
-    titre: "PARTIE 3 – FORMATEUR / SUIVI",
-    criteres: [
-      "Le formateur maîtrise les sujets abordés",
-      "Le formateur est disponible et répond aux questions",
-      "Le suivi pédagogique individualisé a été efficace",
-      "Le rythme de la formation était adapté à mon niveau",
-    ].map(label => ({ label, value: null })),
-  },
-  {
-    titre: "PARTIE 4 – ATTEINTE DES OBJECTIFS",
-    criteres: [
-      `Je me sens prêt(e) à passer l'examen ${formationLabel}`,
-      "La formation a répondu à mes objectifs professionnels",
-      "Je recommanderais cette formation à mon entourage",
-    ].map(label => ({ label, value: null })),
-  },
-];
-
-const getFormationLabel = (formationType: string) => {
-  switch (formationType) {
-    case "taxi": return "TAXI";
-    case "ta": return "Passerelle TA";
-    case "va": return "Passerelle VA";
-    default: return "VTC";
-  }
-};
-
 interface SatisfactionFormProps {
   formationType: string;
   apprenantId?: string;
@@ -82,7 +30,7 @@ interface SatisfactionFormProps {
 
 const SatisfactionForm = ({ formationType, apprenantId, onComplete }: SatisfactionFormProps) => {
   const label = getFormationLabel(formationType);
-  const [parties, setParties] = useState<PartieData[]>(buildSatisfactionData(label));
+  const [parties, setParties] = useState<PartieSatisfaction[]>(buildSatisfactionData(label));
   const [noteGlobale, setNoteGlobale] = useState<number | null>(null);
   const [submitted, setSubmitted] = useState(false);
 

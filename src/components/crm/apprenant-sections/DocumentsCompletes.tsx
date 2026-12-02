@@ -46,6 +46,8 @@ function ouvrirDocumentPriveDepuisLien(event: MouseEvent<HTMLAnchorElement>, url
 import { DevisFormulaires } from './DevisFormulaires';
 import { devisSignatureEvidence } from '@/lib/devisSignatureEvidence';
 import { ReglementServicesProInformation } from './ReglementServicesProInformation';
+import { SatisfactionReponsesDetails } from '@/components/satisfaction/SatisfactionReponsesDetails';
+import { QuestionnaireSatisfactionEnAttente } from '@/components/satisfaction/QuestionnaireSatisfactionEnAttente';
 
 interface Props {
   apprenant: any;
@@ -618,32 +620,7 @@ export function DocumentsCompletes({ apprenant, onOuvrirRelanceSignatures, onOuv
     );
   };
 
-  const renderSatisfaction = (donnees: any) => {
-    const NOTES: Record<number, string> = { 1: 'Très insatisfait', 2: 'Insatisfait', 3: 'Neutre', 4: 'Satisfait', 5: 'Très satisfait' };
-    if (!donnees?.parties) return null;
-    return (
-      <div className="space-y-3">
-        {(donnees.parties as any[]).map((partie: any, pi: number) => (
-          <div key={pi} className="space-y-1">
-            <h4 className="font-semibold text-sm bg-primary/10 text-primary px-3 py-1.5 rounded">{partie.titre}</h4>
-            {(partie.criteres || []).map((c: any, ci: number) => (
-              <div key={ci} className="flex items-center gap-2 pl-3 py-1 text-sm border-b border-border/30">
-                <span className="text-muted-foreground flex-1">{c.label}</span>
-                <span className="font-medium">{c.value != null ? `${c.value}/5 — ${NOTES[c.value] || ''}` : 'Non répondu'}</span>
-              </div>
-            ))}
-          </div>
-        ))}
-        {['noteGlobale', 'pointsForts', 'pointsAmeliorer', 'suggestions', 'commentaires'].map(k =>
-          donnees[k] ? (
-            <div key={k} className="pl-3 py-1 text-sm">
-              <span className="font-medium">{getLabel(k)} :</span> {String(donnees[k])}
-            </div>
-          ) : null
-        )}
-      </div>
-    );
-  };
+  const renderSatisfaction = (donnees: any) => <SatisfactionReponsesDetails donnees={donnees} />;
 
   const renderEvaluationAcquis = (donnees: any) => {
     const NIVEAUX: Record<string, string> = { A: 'Acquis', B: 'En cours', C: 'Non acquis', D: 'Non évalué' };
@@ -1011,6 +988,9 @@ export function DocumentsCompletes({ apprenant, onOuvrirRelanceSignatures, onOuv
         </CardContent>}
       </Card>
 
+      {!documentsErreur && !documents.some((doc: any) => doc.type_document === "satisfaction") && (
+        <QuestionnaireSatisfactionEnAttente formationType={apprenant.type_apprenant} />
+      )}
 
       {documents.map((doc: any) => (
         <Card key={doc.id} className="overflow-hidden">
