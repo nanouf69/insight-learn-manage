@@ -1,4 +1,9 @@
 # Roadmap — chantiers ouverts (13/11/2026)
+## Matrice officielle Qualiopi I7 — 02/12 18:14 UTC
+- [ ] Lire le référentiel applicable et les supports actuels TAXI/VTC ; identifier le périmètre des passerelles.
+- [ ] Vérifier chaque compétence par pages/diapositives et questions identifiées ; séparer partiel, manquant et non vérifié.
+- [ ] Archiver une nouvelle version sans remplacer l’ancienne, rattacher I7/discours et proposer filtres/export.
+- [ ] Tester lectures, filtres et export réels ; restituer les nombres et limites exacts, sans modification pédagogique.
 ## Signatures obligatoires documents importants — 02/12 18:03
 - [x] Expliquer la protection supplémentaire après « pas compris » ; aucun accord serveur déduit.
 - [x] Zones de signature propre sur projet professionnel, test, évaluation et CGV/RI ; analyse/public/dossier contrôlés, brouillons autorisés, anciens intacts.

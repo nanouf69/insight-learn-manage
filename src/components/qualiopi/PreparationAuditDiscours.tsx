@@ -9,6 +9,7 @@ import { STATUT_LABELS } from "@/lib/qualiopi/referentiel";
 import { openPreuveFichier, type QualiopiEtat, type QualiopiPreuve } from "@/lib/qualiopi/data";
 import { PreuveVignettes } from "./PreuveVignettes";
 import { DISCOURS_AUDIT, GUIDE_REFERENCE } from "@/lib/qualiopi/discoursAudit";
+import { MatriceIndicateur7 } from './MatriceIndicateur7';
 
 const SITE_PUBLIC = ["/formation-vtc", "/formation-taxi", "/metier-vtc", "/qualite-accessibilite", "/"];
 
@@ -96,6 +97,7 @@ export function PreparationAuditDiscours({ etats, preuvesParIndicateur }: Props)
               <section><h4 className="font-semibold">Exigence ({d.sourceNiveau === "V10" ? "niveau attendu, guide V10" : "niveau attendu, formulation V9 – non extraite de V10, à vérifier"})</h4><p>{d.niveauAttendu}</p></section>
               {na && <section className="border-l-4 border-muted-foreground pl-3"><h4 className="font-semibold">Justification de non-applicabilité</h4><p>{d.justificationNA ?? "Justification à reprendre des remarques enregistrées ci-dessous."}</p></section>}
               <section className="discours-texte"><h4 className="font-semibold">Mon discours</h4>{d.discours.map((t, i) => <p key={i} className="italic">« {t} »</p>)}</section>
+              {d.numero === 7 && <details open={toutAfficher || seul === 7}><summary className="cursor-pointer font-semibold">Tableau référentiel / cours — version datée et exports</summary><MatriceIndicateur7 /></details>}
               {e?.script_auditeur && <section><h4 className="font-semibold">Script déjà enregistré dans la fiche</h4><p className="whitespace-pre-wrap">{e.script_auditeur}</p></section>}
               <section><h4 className="font-semibold">Questions probables et réponses</h4><ul className="space-y-1">{d.questions.map((q, i) => <li key={i}><strong>Q :</strong> {q.q}<br /><strong>R :</strong> {q.r}</li>)}</ul></section>
               <section><h4 className="font-semibold">Exemples datés</h4>{datees.length ? <ul className="list-disc pl-5">{datees.map((p) => <li key={p.id}>{p.date_preuve} — {p.titre}</li>)}</ul> : <p className="text-muted-foreground">Aucune preuve datée enregistrée.</p>}</section>

@@ -23,6 +23,7 @@ import { EvaluationDirigeantI21 } from "./EvaluationDirigeantI21";
 import { OrganigrammeI18 } from "./OrganigrammeI18";
 import { estEmploiDuTemps, joindreOriginal } from "./indicateur6";
 import { configOriginalRecu, joindreOriginalRecu } from "./originauxRecus";
+import { MatriceIndicateur7 } from "./MatriceIndicateur7";
 
 function OriginalRecuUpload({ preuve, uploadingId, setUploadingId, onChanged }: {
   preuve: QualiopiPreuve;
@@ -166,6 +167,7 @@ export function IndicateurDialog({ indicateur, etat, preuves, onOpenChange, onCh
             </TabsContent>
 
             <TabsContent value="c" className="space-y-3 pt-4">
+              {indicateur.numero === 7 && <MatriceIndicateur7 />}
               <div className="flex justify-between items-center">
                 <p className="text-sm text-muted-foreground">Fiches de preuves et documents disponibles</p>
                 <Button size="sm" className="gap-2" onClick={() => { setReplaceId(null); setAddOpen(true); }}>
