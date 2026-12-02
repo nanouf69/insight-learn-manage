@@ -1046,7 +1046,7 @@ export function DocumentsCompletes({ apprenant, onOuvrirRelanceSignatures, onOuv
                 </Button>
               </div>
             </div>
-            {TYPES_PEDAGOGIQUES.has(doc.type_document) && <ContexteFormulaire key={`${apprenant.id}-${doc.id}`} apprenantId={apprenant.id} donnees={doc.donnees} contexte={preparerContexteFormulaire(doc.donnees, apprenant, doc.completed_at, contextesApercu[doc.id])} onPreview={c => setContextesApercu(previous => ({ ...previous, [doc.id]: c }))} />}
+            {TYPES_PEDAGOGIQUES.has(doc.type_document) && <ContexteFormulaire key={`${apprenant.id}-${doc.id}`} apprenantId={apprenant.id} donnees={doc.donnees} seulAdmisRouge={['analyse-besoin', 'projet-professionnel'].includes(doc.type_document)} contexte={preparerContexteFormulaire(doc.donnees, apprenant, doc.completed_at, contextesApercu[doc.id])} onPreview={c => setContextesApercu(previous => ({ ...previous, [doc.id]: c }))} />}
             {expandedId === doc.id && (
               <div className="mt-4 pt-4 border-t">
                 {renderFormData(doc.donnees, doc.type_document)}

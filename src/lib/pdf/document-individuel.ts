@@ -162,7 +162,7 @@ function renderSectionHeader(doc: jsPDF, title: string, y: number, margin: numbe
   return y + 12;
 }
 
-function renderQA(doc: jsPDF, question: string, answer: string, y: number, margin: number, pw: number, dateFormation = false): number {
+function renderQA(doc: jsPDF, question: string, answer: string, y: number, margin: number, pw: number, dateFormation = false, admisRouge = false): number {
   const maxW = pw - margin * 2 - 16;
 
   // Question
@@ -176,8 +176,8 @@ function renderQA(doc: jsPDF, question: string, answer: string, y: number, margi
 
   // Answer
   y = ensureSpace(doc, y, 6);
-  doc.setFont('helvetica', dateFormation ? 'bold' : 'normal');
-  if (dateFormation) doc.setTextColor(185, 28, 28);
+  doc.setFont('helvetica', dateFormation || admisRouge ? 'bold' : 'normal');
+  if (dateFormation || admisRouge) doc.setTextColor(185, 28, 28);
   else doc.setTextColor(30, 30, 30);
   const displayAnswer = answer || '(Non repondu)';
   const aLines = doc.splitTextToSize(`Reponse : ${displayAnswer}`, maxW);
@@ -828,7 +828,8 @@ export function generateDocumentIndividuelPdf(
   // ---- Décision et dates réelles, apposées juste avant les signatures ----
   if (pedagogique) {
     if (document.contexte_pedagogique) y = renderQA(doc, 'Statut', 'APERÇU LOCAL — NON ENREGISTRÉ', y, margin, pw);
-    for (const [label, value] of lignesContexte(contexte)) y = renderQA(doc, label, value, y, margin, pw, Boolean(contexte.periode_formation) && ['Inscription', 'Session'].includes(label));
+    const seulAdmisRouge = ['analyse-besoin', 'projet-professionnel'].includes(document.type_document);
+    for (const [label, value] of lignesContexte(contexte)) y = renderQA(doc, label, value, y, margin, pw, !seulAdmisRouge && Boolean(contexte.periode_formation) && ['Inscription', 'Session'].includes(label), seulAdmisRouge && label === 'Décision pédagogique' && value === 'Admis');
   }
 
   // ---- Signatures section ----
