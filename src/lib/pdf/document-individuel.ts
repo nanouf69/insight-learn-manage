@@ -683,6 +683,14 @@ function renderGenericContent(doc: jsPDF, donnees: any, y: number, margin: numbe
   return y;
 }
 
+// Signature du responsable (image privée admin) apposée sur les analyses du besoin exportées.
+let signatureCentreCache: string | null = null;
+export async function prechargerSignatureCentre(): Promise<void> {
+  if (signatureCentreCache) return;
+  try { const { chargerElementAdmin } = await import('@/lib/documentAdminElements'); signatureCentreCache = await chargerElementAdmin('signature'); } catch { /* non admin : nom seul */ }
+}
+const TYPES_SIGNATURE_CENTRE = new Set(['analyse-besoin']);
+
 // ===== Main export =====
 export function generateDocumentIndividuelPdf(
   apprenant: { nom: string; prenom: string; civilite?: string; type_apprenant?: string; formation_choisie?: string },
@@ -902,7 +910,7 @@ export function generateDocumentIndividuelPdf(
   );
   drawSignatureBlock(
     'Signature du responsable pedagogique :',
-    donneesWithSignatures.signatureResponsable,
+    donneesWithSignatures.signatureResponsable || (TYPES_SIGNATURE_CENTRE.has(document.type_document) ? signatureCentreCache ?? undefined : undefined),
     pedagogique ? getStagiaireSignatureName({ _signed_by: donneesWithSignatures.responsable_nom }) : 'Naoufal GUENICHI',
     margin + colW + colGap,
     y,

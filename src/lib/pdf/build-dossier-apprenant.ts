@@ -3,7 +3,7 @@ import { chargerJalonsReleve, JalonsReleveIndisponibles } from "@/lib/pdf/releve
 import { supabase } from "@/integrations/supabase/client";
 import JSZip from "jszip";
 import { format, startOfWeek, endOfWeek, getISOWeek, getYear, addWeeks, isBefore, parseISO } from "date-fns";
-import { generateDocumentIndividuelPdf } from "@/lib/pdf/document-individuel";
+import { generateDocumentIndividuelPdf, prechargerSignatureCentre } from "@/lib/pdf/document-individuel";
 import {
   ensureDocumentSignatures,
   findSharedStagiaireSignature,
@@ -78,7 +78,8 @@ export async function buildDossierApprenantIntoZip(
     const d = getDoc(it.docType);
     if (!d) continue;
     try {
-      const res = generateDocumentIndividuelPdf(
+      await prechargerSignatureCentre();
+          const res = generateDocumentIndividuelPdf(
         apprenant,
         {
           type_document: it.docType,

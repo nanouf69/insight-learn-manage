@@ -29,7 +29,7 @@ import {
   parseISO,
 } from "date-fns";
 import { generateEmargementSemainePdf } from "@/lib/pdf/emargement-semaine";
-import { generateDocumentIndividuelPdf } from "@/lib/pdf/document-individuel";
+import { generateDocumentIndividuelPdf, prechargerSignatureCentre } from "@/lib/pdf/document-individuel";
 import { buildDossierApprenantIntoZip } from "@/lib/pdf/build-dossier-apprenant";
 import {
   ensureDocumentSignatures,
@@ -171,6 +171,7 @@ export function BulkDownloadDialog() {
       const d = getDoc("test-competences");
       if (d) {
         try {
+          await prechargerSignatureCentre();
           const res = generateDocumentIndividuelPdf(
             apprenant,
             {

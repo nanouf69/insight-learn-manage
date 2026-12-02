@@ -1,3 +1,4 @@
+import { prechargerSignatureCentre } from "@/lib/pdf/document-individuel";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, type MouseEvent } from "react";
 import { toast } from "sonner";
@@ -503,7 +504,8 @@ export function DocumentsCompletes({ apprenant, onOuvrirRelanceSignatures, onOuv
     URL.revokeObjectURL(url);
   };
 
-  const downloadPDF = (doc: any) => {
+  const downloadPDF = async (doc: any) => {
+    if (doc.type_document === "analyse-besoin") await prechargerSignatureCentre();
     if (doc.type_document === "emargement-fc-semaine") {
       const formateur = (window.prompt(
         "Nom du formateur à indiquer sur la feuille d'émargement :",
