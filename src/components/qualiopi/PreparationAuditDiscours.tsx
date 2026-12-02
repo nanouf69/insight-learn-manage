@@ -42,7 +42,9 @@ export function PreparationAuditDiscours({ etats, preuvesParIndicateur }: Props)
 
   return (
     <div id="discours-audit" className="space-y-6" data-seul={seul ?? undefined}>
-      <style>{`@media print {
+      <style>{`#discours-audit .discours-texte h4, #discours-audit .discours-texte p { color: hsl(var(--destructive)); }
+      @media print {
+        #discours-audit .discours-texte { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         body * { visibility: hidden !important; }
         #discours-audit, #discours-audit * { visibility: visible !important; }
         #discours-audit { position: absolute; left: 0; top: 0; width: 100%; }
@@ -93,7 +95,7 @@ export function PreparationAuditDiscours({ etats, preuvesParIndicateur }: Props)
             <CardContent className="space-y-3 text-sm">
               <section><h4 className="font-semibold">Exigence ({d.sourceNiveau === "V10" ? "niveau attendu, guide V10" : "niveau attendu, formulation V9 – non extraite de V10, à vérifier"})</h4><p>{d.niveauAttendu}</p></section>
               {na && <section className="border-l-4 border-muted-foreground pl-3"><h4 className="font-semibold">Justification de non-applicabilité</h4><p>{d.justificationNA ?? "Justification à reprendre des remarques enregistrées ci-dessous."}</p></section>}
-              <section><h4 className="font-semibold">Mon discours</h4>{d.discours.map((t, i) => <p key={i} className="italic">« {t} »</p>)}</section>
+              <section className="discours-texte"><h4 className="font-semibold">Mon discours</h4>{d.discours.map((t, i) => <p key={i} className="italic">« {t} »</p>)}</section>
               {e?.script_auditeur && <section><h4 className="font-semibold">Script déjà enregistré dans la fiche</h4><p className="whitespace-pre-wrap">{e.script_auditeur}</p></section>}
               <section><h4 className="font-semibold">Questions probables et réponses</h4><ul className="space-y-1">{d.questions.map((q, i) => <li key={i}><strong>Q :</strong> {q.q}<br /><strong>R :</strong> {q.r}</li>)}</ul></section>
               <section><h4 className="font-semibold">Exemples datés</h4>{datees.length ? <ul className="list-disc pl-5">{datees.map((p) => <li key={p.id}>{p.date_preuve} — {p.titre}</li>)}</ul> : <p className="text-muted-foreground">Aucune preuve datée enregistrée.</p>}</section>
