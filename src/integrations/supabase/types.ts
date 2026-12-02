@@ -2070,6 +2070,7 @@ export type Database = {
           cree_le: string
           exercice_id: number
           historique_canon: string | null
+          historique_module: number | null
           module_bilan: number
           module_cours: number
           motif: string
@@ -2080,6 +2081,7 @@ export type Database = {
           cree_le?: string
           exercice_id: number
           historique_canon?: string | null
+          historique_module?: number | null
           module_bilan: number
           module_cours: number
           motif: string
@@ -2089,6 +2091,7 @@ export type Database = {
           cree_le?: string
           exercice_id?: number
           historique_canon?: string | null
+          historique_module?: number | null
           module_bilan?: number
           module_cours?: number
           motif?: string

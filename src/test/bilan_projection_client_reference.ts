@@ -6,6 +6,10 @@ import { VTC_COURS_DATA } from "@/components/cours-en-ligne/vtc-cours-data";
 import { TAXI_COURS_DATA } from "@/components/cours-en-ligne/taxi-cours-data";
 import { selectBilanNationalDisplayRows } from "@/lib/bilanTaxiNationaleSelection";
 import { existsSync } from "fs";
+import { mergeSourceExercices } from "@/components/cours-en-ligne/examens-blancs-utils";
+import { BILAN_EXERCICES_VA } from "@/components/cours-en-ligne/bilan-exercices-va-data";
+import { BILAN_EXERCICES_FC_VTC } from "@/components/cours-en-ligne/bilan-exercices-fc-vtc-data";
+import { BILAN_EXERCICES_FC_TAXI } from "@/components/cours-en-ligne/bilan-exercices-fc-taxi-data";
 const dir = process.argv[2];
 const L = (m: number) => JSON.parse(readFileSync(`${dir}/m${m}.json`, "utf8"));
 const out: Record<string, string> = {};
@@ -42,5 +46,38 @@ if (existsSync(`${dir}/canon.json`) && existsSync(`${dir}/m27.json`)) {
       out[`${bilan}/${ex}`] = e.questions.map((q: any) => q.id + ":" + (q.choix ?? []).filter((c: any) => c.correct).map((c: any) => c.lettre).sort().join("")).join("|");
     }
   }
+}
+// Bilans VA (29), FC VTC (81), FC TAXI (82) : contenu Bilan = données embarquées fusionnées avec l'état
+// serveur exactement comme l'écran (mergeSourceExercices + exercices supprimés), puis même projection.
+const EMBARQUES: Record<number, any[]> = { 29: BILAN_EXERCICES_VA as any, 81: BILAN_EXERCICES_FC_VTC as any, 82: BILAN_EXERCICES_FC_TAXI as any };
+for (const bilan of [29, 81, 82]) {
+  const cfg = BILAN_SOMME_COURS_SOURCES[bilan]; const src = L(cfg.moduleCours);
+  const data = cfg.moduleCours === 2 ? VTC_COURS_DATA : TAXI_COURS_DATA;
+  // FC 81/82 : l'écran reconstruit toujours le Bilan depuis le parent 4/9 (buildFcBilanModuleFromParent :
+  // exercices du parent présents dans l'embarqué FC, hors 101/103/105, fusionnés sur l'embarqué FC).
+  const PARENT: Record<number, number> = { 81: 4, 82: 9 };
+  let exos: any[];
+  if (PARENT[bilan]) {
+    const parent = L(PARENT[bilan]).module_data.exercices as any[];
+    const ids = new Set(EMBARQUES[bilan].map((e: any) => Number(e.id)));
+    exos = mergeSourceExercices(parent.filter((e: any) => ids.has(Number(e.id)) && ![101, 103, 105].includes(Number(e.id))), EMBARQUES[bilan]);
+  } else {
+    const db = existsSync(`${dir}/m${bilan}.json`) && readFileSync(`${dir}/m${bilan}.json`, "utf8").trim() ? L(bilan) : null;
+    const deleted = (Array.isArray(db?.deleted_exercices) ? db.deleted_exercices : []).map((e: any) => Number(e?.id ?? e));
+    exos = db?.module_data?.exercices ? mergeSourceExercices(db.module_data.exercices, EMBARQUES[bilan], deleted) : EMBARQUES[bilan];
+  }
+  const cours = resoudreExercicesSourcesBilan({ moduleBilanId: bilan, exercicesEmbarques: data.exercices as any, moduleDataServeur: src.module_data, deletedExercicesServeur: src.deleted_exercices });
+  const proj = projeterBilanDepuisCours(bilan, exos as any, cours as any, { exercicesCoursDeReference: data.exercices as any });
+  for (const ex of Object.keys(cfg.correspondances).map(Number)) {
+    const e: any = proj.find((x: any) => Number(x.id) === ex);
+    if (!e) { out[`${bilan}/${ex}`] = "ABSENT"; continue; }
+    out[`${bilan}/${ex}`] = e.questions.map((q: any) => q.id + ":" + (q.choix ?? []).filter((c: any) => c.correct).map((c: any) => c.lettre).sort().join("")).join("|");
+  }
+}
+if (process.argv[3] === "embarques") {
+  const rows: any[] = [];
+  for (const [m, exos] of Object.entries(EMBARQUES)) for (const e of exos) (e.questions ?? []).forEach((q: any, i: number) =>
+    rows.push({ m: Number(m), ex: Number(e.id), o: i + 1, q: { id: q.id, enonce: q.enonce ?? null, source_exercice_id: q.source_exercice_id ?? null, source_question_id: q.source_question_id ?? null } }));
+  console.log(JSON.stringify(rows)); process.exit(0);
 }
 console.log(JSON.stringify(out));

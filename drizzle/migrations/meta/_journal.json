@@ -2248,6 +2248,13 @@
       "when": 1796222400899,
       "tag": "0320_bilan_projection_taxi_activation",
       "breakpoints": true
+    },
+    {
+      "idx": 321,
+      "version": "7",
+      "when": 1796223692321,
+      "tag": "0321_bilan_projection_fc_va",
+      "breakpoints": true
     }
   ]
 }

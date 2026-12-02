@@ -21,6 +21,11 @@ export const QUIZ_INSTANTANE_CLASSES: Readonly<Record<number, readonly number[]>
   4: [100, 101, 102, 103, 104, 105, 106],
   9: [100, 101, 102, 103, 105, 203, 204],
   27: [250, 251],
+  // VA (29 : 103/105 supprimés à l'écran, jamais couverts) et FC 81/82 (Bilan parent 4/9 comme
+  // buildFcBilanModuleFromParent ; 82/203–204 = JSON brut du parent, sans sélection canonique) (0321).
+  29: [104, 106],
+  81: [100, 102, 104, 106],
+  82: [100, 102, 203, 204],
 };
 
 export function quizSousInstantane(moduleId: number, exoId: number | string): boolean {

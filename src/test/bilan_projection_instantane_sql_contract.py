@@ -22,6 +22,7 @@ SOURCES = base.ROOT / 'drizzle/migrations/0316_bilan_projection_serveur.sql'
 CAND = base.ROOT / 'docs/sql-revue/2026-12-02-bilan-projection-instantane.sql'
 TAXI = base.ROOT / 'docs/sql-revue/2026-12-02-bilan-projection-taxi-canon.sql'
 BANQUE = base.ROOT / 'docs/sql-revue/2026-12-02-quiz-instantane-banque.sql'
+FCVA = base.ROOT / 'docs/sql-revue/2026-12-02-bilan-projection-fc-va.sql'
 PARITE = pathlib.Path(os.environ.get('BILAN_PARITE_DIR', '/tmp/bp'))
 
 def qq(qid, bonnes, enonce=None, **extra):
@@ -57,7 +58,7 @@ class Bilan(unittest.TestCase):
 
     def test_01_activation_limitee_aux_classes_prouvees(self):
         self.assertEqual(sql("SELECT string_agg(module_id||'/'||exercice_id, ',' ORDER BY module_id, exercice_id) FROM quiz_instantane_exercices WHERE actif"),
-                         '4/100,4/101,4/102,4/103,4/104,4/105,4/106,9/100,9/101,9/102,9/103,9/105,9/203,9/204,27/250,27/251')
+                         '4/100,4/101,4/102,4/103,4/104,4/105,4/106,9/100,9/101,9/102,9/103,9/105,9/203,9/204,27/250,27/251,29/104,29/106,81/100,81/102,81/104,81/106,82/100,82/102,82/203,82/204')
 
     def test_02_liste_construite_par_le_serveur(self):
         # 5 = identité historique (énoncé normalisé), 9 supprimée jamais exigée, 901002/902003 = nouvelles.
@@ -230,6 +231,73 @@ class TaxiCanon(unittest.TestCase):
         sql(as_user(ADMIN, f"INSERT INTO reponses_apprenants(apprenant_id,exercice_id,reponses,status,submitted_at,score) VALUES ('{B}','module_27_exo_250','{{}}','submitted',now(),40)"))
         self.assertEqual(sql(f"SELECT md5(row(reponses, score, submitted_at)::text) FROM reponses_apprenants WHERE apprenant_id='{A}'"), avant)
 
+def activer(*classes):
+    sql("INSERT INTO quiz_instantane_exercices(module_id, exercice_id, actif, motif, active_le) VALUES " +
+        ",".join(f"({m},{e},true,'test',now() - interval '1 hour')" for m, e in classes) + " ON CONFLICT DO NOTHING")
+
+def fin(uid, aid, module):
+    return as_user(uid, f"SELECT status FROM public.save_module_completion('{aid}', {module}, true, 100, 999, 999, '[]'::jsonb)")
+
+class FcVa(unittest.TestCase):
+    """29 (historique propre), 81/82 (historique = Bilan parent 4/9, comme buildFcBilanModuleFromParent)."""
+    def setUp(self):
+        reset(); activer((81, 100), (29, 104))
+
+    def test_f1_fc_liste_depuis_le_parent_sans_etat_propre(self):
+        self.assertEqual(sql("SELECT count(*) FROM module_editor_state WHERE module_id=81"), '0')
+        self.assertEqual(sql(m2.ouvrir(U, 'module_81_exo_100', A)), '5,901002,902003')
+
+    def test_f2_note_serveur_multichoix_couverture_et_contournements(self):
+        sql(m2.ouvrir(U, 'module_81_exo_100', A))
+        J = {k.replace('100-', '100-'): v for k, v in JUSTE.items()}
+        self.assertIn('incomplètes', err(ct.remettre(U, 'module_81_exo_100', {"100-5": ["A"], "100-901002": ["B"]})))
+        self.assertIn('incomplètes', err(ct.remettre(U, 'module_81_exo_100', {**J, "100-902003": []})))
+        self.assertIn('incomplètes', err(ct.direct_insert(U, 'module_81_exo_100', {"100-5": ["A"]})))
+        sql(as_user(U, f"INSERT INTO reponses_apprenants(apprenant_id,user_id,exercice_id,reponses,status) VALUES ('{A}','{U}','module_81_exo_100','{{\"100-5\":[\"A\"]}}','draft')"))
+        self.assertIn('incomplètes', err(as_user(U, "UPDATE reponses_apprenants SET status='submitted', submitted_at=now()")))
+        self.assertIn('incomplètes', err(as_user(U, "UPDATE reponses_apprenants SET completed=true")))
+        reset(); activer((81, 100)); sql(m2.ouvrir(U, 'module_81_exo_100', A))
+        sql(ct.direct_insert(U, 'module_81_exo_100', {**J, "100-901002": ["C"]}, score=100))
+        self.assertEqual(sql("SELECT score||'|'||bonnes_reponses FROM reponses_apprenants"), '67|2')
+        reset(); activer((81, 100)); sql(m2.ouvrir(U, 'module_81_exo_100', A))
+        self.assertEqual(sql(ct.remettre(U, 'module_81_exo_100', {**J, "100-902003": ["A"]})), '67|2|3')
+
+    def test_f3_historique_parent_absent_refuse_sans_fabrication(self):
+        sql("UPDATE module_editor_state SET module_data='{\"exercices\":[{\"id\":101,\"questions\":[]}]}' WHERE module_id=4")
+        self.assertIn('absent', err(m2.ouvrir(U, 'module_81_exo_100', A)))
+        self.assertEqual(sql("SELECT count(*) FROM quiz_instantanes_ouverture"), '0')
+        self.assertEqual(sql("SELECT count(*) FROM reponses_apprenants"), '0')
+
+    def test_f4_autre_compte_admin_et_legacy(self):
+        self.assertIn('non autorisé', err(m2.ouvrir(UB, 'module_81_exo_100', A)))
+        sql(f"ALTER TABLE reponses_apprenants DISABLE TRIGGER USER; INSERT INTO reponses_apprenants(apprenant_id,user_id,exercice_id,reponses,status,submitted_at,score,created_at) VALUES ('{A}','{U}','module_81_exo_100','{{\"100-1001\":[\"C\"]}}','submitted',now()-interval '3 day',12,now()-interval '3 day'); ALTER TABLE reponses_apprenants ENABLE TRIGGER USER")
+        avant = sql("SELECT md5(row(reponses, score, submitted_at)::text) FROM reponses_apprenants")
+        self.assertIn('antérieure', err(m2.ouvrir(U, 'module_81_exo_100', A)))
+        self.assertEqual(sql(fin(U, A, 81)), 'completed')
+        self.assertEqual(sql("SELECT md5(row(reponses, score, submitted_at)::text) FROM reponses_apprenants"), avant)
+        sql(as_user(ADMIN, f"INSERT INTO reponses_apprenants(apprenant_id,exercice_id,reponses,status,submitted_at,score) VALUES ('{B}','module_81_exo_100','{{}}','submitted',now(),40)"))
+        self.assertEqual(sql(f"SELECT score FROM reponses_apprenants WHERE apprenant_id='{B}'"), '40')
+
+    def test_f5_fin_module_fc_refuse_remise_non_prouvee(self):
+        sql(f"ALTER TABLE reponses_apprenants DISABLE TRIGGER USER; INSERT INTO reponses_apprenants(apprenant_id,user_id,exercice_id,reponses,status,submitted_at,score) VALUES ('{A}','{U}','module_81_exo_100','{{\"100-5\":[\"A\"]}}','submitted',now(),100); ALTER TABLE reponses_apprenants ENABLE TRIGGER USER")
+        self.assertIn('Bilan A', err(fin(U, A, 81)))
+        reset(); activer((81, 100)); sql(m2.ouvrir(U, 'module_81_exo_100', A)); sql(ct.remettre(U, 'module_81_exo_100', JUSTE))
+        self.assertEqual(sql(fin(U, A, 81)), 'completed')
+
+    def test_f6_source_editee_apres_remise_note_figee(self):
+        sql(m2.ouvrir(U, 'module_81_exo_100', A)); sql(ct.remettre(U, 'module_81_exo_100', JUSTE))
+        avant = sql("SELECT md5(row(reponses, score)::text) FROM reponses_apprenants")
+        sql(f"UPDATE module_editor_state SET module_data='{cours('A')}' WHERE module_id=2")
+        self.assertEqual(sql("SELECT md5(row(reponses, score)::text) FROM reponses_apprenants"), avant)
+
+    def test_f7_va_historique_propre(self):
+        c = json.loads(cours().replace("''", "'")); c["exercices"].append({"id": 7, "actif": True, "questions": [qq(1, "AC", "Sept un"), qq(2, "B")]})
+        b29 = {"exercices": [{"id": 104, "titre": "Bilan VA", "actif": True, "questions": [{"id": 12, "enonce": "sept un"}]}]}
+        sql("UPDATE module_editor_state SET module_data='%s' WHERE module_id=2" % json.dumps(c).replace("'", "''"))
+        sql("INSERT INTO module_editor_state(module_id, module_data) VALUES (29, '%s')" % json.dumps(b29).replace("'", "''"))
+        self.assertEqual(sql(m2.ouvrir(U, 'module_29_exo_104', A)), '12,907002')
+        self.assertEqual(sql(ct.remettre(U, 'module_29_exo_104', {"104-12": ["C", "A"], "104-907002": ["A"]})), '50|1|2')
+
 class Parite(unittest.TestCase):
     def test_parite_avec_le_client(self):
         if not all((PARITE / f'm{m}.json').exists() for m in (2, 4, 9, 10)):
@@ -243,12 +311,14 @@ class Parite(unittest.TestCase):
                             (r['enonce'] or '').replace("'", "''"), json.dumps(r['choix'], ensure_ascii=False).replace("'", "''"), 'true' if r['active'] else 'false') for r in rows)
             subprocess.run(['psql', '-X', '-q', '-h', base.TEMP, '-p', base.PORT, '-U', 'lovable', '-d', 't', '-v', 'ON_ERROR_STOP=1'],
                            input=f"INSERT INTO quiz_questions(question_id,quiz_id,section_id,legacy_question_id,position,enonce,choix,active) VALUES {vals};", text=True, check=True)
-        for m in (2, 4, 9, 10, 27):
+        for m in (2, 4, 9, 10, 27, 29):
             if not (PARITE / f'm{m}.json').exists(): continue
             md = json.dumps(json.loads((PARITE / f'm{m}.json').read_text())['module_data'], ensure_ascii=False).replace("'", "''")
             subprocess.run(['psql', '-X', '-q', '-h', base.TEMP, '-p', base.PORT, '-U', 'lovable', '-d', 't', '-v', 'ON_ERROR_STOP=1'],
                            input=f"INSERT INTO module_editor_state(module_id, module_data) VALUES ({m}, '{md}');", text=True, check=True)
         for cle, valeur in attendu.items():
+            if valeur == 'ABSENT':  # exercice supprimé à l'écran (29/103, 29/105) : jamais configuré
+                self.assertEqual(sql(f"SELECT count(*) FROM bilan_projection_sources WHERE module_bilan={cle.split('/')[0]} AND exercice_id={cle.split('/')[1]}"), '0'); continue
             mb, ex = cle.split('/')
             obtenu = sql(f"SELECT string_agg(question_id||':'||(SELECT coalesce(string_agg(x,'' ORDER BY x),'') FROM jsonb_array_elements_text(corrige) x), '|' ORDER BY ord) FROM bilan_projection_questions({mb},{ex})")
             self.assertEqual(obtenu, valeur, cle)
@@ -275,8 +345,9 @@ def main():
         sql(SOURCES.read_text())
         sql(CAND.read_text().split("INSERT INTO public.quiz_instantane_exercices", 1)[0])
         sql(TAXI.read_text())
+        sql(FCVA.read_text())
         sql(f"INSERT INTO apprenants VALUES ('{A}','{U}'),('{B}','{UB}'); INSERT INTO user_roles VALUES ('{ADMIN}','admin');")
-        suite = unittest.TestSuite([unittest.TestLoader().loadTestsFromTestCase(c) for c in (Bilan, TaxiCanon, Parite)])
+        suite = unittest.TestSuite([unittest.TestLoader().loadTestsFromTestCase(c) for c in (Bilan, TaxiCanon, FcVa, Parite)])
         r = unittest.TextTestRunner(verbosity=2).run(suite)
         return 0 if r.wasSuccessful() else 1
     finally:
