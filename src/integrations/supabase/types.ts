@@ -2069,6 +2069,7 @@ export type Database = {
         Row: {
           cree_le: string
           exercice_id: number
+          historique_canon: string | null
           module_bilan: number
           module_cours: number
           motif: string
@@ -2078,6 +2079,7 @@ export type Database = {
         Insert: {
           cree_le?: string
           exercice_id: number
+          historique_canon?: string | null
           module_bilan: number
           module_cours: number
           motif: string
@@ -2086,6 +2088,7 @@ export type Database = {
         Update: {
           cree_le?: string
           exercice_id?: number
+          historique_canon?: string | null
           module_bilan?: number
           module_cours?: number
           motif?: string
@@ -11353,6 +11356,10 @@ export type Database = {
         Args: { p_exercice_id: number; p_module_id: number }
         Returns: Json
       }
+      bilan_projection_historique_canon: {
+        Args: { _type: string }
+        Returns: Json
+      }
       bilan_projection_questions: {
         Args: { _exercice: number; _module_bilan: number }
         Returns: {
@@ -11361,6 +11368,10 @@ export type Database = {
           question_id: string
           version: string
         }[]
+      }
+      bilan_projection_selection_canon: {
+        Args: { _type: string }
+        Returns: Json
       }
       bilan_reponse_identite_valide: {
         Args: {

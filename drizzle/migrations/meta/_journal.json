@@ -2234,6 +2234,13 @@
       "when": 1796221295138,
       "tag": "0318_bilan_projection_activation",
       "breakpoints": true
+    },
+    {
+      "idx": 319,
+      "version": "7",
+      "when": 1796222064627,
+      "tag": "0319_bilan_projection_taxi_canon",
+      "breakpoints": true
     }
   ]
 }

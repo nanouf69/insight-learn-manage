@@ -20,6 +20,7 @@ import quiz_instantane_contournement_sql_contract as ct
 
 SOURCES = base.ROOT / 'drizzle/migrations/0316_bilan_projection_serveur.sql'
 CAND = base.ROOT / 'docs/sql-revue/2026-12-02-bilan-projection-instantane.sql'
+TAXI = base.ROOT / 'docs/sql-revue/2026-12-02-bilan-projection-taxi-canon.sql'
 BANQUE = base.ROOT / 'docs/sql-revue/2026-12-02-quiz-instantane-banque.sql'
 PARITE = pathlib.Path(os.environ.get('BILAN_PARITE_DIR', '/tmp/bp'))
 
@@ -56,7 +57,7 @@ class Bilan(unittest.TestCase):
 
     def test_01_activation_limitee_aux_classes_prouvees(self):
         self.assertEqual(sql("SELECT string_agg(module_id||'/'||exercice_id, ',' ORDER BY module_id, exercice_id) FROM quiz_instantane_exercices WHERE actif"),
-                         '4/100,4/101,4/102,4/103,4/104,4/105,4/106,9/100,9/101,9/102,9/103,9/105')
+                         '4/100,4/101,4/102,4/103,4/104,4/105,4/106,9/100,9/101,9/102,9/103,9/105,9/203,9/204,27/250,27/251')
 
     def test_02_liste_construite_par_le_serveur(self):
         # 5 = identité historique (énoncé normalisé), 9 supprimée jamais exigée, 901002/902003 = nouvelles.
@@ -136,13 +137,114 @@ class Bilan(unittest.TestCase):
         reset(b=bilan([{"id": 5, "enonce": "énoncé un"}, {"id": 40, "enonce": "  Texte   ANCIEN"}]))
         self.assertEqual(sql(ouvrir(U)), '5,40,902003')
 
+NAT = [(70, 64), (71, 34)]
+LOC = [(73, 29), (76, 29), (74, 22), (75, 25)]
+
+def canon_fixture(inactive_nat=None):
+    rows = []
+    for quiz, secs, cible in (('reglementation-nationale', NAT, 203), ('reglementation-locale', LOC, 204)):
+        for sec, n in secs:
+            for i in range(1, n + 1):
+                actif = 'false' if inactive_nat == (sec, i) else 'true'
+                rows.append(f"('{quiz}',{sec},{i},{i},'S{sec}-{i}','[]',{actif})")
+                rows.append(f"('bilan-exercices-taxi',{cible},{sec*1000+i},{i},'ancien {sec}-{i}','[]',true)")
+    sql("DELETE FROM quiz_questions; INSERT INTO quiz_questions(quiz_id,section_id,legacy_question_id,position,enonce,choix,active) VALUES " + ",".join(rows))
+
+def cours10(bonne_70_1="A"):
+    exos = []
+    for sec, n in NAT + LOC:
+        qs = [qq(i, bonne_70_1 if (sec, i) == (70, 1) else "A", f"S{sec}-{i}") for i in range(1, n + 1)]
+        if sec == 71: qs.append(qq(35, "AC", "Nouvelle question nationale"))
+        exos.append({"id": sec, "actif": True, "questions": qs})
+    return json.dumps({"exercices": exos}).replace("'", "''")
+
+def taxi_reset(c=None):
+    reset()
+    canon_fixture()
+    b9 = json.dumps({"exercices": [{"id": 203, "titre": "Nationale", "actif": True, "questions": [{"id": 70001, "enonce": "S70-1"}]}, {"id": 204, "titre": "Locale", "actif": True, "questions": [{"id": 73001, "enonce": "S73-1"}]}]})
+    b27 = json.dumps({"exercices": [{"id": 250, "titre": "Nationale TA", "actif": True, "questions": []}, {"id": 251, "titre": "Locale TA", "actif": True, "questions": []}]})
+    sql(f"DELETE FROM module_editor_state WHERE module_id IN (9,10,27); INSERT INTO module_editor_state(module_id, module_data) VALUES (10, '{c or cours10()}'), (9, '{b9}'), (27, '{b27}')")
+
+IDS_203 = [f"{s*1000+i}" for s, n in NAT for i in range(1, n + 1)] + ["971035"]
+IDS_204 = [f"{s*1000+i}" for s, n in LOC for i in range(1, n + 1)]
+def juste(ex, ids): return {f"{ex}-{i}": (["A", "C"] if i == "971035" else ["A"]) for i in ids}
+
+class TaxiCanon(unittest.TestCase):
+    def setUp(self): taxi_reset()
+
+    def test_t1_listes_serveur_203_204_250_251(self):
+        self.assertEqual(sql(m2.ouvrir(U, 'module_9_exo_203', A)), ",".join(IDS_203))
+        self.assertEqual(sql(m2.ouvrir(U, 'module_9_exo_204', A)), ",".join(IDS_204))
+        self.assertEqual(sql(m2.ouvrir(U, 'module_27_exo_250', A)), ",".join(IDS_203))
+        self.assertEqual(sql(m2.ouvrir(U, 'module_27_exo_251', A)), ",".join(IDS_204))
+
+    def test_t2_note_serveur_multichoix_et_couverture(self):
+        sql(m2.ouvrir(U, 'module_9_exo_203', A))
+        self.assertIn('incomplètes', err(ct.remettre(U, 'module_9_exo_203', {k: v for k, v in juste(203, IDS_203).items() if k != "203-971035"})))
+        self.assertIn('incomplètes', err(ct.remettre(U, 'module_9_exo_203', {**juste(203, IDS_203), "203-70001": []})))
+        self.assertIn('incomplètes', err(ct.remettre(U, 'module_9_exo_203', {**{k: v for k, v in juste(203, IDS_203).items() if k != "203-70001"}, "203-1": ["A"]})))
+        self.assertEqual(sql(ct.remettre(U, 'module_9_exo_203', {**juste(203, IDS_203), "203-971035": ["A"], "203-1": ["A"]})), '99|98|99')
+
+    def test_t3_contournements_directs_et_score_invente(self):
+        sql(m2.ouvrir(U, 'module_27_exo_251', A))
+        self.assertIn('incomplètes', err(ct.direct_insert(U, 'module_27_exo_251', {"251-73001": ["A"]})))
+        sql(as_user(U, f"INSERT INTO reponses_apprenants(apprenant_id,user_id,exercice_id,reponses,status) VALUES ('{A}','{U}','module_27_exo_251','{{\"251-73001\":[\"A\"]}}','draft')"))
+        self.assertIn('incomplètes', err(as_user(U, "UPDATE reponses_apprenants SET status='submitted', submitted_at=now()")))
+        self.assertIn('incomplètes', err(as_user(U, "UPDATE reponses_apprenants SET completed=true")))
+        taxi_reset(); sql(m2.ouvrir(U, 'module_27_exo_251', A))
+        sql(ct.direct_insert(U, 'module_27_exo_251', {**juste(251, IDS_204), "251-73001": ["B"]}, score=100))
+        self.assertEqual(sql("SELECT score||'|'||bonnes_reponses FROM reponses_apprenants"), '99|104')
+
+    def test_t4_corrige_edite_avant_puis_apres_remise(self):
+        sql(m2.ouvrir(U, 'module_9_exo_203', A))
+        sql(f"UPDATE module_editor_state SET module_data='{cours10('B')}' WHERE module_id=10")
+        sql(m2.ouvrir(U, 'module_9_exo_203', A))
+        self.assertEqual(sql("SELECT count(*) FROM quiz_instantanes_ouverture"), '2')
+        self.assertEqual(sql(ct.remettre(U, 'module_9_exo_203', {**juste(203, IDS_203), "203-70001": ["B"]})), '100|99|99')
+        avant = sql("SELECT md5(row(reponses, score)::text) FROM reponses_apprenants")
+        sql(f"UPDATE module_editor_state SET module_data='{cours10('C')}' WHERE module_id=10")
+        sql(m2.ouvrir(U, 'module_9_exo_203', A))
+        self.assertEqual(sql("SELECT count(*) FROM quiz_instantanes_ouverture"), '2')
+        self.assertEqual(sql("SELECT md5(row(reponses, score)::text) FROM reponses_apprenants"), avant)
+
+    def test_t5_selection_incoherente_refusee_sans_fabrication(self):
+        canon_fixture(inactive_nat=(70, 3))
+        self.assertIn('décompte', err(m2.ouvrir(U, 'module_9_exo_203', A)))
+        self.assertIn('décompte', err(m2.ouvrir(U, 'module_9_exo_204', A)))  # l'écran n'applique aucune des deux
+        self.assertEqual(sql("SELECT count(*) FROM quiz_instantanes_ouverture"), '0')
+
+    def test_t6_legacy_deux_comptes_admin_et_fin_de_module(self):
+        sql(f"ALTER TABLE reponses_apprenants DISABLE TRIGGER USER; INSERT INTO reponses_apprenants(apprenant_id,user_id,exercice_id,reponses,status,submitted_at,score,created_at) VALUES ('{A}','{U}','module_9_exo_203','{{\"203-1\":[\"C\"]}}','submitted',now()-interval '30 day',40,now()-interval '30 day'); ALTER TABLE reponses_apprenants ENABLE TRIGGER USER")
+        avant = sql("SELECT md5(row(reponses, score, submitted_at)::text) FROM reponses_apprenants")
+        self.assertIn('antérieure', err(m2.ouvrir(U, 'module_9_exo_203', A)))
+        self.assertIn('non autorisé', err(m2.ouvrir(UB, 'module_9_exo_203', A)))
+        sql(m2.ouvrir(UB, 'module_9_exo_204', B))
+        self.assertIn('row-level security', err(ct.direct_insert(U, 'module_9_exo_204', juste(204, IDS_204), aid=B)))
+        fin = lambda uid, aid: as_user(uid, f"SELECT status FROM public.save_module_completion('{aid}', 9, true, 100, 999, 999, '[]'::jsonb)")
+        self.assertIn('Nationale', err(fin(UB, B)))
+        sql(m2.ouvrir(UB, 'module_9_exo_203', B))
+        self.assertEqual(sql(ct.remettre(UB, 'module_9_exo_203', juste(203, IDS_203), B)), '100|99|99')
+        self.assertIn('Locale', err(fin(UB, B)))
+        self.assertEqual(sql(ct.remettre(UB, 'module_9_exo_204', juste(204, IDS_204), B)), '100|105|105')
+        self.assertEqual(sql(fin(UB, B)), 'completed')
+        sql(as_user(ADMIN, f"INSERT INTO reponses_apprenants(apprenant_id,exercice_id,reponses,status,submitted_at,score) VALUES ('{B}','module_27_exo_250','{{}}','submitted',now(),40)"))
+        self.assertEqual(sql(f"SELECT md5(row(reponses, score, submitted_at)::text) FROM reponses_apprenants WHERE apprenant_id='{A}'"), avant)
+
 class Parite(unittest.TestCase):
     def test_parite_avec_le_client(self):
         if not all((PARITE / f'm{m}.json').exists() for m in (2, 4, 9, 10)):
             self.skipTest('copies de contenu absentes')
         attendu = json.loads(subprocess.check_output(['bun', str(base.ROOT / 'src/test/bilan_projection_client_reference.ts'), str(PARITE)], cwd=base.ROOT, text=True))
         sql("DELETE FROM module_editor_state")
-        for m in (2, 4, 9, 10):
+        if (PARITE / 'canon.json').exists():
+            sql("DELETE FROM quiz_questions")
+            rows = json.loads((PARITE / 'canon.json').read_text())
+            vals = ",".join("('%s','%s',%d,%d,%d,'%s','%s',%s)" % (r['question_id'], r['quiz_id'], r['section_id'], r['legacy_question_id'], r['position'],
+                            (r['enonce'] or '').replace("'", "''"), json.dumps(r['choix'], ensure_ascii=False).replace("'", "''"), 'true' if r['active'] else 'false') for r in rows)
+            subprocess.run(['psql', '-X', '-q', '-h', base.TEMP, '-p', base.PORT, '-U', 'lovable', '-d', 't', '-v', 'ON_ERROR_STOP=1'],
+                           input=f"INSERT INTO quiz_questions(question_id,quiz_id,section_id,legacy_question_id,position,enonce,choix,active) VALUES {vals};", text=True, check=True)
+        for m in (2, 4, 9, 10, 27):
+            if not (PARITE / f'm{m}.json').exists(): continue
             md = json.dumps(json.loads((PARITE / f'm{m}.json').read_text())['module_data'], ensure_ascii=False).replace("'", "''")
             subprocess.run(['psql', '-X', '-q', '-h', base.TEMP, '-p', base.PORT, '-U', 'lovable', '-d', 't', '-v', 'ON_ERROR_STOP=1'],
                            input=f"INSERT INTO module_editor_state(module_id, module_data) VALUES ({m}, '{md}');", text=True, check=True)
@@ -172,8 +274,9 @@ def main():
         sql(BANQUE.read_text().split("INSERT INTO public.quiz_instantane_exercices", 1)[0])
         sql(SOURCES.read_text())
         sql(CAND.read_text().split("INSERT INTO public.quiz_instantane_exercices", 1)[0])
+        sql(TAXI.read_text())
         sql(f"INSERT INTO apprenants VALUES ('{A}','{U}'),('{B}','{UB}'); INSERT INTO user_roles VALUES ('{ADMIN}','admin');")
-        suite = unittest.TestSuite([unittest.TestLoader().loadTestsFromTestCase(c) for c in (Bilan, Parite)])
+        suite = unittest.TestSuite([unittest.TestLoader().loadTestsFromTestCase(c) for c in (Bilan, TaxiCanon, Parite)])
         r = unittest.TextTestRunner(verbosity=2).run(suite)
         return 0 if r.wasSuccessful() else 1
     finally:
