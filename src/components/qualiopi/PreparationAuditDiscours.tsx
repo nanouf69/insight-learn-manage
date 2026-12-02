@@ -44,6 +44,7 @@ export function PreparationAuditDiscours({ etats, preuvesParIndicateur }: Props)
   return (
     <div id="discours-audit" className="space-y-6" data-seul={seul ?? undefined}>
       <style>{`#discours-audit .discours-texte h4, #discours-audit .discours-texte p { color: hsl(var(--destructive)); }
+      #discours-audit mark.def { background: hsl(var(--warning) / 0.28); color: inherit; padding: 1px 3px; border-radius: 3px; box-decoration-break: clone; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       @media print {
         #discours-audit .discours-texte { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         body * { visibility: hidden !important; }
@@ -91,7 +92,7 @@ export function PreparationAuditDiscours({ etats, preuvesParIndicateur }: Props)
                 <Badge variant="outline">Statut enregistré : {e ? STATUT_LABELS[e.statut] : "—"}</Badge>
                 <Badge variant="outline">{preuves.length} preuve(s) · {avecFichier} original(aux) archivé(s)</Badge>
               </CardTitle>
-              <p className="text-sm">{d.intituleOfficiel}</p>
+              <p className="text-sm"><mark className="def">{d.intituleOfficiel}</mark></p>
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
               <section><h4 className="font-semibold">Exigence ({d.sourceNiveau === "V10" ? "niveau attendu, guide V10" : "niveau attendu, formulation V9 – non extraite de V10, à vérifier"})</h4><p>{d.niveauAttendu}</p></section>
@@ -99,7 +100,7 @@ export function PreparationAuditDiscours({ etats, preuvesParIndicateur }: Props)
               <section className="discours-texte"><h4 className="font-semibold">Mon discours</h4>{d.discours.map((t, i) => <p key={i} className="italic">« {t} »</p>)}</section>
               {d.numero === 7 && <details open={toutAfficher || seul === 7}><summary className="cursor-pointer font-semibold">Tableau référentiel / cours — version datée et exports</summary><MatriceIndicateur7 /></details>}
               {e?.script_auditeur && <section><h4 className="font-semibold">Script déjà enregistré dans la fiche</h4><p className="whitespace-pre-wrap">{e.script_auditeur}</p></section>}
-              <section><h4 className="font-semibold">Questions probables et réponses</h4><ul className="space-y-1">{d.questions.map((q, i) => <li key={i}><strong>Q :</strong> {q.q}<br /><strong>R :</strong> {q.r}</li>)}</ul></section>
+              <section><h4 className="font-semibold">Questions probables et réponses</h4><ul className="space-y-1">{d.questions.map((q, i) => <li key={i}><strong>Q : {q.q}</strong><br /><strong>R :</strong> {q.r}</li>)}</ul></section>
               <section><h4 className="font-semibold">Exemples datés</h4>{datees.length ? <ul className="list-disc pl-5">{datees.map((p) => <li key={p.id}>{p.date_preuve} — {p.titre}</li>)}</ul> : <p className="text-muted-foreground">Aucune preuve datée enregistrée.</p>}</section>
               <section className="border-l-4 border-amber-400 pl-3"><h4 className="font-semibold">Réserves explicites</h4>
                 {(d.reservesFixes || []).map((r, i) => <p key={i}>• {r}</p>)}
