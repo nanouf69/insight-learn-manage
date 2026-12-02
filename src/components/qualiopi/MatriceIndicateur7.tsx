@@ -77,7 +77,7 @@ export function MatriceIndicateur7() {
       <Button variant="outline" disabled={loading || !!error || !visibles.length} onClick={pdf}><FileDown className="mr-2 h-4 w-4" />PDF</Button>
       <Button variant="ghost" size="icon" aria-label="Relire la matrice" onClick={() => void charger()}><RefreshCw className="h-4 w-4" /></Button>
     </div>
-    <p className="text-sm text-muted-foreground">{loading ? 'Chargement…' : `${visibles.length} / ${selection.length} compétences · ${version}`} · Aucun statut Qualiopi modifié</p>
+    <p className="text-sm text-muted-foreground">{loading ? 'Chargement…' : `${visibles.length} / ${selection.length} lignes par parcours · ${version}`} · Aucun statut Qualiopi modifié</p>
     {version !== VERSION_ANCIENNE && !loading && <p className="text-sm">{bilan.completes} complètes · {bilan.partielles} partielles · {bilan.manquantes} manquantes · {bilan.nonVerifiees} non vérifiées</p>}
     {error && <p role="alert" className="text-destructive">Lecture impossible : {error}</p>}
     <div className="overflow-x-auto"><table className="w-full min-w-[1200px] text-sm"><thead><tr>{ENTETES_MATRICE.map(h => <th key={h} className="border-b p-3 text-left align-top">{h}</th>)}</tr></thead><tbody>{visibles.map(r => <tr key={r.ref_key}>{cellulesMatrice(r).map((c,i) => <td key={i} className="border-b p-3 align-top whitespace-pre-wrap break-words max-w-xs">{i === 7 && c ? <a className="text-primary underline" href={c} target="_blank" rel="noopener noreferrer">Source officielle</a> : c}</td>)}</tr>)}</tbody></table></div>

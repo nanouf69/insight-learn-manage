@@ -1,9 +1,10 @@
 # Roadmap — chantiers ouverts (13/11/2026)
 ## Matrice officielle Qualiopi I7 — 02/12 18:14 UTC
-- [ ] Lire le référentiel applicable et les supports actuels TAXI/VTC ; identifier le périmètre des passerelles.
-- [ ] Vérifier chaque compétence par pages/diapositives et questions identifiées ; séparer partiel, manquant et non vérifié.
-- [ ] Archiver une nouvelle version sans remplacer l’ancienne, rattacher I7/discours et proposer filtres/export.
-- [ ] Tester lectures, filtres et export réels ; restituer les nombres et limites exacts, sans modification pédagogique.
+- [x] Référentiel consolidé + annexes CMA relues ; 108 entrées de transcription (pas compétences indépendantes), 78 fichiers/1 346 pages-diapos extraits, périmètres TAXI/VTC/TA/VA identifiés.
+- [x] 270 lignes : 100 complètes, 148 partielles, 22 non vérifiées, aucun manque absolu établi ; 648 références de questions ; versions propres aux passerelles et limites graphiques/pratiques explicites.
+- [x] Nouvelle preuve I7, 11 fichiers privés et 270 lignes enregistrés/relus exactement ; 54 anciennes lignes et statut I7 intacts, 62 états de cours inchangés ; écran filtres/export et discours préparés sans publication. Rapport docs/qualiopi-i7-matrice-2026-12-02.md.
+- [x] 11 tests ciblés, filtres PC/mobile et exports isolés PASS ; Excel relu et 83 pages PDF rendues/inspectées ; nouvelles pièces contrôlées par taille/ETag, archives préalables relues octet par octet.
+- [ ] Ouverture finale I7, liens privés et impression discours depuis vraie session admin : bloqués par accès demandeur redirigé vers compte cours expiré au 30/04/2026 ; aucun droit élargi. Publication nouvelle interface non effectuée.
 ## Signatures obligatoires documents importants — 02/12 18:03
 - [x] Expliquer la protection supplémentaire après « pas compris » ; aucun accord serveur déduit.
 - [x] Zones de signature propre sur projet professionnel, test, évaluation et CGV/RI ; analyse/public/dossier contrôlés, brouillons autorisés, anciens intacts.
