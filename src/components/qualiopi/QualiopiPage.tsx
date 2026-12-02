@@ -22,7 +22,7 @@ const statutVariant: Record<QualiopiStatut, string> = {
   conforme: "bg-green-100 text-green-800 border-green-200",
   a_completer: "bg-amber-100 text-amber-800 border-amber-200",
   preuve_manquante: "bg-red-100 text-red-800 border-red-200",
-  non_applicable: "bg-muted text-muted-foreground",
+  non_applicable: "bg-muted text-muted-foreground font-bold text-destructive border-destructive",
 };
 
 export function QualiopiPage() {

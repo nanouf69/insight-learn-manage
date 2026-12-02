@@ -89,7 +89,7 @@ export function PreparationAuditDiscours({ etats, preuvesParIndicateur }: Props)
               <CardTitle className="text-base flex flex-wrap items-center gap-2">
                 Indicateur {d.numero}
                 <Button size="sm" variant="outline" className="no-print ml-auto order-last" onClick={() => imprimerUn(d.numero)}><Printer className="w-3 h-3 mr-1" />Imprimer cet indicateur</Button>
-                <Badge variant="outline">Statut enregistré : {e ? STATUT_LABELS[e.statut] : "—"}</Badge>
+                <Badge variant="outline" className={na ? "font-bold text-destructive border-destructive" : ""}>Statut enregistré : {e ? STATUT_LABELS[e.statut] : "—"}</Badge>
                 <Badge variant="outline">{preuves.length} preuve(s) · {avecFichier} original(aux) archivé(s)</Badge>
               </CardTitle>
               <p className="text-sm"><mark className="def">{d.intituleOfficiel}</mark></p>
