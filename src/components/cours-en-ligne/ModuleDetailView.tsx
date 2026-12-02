@@ -213,7 +213,8 @@ import {
 } from "./shared-exercise-overrides";
 import { resolveOverrideConflict, buildAdminEditJournalMap } from "@/components/fournisseurs/quiz-editor-utils";
 import { exoIdDepuisArchive, type PassageFige } from "./passagesFiges";
-import { questionSelonProvenance, faussesSelonCorrigeActuel, perimetreCopieInitiale, MESSAGE_CORRIGE_NON_VERIFIABLE } from "@/lib/revisionCorrigeActuel";
+import { questionSelonProvenance, faussesSelonCorrigeActuel, resoudrePerimetreCopieInitiale, MESSAGE_CORRIGE_NON_VERIFIABLE } from "@/lib/revisionCorrigeActuel";
+import { lirePerimetresServeur, MESSAGE_PERIMETRE_NON_VERIFIABLE, type PerimetreServeur } from "@/lib/perimetreInstantaneServeur";
 import { BilanFutureExam, lireRouteBilanFuture } from "./BilanFutureExam";
 import { BilanVtcComplements, type CibleComplementVtc } from "./BilanVtcComplements";
 import { estComplementBilanVtc } from "@/lib/bilanVtcComplements";
@@ -7021,6 +7022,8 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
     };
     const [showResultsFor, setShowResultsFor] = useState<Set<number>>(new Set());
     const [passagesFiges, setPassagesFiges] = useState<Record<number, PassageFige>>({});
+    // Périmètre serveur de la copie initiale remise (IDs/versions de la génération figée à la remise).
+    const [perimetresServeur, setPerimetresServeur] = useState<Record<number, PerimetreServeur>>({});
     const [historicalQuizProof, setHistoricalQuizProof] = useState<ReturnType<typeof compterQuizModule> | null>(null);
     const [showCalculator, setShowCalculator] = useState(false);
     // Revision mode: per exo, set of question IDs to display (only the wrong ones)
@@ -7850,18 +7853,23 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
     // --- Révisions « Refaire les fausses » d'un quiz déjà validé ---
     // Relues depuis leur identifiant distinct et réaffichées par-dessus la
     // tentative validée (affichage seulement ; la ligne validée n'est jamais modifiée).
-    const appliquerRevisions = async (attempts: { exercice_id: string; status?: string; reponses?: Record<string, string | string[]> | null }[]) => {
+    const appliquerRevisions = async (attempts: { exercice_id: string; status?: string; submitted_at?: string | null; reponses?: Record<string, string | string[]> | null }[]) => {
       if (!apprenantId) return;
       const soumis: number[] = [];
       const initialesParExo = new Map<number, Record<string, string | string[]>>();
+      const remisesDatees: { exoId: number; submittedAt: string | null | undefined }[] = [];
       attempts.forEach((row) => {
         if (!isAttemptSubmitted(row as any)) return;
         const m = /^module_\d+_exo_(\d+)$/.exec(row.exercice_id);
         if (!m) return;
         const exoId = Number(m[1]);
         soumis.push(exoId);
+        remisesDatees.push({ exoId, submittedAt: row.submitted_at });
         initialesParExo.set(exoId, row.reponses && typeof row.reponses === "object" ? row.reponses : {});
       });
+      // Génération d'instantané figée à la remise (lecture IDs/versions seulement) ; erreur = non vérifiable.
+      const perimetres = await lirePerimetresServeur(apprenantId, module.id, remisesDatees);
+      setPerimetresServeur(perimetres);
       // Discover only explicit revision identities for displayed exercises, also
       // when the original proof is an archive rather than a submitted legacy row.
       const revisionIds = [...new Set([...soumis, ...activeExercicesRef.current.map(e => Number(e.id))])];
@@ -7900,7 +7908,7 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
           // Fausses = réponses initiales inchangées évaluées selon le corrigé ACTUEL (jamais l'archive).
           const faussesInitiales = faussesSelonCorrigeActuel(((exoR?.questions ?? []) as any[]), exoId, initiales,
             (rep, q) => isAnswerCorrect(rep as any, q),
-            perimetreCopieInitiale(exoId, { passage: archive ?? null, reponsesInitiales: initiales }));
+            resoudrePerimetreCopieInitiale(exoId, { serveur: perimetres[exoId] ?? null, passage: archive ?? null, reponsesInitiales: initiales }).cles);
           const clesFausses = faussesInitiales.map(({ cle }) => cle);
           if (!revisionRepriseProuvee(initiales, rep, clesFausses)) {
             setRepriseEnAttente((prev) => {
@@ -9354,7 +9362,8 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
         return estQuestionQrc(q) && typeof r === "object" && r !== null && r.estCorrect === true;
       };
       // Périmètre : questions réellement présentées dans la copie initiale (archive figée, sinon ses propres clés).
-      const perimetreInitial = perimetreCopieInitiale(exo.id, { passage: passagesFiges[Number(exo.id)] ?? null, reponsesInitiales: selectedAnswers });
+      const perimetreResolu = resoudrePerimetreCopieInitiale(exo.id, { serveur: perimetresServeur[Number(exo.id)] ?? null, passage: passagesFiges[Number(exo.id)] ?? null, reponsesInitiales: selectedAnswers });
+      const perimetreInitial = perimetreResolu.cles;
       const fauxPourRefaire = (key: string, q: any): boolean => perimetreInitial.has(key) && !justePourRefaire(key, q);
       const compterFausses = (questionsSafe: any[]) => questionsSafe.filter((q: any) => fauxPourRefaire(`${exo.id}-${q.id}`, q)).length;
       // Corrigé ACTUEL publié d'une question (même identité), jamais l'archive figée de la copie initiale.
@@ -9748,6 +9757,11 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
                 if (isRevisionMode) {
                   return (
                     <>
+                    {!perimetreResolu.verifiable && (
+                      <div role="alert" data-testid="perimetre-non-verifiable" className="mb-3 rounded-md border border-amber-400 bg-amber-50 p-3 text-sm text-amber-900">
+                        {MESSAGE_PERIMETRE_NON_VERIFIABLE}
+                      </div>
+                    )}
                     {contenuNonVerifie && (
                       <div role="alert" data-testid="corrige-non-verifiable" className="mb-3 rounded-md border border-amber-400 bg-amber-50 p-3 text-sm text-amber-900">
                         {MESSAGE_CORRIGE_NON_VERIFIABLE}
@@ -10233,13 +10247,19 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
                         const specifique = (BILAN_SR_TRAINING_ACTIF && module.id === 5 && [502,505,506].includes(Number(exo.id)));
                         const reprise = repriseEnAttente[exo.id];
                         return (
+                          <>
+                          {!perimetreResolu.verifiable && (
+                            <div role="alert" data-testid="perimetre-non-verifiable" className="rounded-md border border-amber-400 bg-amber-50 p-3 text-sm text-amber-900">
+                              {MESSAGE_PERIMETRE_NON_VERIFIABLE}
+                            </div>
+                          )}
                           <ChoixApresQuiz
                             fausses={compterFausses(questionsSafe)}
                             repriseEnCours={!!reprise}
                             revisionTerminee={!reprise && !revisionOuverteRef.current.has(exo.id) && revisionFaussesTerminee(
                               selectedAnswers,
                               revisionsTerminees[exo.id],
-                              questionsSafe.filter((q: any) => Array.isArray(q?.choix) && q.choix.length > 0 && !isAnswerCorrect(selectedAnswers[`${exo.id}-${q.id}`], q)).map((q: any) => `${exo.id}-${q.id}`),
+                              questionsSafe.filter((q: any) => Array.isArray(q?.choix) && q.choix.length > 0 && perimetreInitial.has(`${exo.id}-${q.id}`) && !isAnswerCorrect(selectedAnswers[`${exo.id}-${q.id}`], q)).map((q: any) => `${exo.id}-${q.id}`),
                             )}
                             onRelire={specifique ? undefined : () => {
                               if (reprise) reprendreRevisionEnAttente(exo.id);
@@ -10255,6 +10275,7 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
                               </Button>
                             ) : undefined}
                           />
+                          </>
                         );
                       })()}
                       {/* Progress + Actions */}

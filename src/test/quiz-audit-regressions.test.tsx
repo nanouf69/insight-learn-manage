@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { ChoixApresQuiz } from "@/components/cours-en-ligne/learnerQuizUi";
 import { questionAvecCleFigee, exoIdDepuisArchive } from "@/components/cours-en-ligne/passagesFiges";
 import { buildExerciceId, buildRevisionExerciceId, exoIdDepuisRevision, isAttemptSubmitted } from "@/lib/quizAttempts";
-import { faussesSelonCorrigeActuel, perimetreCopieInitiale } from "@/lib/revisionCorrigeActuel";
+import { faussesSelonCorrigeActuel, perimetreCopieInitiale, resoudrePerimetreCopieInitiale } from "@/lib/revisionCorrigeActuel";
 import { revisionRepriseProuvee, questionsRevisionRestantes, validationEcritRevision } from "@/lib/revisionFaussesEtat";
 
 // Execute the actual nested functions, not a copied algorithm. Every dependency
@@ -119,7 +119,7 @@ describe("Quiz : confirmation tardive de la même version", () => {
 });
 
 describe("Archive : proposer une révision sans l'ouvrir ni changer le résultat initial", () => {
-  async function fixture(reponses: Record<string, string[]>, archiveError = false, submitted = false, idsActuels = [1, 2, 3]) {
+  async function fixture(reponses: Record<string, string[]>, archiveError = false, submitted = false, idsActuels = [1, 2, 3], perimetres: Record<number, any> = {}) {
     const initiales = { "100-1": ["B"], "100-2": ["B"], "100-3": ["A"] };
     const archive = { exercice_id: "module_4_exo_100", reponses: initiales,
       cle_figee: Object.fromEntries([1, 2, 3].map(id => [`100-${id}`, { choix: [{ lettre: "A", correct: true }, { lettre: "B", correct: false }] }])),
@@ -135,7 +135,8 @@ describe("Archive : proposer une révision sans l'ouvrir ni changer le résultat
       supabase: { from: vi.fn(() => query) }, primeKnownWriteSeq: vi.fn(),
       mergeSavedAndPendingAnswers: (base: unknown) => base,
       exoIdDepuisRevision, exoIdDepuisArchive, buildExerciceId, buildRevisionExerciceId, isAttemptSubmitted,
-      questionAvecCleFigee, faussesSelonCorrigeActuel, perimetreCopieInitiale, revisionRepriseProuvee, questionsRevisionRestantes,
+      questionAvecCleFigee, faussesSelonCorrigeActuel, perimetreCopieInitiale, resoudrePerimetreCopieInitiale, revisionRepriseProuvee,
+      lirePerimetresServeur: vi.fn(async () => perimetres), setPerimetresServeur: vi.fn(), questionsRevisionRestantes,
       revisionActiveRef: { current: new Set() }, revisionOuverteRef: { current: new Set() },
       setSelectedAnswers: (f: any) => { state.answers = f(state.answers); },
       setShowResultsFor: (f: any) => { state.results = f(state.results); },
@@ -144,7 +145,7 @@ describe("Archive : proposer une révision sans l'ouvrir ni changer le résultat
       setRevisionQuestionsFor: (f: any) => { state.questions = f(state.questions); }, scheduleScrollToRevisionStart: vi.fn(),
     };
     deps.isAnswerCorrect = actualFunction("isAnswerCorrect", { getQuestionChoices: (q: any) => q?.choix ?? [] });
-    await actualFunction("appliquerRevisions", deps)(submitted ? [{ exercice_id: "module_4_exo_100", status: "submitted", reponses: initiales }] : []);
+    await actualFunction("appliquerRevisions", deps)(submitted ? [{ exercice_id: "module_4_exo_100", status: "submitted", submitted_at: "2026-12-01T12:00:00Z", reponses: initiales }] : []);
     return { state, deps, archive, before, query };
   }
   it("reload partiel : initiale conservée, Reprendre explicite et Suivant fonctionnel sans écriture", async () => {
@@ -191,5 +192,19 @@ describe("Archive : proposer une révision sans l'ouvrir ni changer le résultat
     const f = await fixture({ "100-1": ["C"], "100-2": [], "100-3": ["A"] }, false, true);
     expect(f.state.pending[100].questions).toEqual([2]); expect(f.deps.supabase.from).not.toHaveBeenCalled();
     expect(f.state.answers).toEqual(f.archive.reponses);
+  });
+  it("instantané serveur au reload : blanc initial prouvé inclus, question post-remise exclue", async () => {
+    // Génération figée à la remise : 1,2,3,4 (4 présentée mais laissée blanche) ; 5 ajoutée après.
+    const f = await fixture({ "100-1": ["C"], "100-2": [], "100-3": ["A"], "100-4": [] }, false, true, [1, 2, 3, 4, 5],
+      { 100: { etat: "ok", generation: 2, questionIds: ["1", "2", "3", "4"], versions: [] } });
+    expect(f.deps.lirePerimetresServeur).toHaveBeenCalledWith("synthetic-owner", 4, [{ exoId: 100, submittedAt: "2026-12-01T12:00:00Z" }]);
+    expect(f.deps.setPerimetresServeur).toHaveBeenCalled();
+    expect(f.state.pending[100].questions).toEqual([2, 4]);
+    expect(f.state.answers).toEqual(f.archive.reponses);
+  });
+  it("lecture instantané en erreur : repli sur les clés de la copie, nouvelle question jamais ajoutée", async () => {
+    const f = await fixture({ "100-1": ["C"], "100-2": [], "100-3": ["A"] }, false, true, [1, 2, 3, 4], { 100: { etat: "erreur" } });
+    expect(f.state.pending[100].questions).toEqual([2]);
+    expect(resoudrePerimetreCopieInitiale(100, { serveur: { etat: "erreur" }, reponsesInitiales: f.archive.reponses }).verifiable).toBe(false);
   });
 });

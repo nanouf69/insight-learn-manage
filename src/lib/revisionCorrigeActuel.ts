@@ -10,6 +10,7 @@
  * Fonctions pures : aucune écriture.
  */
 import { questionAvecCleFigee, type PassageFige } from "@/components/cours-en-ligne/passagesFiges";
+import type { PerimetreServeur } from "@/lib/perimetreInstantaneServeur";
 
 export type ProvenanceCorrige = "archive_figee" | "actuelle";
 
@@ -42,6 +43,25 @@ export function perimetreCopieInitiale(
   if (figee && typeof figee === "object" && Object.keys(figee).length > 0)
     return new Set(Object.keys(figee).filter(k => k.startsWith(p)));
   return new Set(Object.keys(sources.reponsesInitiales ?? {}).filter(k => k.startsWith(p)));
+}
+
+export type PerimetreResolu = { cles: Set<string>; source: "instantane_serveur" | "archive_figee" | "reponses_initiales"; verifiable: boolean };
+
+/**
+ * Périmètre de la copie initiale à partir de l'état serveur lu par l'écran :
+ * - ok : IDs de la génération figée à la remise (blancs prouvés inclus) ;
+ * - erreur : repli sur archive/clés MAIS marqué non vérifiable (annonce à l'écran, jamais « complet ») ;
+ * - absent/règle précédente : archive figée puis clés des réponses initiales.
+ */
+export function resoudrePerimetreCopieInitiale(
+  exoId: number | string,
+  sources: { serveur?: PerimetreServeur | null; passage?: PassageFige | null; reponsesInitiales?: Record<string, unknown> | null },
+): PerimetreResolu {
+  if (sources.serveur?.etat === "ok")
+    return { cles: perimetreCopieInitiale(exoId, { questionIdsInstantane: sources.serveur.questionIds }), source: "instantane_serveur", verifiable: true };
+  const figee = sources.passage?.cle_figee;
+  const source = figee && typeof figee === "object" && Object.keys(figee).length > 0 ? "archive_figee" : "reponses_initiales";
+  return { cles: perimetreCopieInitiale(exoId, { passage: sources.passage, reponsesInitiales: sources.reponsesInitiales }), source, verifiable: sources.serveur?.etat !== "erreur" };
 }
 
 /**
