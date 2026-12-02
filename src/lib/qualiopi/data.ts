@@ -209,8 +209,13 @@ export async function uploadPreuveFichier(file: File): Promise<PreuveFichier> {
 }
 
 /** Private blob of a stored object (no navigation to the storage host). */
+/** Some legacy proof originals (signed CRM documents) live in the documents-a-signer bucket; read them in place. */
+export function bucketFichierPreuve(path: string): string {
+  return /^(competences|intervenants)\//.test(path) ? "documents-a-signer" : "qualiopi-preuves";
+}
+
 export async function blobPreuve(path: string): Promise<Blob> {
-  const { data, error } = await supabase.storage.from("qualiopi-preuves").download(path);
+  const { data, error } = await supabase.storage.from(bucketFichierPreuve(path)).download(path);
   if (error || !data) throw error || new Error("Lecture impossible");
   return data;
 }
@@ -233,7 +238,7 @@ export async function ajouterApercuManuel(preuveId: string, file: File, dateCapt
 }
 
 export async function openPreuveFichier(fichier: PreuveFichier) {
-  const { data, error } = await supabase.storage.from("qualiopi-preuves").createSignedUrl(fichier.path, 3600);
+  const { data, error } = await supabase.storage.from(bucketFichierPreuve(fichier.path)).createSignedUrl(fichier.path, 3600);
   if (error || !data?.signedUrl) throw error || new Error("URL indisponible");
   if (fichier.type === "application/pdf" || /\.pdf$/i.test(fichier.path)) await ouvrirPdfPriveUrl(data.signedUrl);
   else window.open(data.signedUrl, "_blank");
