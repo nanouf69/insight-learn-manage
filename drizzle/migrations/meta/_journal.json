@@ -2255,6 +2255,13 @@
       "when": 1796223692321,
       "tag": "0321_bilan_projection_fc_va",
       "breakpoints": true
+    },
+    {
+      "idx": 322,
+      "version": "7",
+      "when": 1796223986334,
+      "tag": "0322_bilan_projection_fc_va_activation",
+      "breakpoints": true
     }
   ]
 }
