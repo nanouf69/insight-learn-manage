@@ -2227,6 +2227,13 @@
       "when": 1796221063186,
       "tag": "0317_bilan_projection_ouverture",
       "breakpoints": true
+    },
+    {
+      "idx": 318,
+      "version": "7",
+      "when": 1796221295138,
+      "tag": "0318_bilan_projection_activation",
+      "breakpoints": true
     }
   ]
 }
