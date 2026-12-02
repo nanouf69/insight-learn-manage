@@ -11,7 +11,7 @@ import { toast } from 'sonner';
 
 export function ContexteFormulaire({ apprenantId, donnees, contexte, onPreview }: { apprenantId: string; donnees: Record<string, unknown>; contexte?: ContextePedagogique; onPreview: (c: ContextePedagogique) => void }) {
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(() => { const c = contexteDocument(donnees, contexte); return c.decision ? c : { ...c, decision: 'admis', decision_le: c.decision_le ?? new Date().toISOString().slice(0, 10) }; });
+  const [draft, setDraft] = useState(() => { const c = contexteDocument(donnees, contexte); return c.decision ? c : { ...c, decision: 'admis' as const, decision_le: c.decision_le ?? new Date().toISOString().slice(0, 10) }; });
   const [preuve, setPreuve] = useState('');
   const [confirmed, setConfirmed] = useState(false);
   const { data: inscriptions = [], isError, isLoading } = useQuery({ queryKey: ['inscriptions-formulaires', apprenantId], queryFn: () => lireInscriptionsPedagogiques(apprenantId) });
