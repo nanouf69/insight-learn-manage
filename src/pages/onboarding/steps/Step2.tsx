@@ -42,11 +42,12 @@ export default function Step2() {
             Vous devez vous inscrire sur la plateforme <strong className="text-gray-900">www.exament3p.fr</strong> et mettre les documents demandés.
           </p>
 
-          <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6 flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-amber-500 flex-shrink-0 mt-0.5" />
-            <p className="text-amber-700 text-sm">
-              <strong>Important :</strong> Ne payez pas les frais d'examen sauf si vous avez choisi la formule sans frais d'examen.
-            </p>
+          <div className="bg-red-50 border-2 border-red-500 rounded-xl p-5 mb-6 flex items-start gap-3">
+            <AlertCircle className="w-7 h-7 text-red-600 flex-shrink-0 mt-0.5" />
+            <div className="text-red-600 text-lg lg:text-xl font-bold space-y-2">
+              <p>Important : Ne payez pas les frais d'examen sauf si vous avez choisi la formule sans frais d'examen.</p>
+              <p>Après avoir mis les documents, il faut revenir sur ces démarches.</p>
+            </div>
           </div>
 
           <button
