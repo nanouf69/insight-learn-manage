@@ -17,6 +17,9 @@ export interface PreuveApercu {
   date_capture: string;
   origine: "genere" | "manuel";
   libelle?: string | null;
+  /** Retiré de l'affichage par l'admin : entrée et image conservées. */
+  masque?: boolean;
+  masque_le?: string | null;
 }
 
 export interface QualiopiPreuve {
@@ -235,6 +238,18 @@ export async function ajouterApercuManuel(preuveId: string, file: File, dateCapt
   const upd = await supabase.from("qualiopi_preuves").update({ apercus: [...liste, entree] as any }).eq("id", preuveId).select("apercus").single();
   if (upd.error) throw upd.error;
   if (!((upd.data as any).apercus as PreuveApercu[]).some((a) => a.path === path)) throw new Error("Ajout non confirmé à la relecture");
+}
+
+/** Retire une vignette de l'affichage sans supprimer l'image ni l'entrée (historique conservé). */
+export async function masquerApercu(preuveId: string, path: string) {
+  const cur = await supabase.from("qualiopi_preuves").select("apercus").eq("id", preuveId).single();
+  if (cur.error) throw cur.error;
+  const liste: PreuveApercu[] = Array.isArray((cur.data as any).apercus) ? (cur.data as any).apercus : [];
+  if (!liste.some((a) => a.path === path)) throw new Error("Vignette introuvable");
+  const maj = liste.map((a) => a.path === path ? { ...a, masque: true, masque_le: new Date().toISOString() } : a);
+  const upd = await supabase.from("qualiopi_preuves").update({ apercus: maj as any }).eq("id", preuveId).select("apercus").single();
+  if (upd.error) throw upd.error;
+  if (!((upd.data as any).apercus as PreuveApercu[]).some((a) => a.path === path && a.masque)) throw new Error("Retrait non confirmé à la relecture");
 }
 
 export async function openPreuveFichier(fichier: PreuveFichier) {
