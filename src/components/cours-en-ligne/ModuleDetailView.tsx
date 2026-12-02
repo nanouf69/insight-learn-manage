@@ -212,7 +212,8 @@ import {
   type ModuleInitialData,
 } from "./shared-exercise-overrides";
 import { resolveOverrideConflict, buildAdminEditJournalMap } from "@/components/fournisseurs/quiz-editor-utils";
-import { questionAvecCleFigee, exoIdDepuisArchive, type PassageFige } from "./passagesFiges";
+import { exoIdDepuisArchive, type PassageFige } from "./passagesFiges";
+import { questionSelonProvenance, faussesSelonCorrigeActuel, MESSAGE_CORRIGE_NON_VERIFIABLE } from "@/lib/revisionCorrigeActuel";
 import { BilanFutureExam, lireRouteBilanFuture } from "./BilanFutureExam";
 import { BilanVtcComplements, type CibleComplementVtc } from "./BilanVtcComplements";
 import { estComplementBilanVtc } from "@/lib/bilanVtcComplements";
@@ -4449,6 +4450,8 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
   // reload de moduleData depuis la DB (realtime, visibility, polling).
   const [trainerOverridesReapplyKey, setTrainerOverridesReapplyKey] = useState(0);
   const [canonicalRefreshKey, setCanonicalRefreshKey] = useState(0);
+  // Dernière lecture du contenu en échec : la correction affichée n'est pas prouvée à jour.
+  const [contenuNonVerifie, setContenuNonVerifie] = useState(false);
   const canonicalRowsRef = useRef<CanonicalQuestionRow[]>([]);
   const canonicalSectionIdsRef = useRef<Set<number>>(new Set());
   // Bilans d'exercices = composition et contenu des sources serveur actives.
@@ -4904,6 +4907,7 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
         }
         console.error("[CanonicalQuiz] Lecture impossible", err);
         erreurCanonique = true;
+        setContenuNonVerifie(true);
         return;
       }
       const sourceRows = (data ?? []) as unknown as CanonicalQuestionRow[];
@@ -4924,6 +4928,7 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
       canonicalRowsRef.current = rows;
       canonicalSectionIdsRef.current = sectionIds;
       setModuleData((previous) => appliquerSommeCoursBilan(applyCanonicalQuestionsToModule(previous, rows, sectionIds)));
+      setContenuNonVerifie(false);
       setLastSyncAt(new Date());
     };
 
@@ -5818,10 +5823,12 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
           return authoritativeResolved;
         });
         markDbSnapshotApplied(latest.updated_at);
+        setContenuNonVerifie(false);
         // Re-apply fournisseur overrides après reload DB
         if (didUpdate) setTrainerOverridesReapplyKey((k) => k + 1);
       } catch (err) {
         console.error("[Visibility] Error refreshing module data:", err);
+        setContenuNonVerifie(true);
       }
     };
 
@@ -7890,11 +7897,9 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
         if (soumis.includes(exoId) || archive) {
           const initiales = initialesParExo.get(exoId) ?? archive?.reponses ?? {};
           const exoR = activeExercicesRef.current.find((e: any) => e.id === exoId);
-          const faussesInitiales = ((exoR?.questions ?? []) as any[])
-            .map(q => archive ? questionAvecCleFigee(q, exoId, archive) : q)
-            .filter((q) => Array.isArray(q?.choix) && q.choix.length > 0)
-            .map((q) => ({ id: q.id as number | string, cle: `${exoId}-${q.id}`, question: q }))
-            .filter(({ cle, question }) => !isAnswerCorrect(initiales[cle], question));
+          // Fausses = réponses initiales inchangées évaluées selon le corrigé ACTUEL (jamais l'archive).
+          const faussesInitiales = faussesSelonCorrigeActuel(((exoR?.questions ?? []) as any[]), exoId, initiales,
+            (rep, q) => isAnswerCorrect(rep as any, q));
           const clesFausses = faussesInitiales.map(({ cle }) => cle);
           if (!revisionRepriseProuvee(initiales, rep, clesFausses)) {
             setRepriseEnAttente((prev) => {
@@ -9348,7 +9353,15 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
         return estQuestionQrc(q) && typeof r === "object" && r !== null && r.estCorrect === true;
       };
       const compterFausses = (questionsSafe: any[]) => questionsSafe.filter((q: any) => !justePourRefaire(`${exo.id}-${q.id}`, q)).length;
-      const ouvrirRelectureFausses = (exo: ExerciceItem, questionsSafe: any[]) => {
+      // Corrigé ACTUEL publié d'une question (même identité), jamais l'archive figée de la copie initiale.
+      const versCorrigeActuel = (q: any): any => {
+        const brut = (exo.questions ?? []).find((x: any) => x && String(x.id) === String(q?.id));
+        if (!brut || !passagesFiges[Number(exo.id)]) return q;
+        const choix = getQuestionChoices(brut);
+        return { ...brut, choix, type: q?.type ?? (brut as any)?.type };
+      };
+      const ouvrirRelectureFausses = (exo: ExerciceItem, questionsAffichees: any[]) => {
+                              const questionsSafe = questionsAffichees.map(versCorrigeActuel);
                               const snapshot: Record<string, string | string[]> = {};
                               let snapCorrect = 0;
                               const wrongIds: (number | string)[] = [];
@@ -9475,7 +9488,8 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
       const exoQuestionsNormalized = (exo.questions ?? []).map((qBrut: any) => {
         if (!qBrut) return qBrut;
         // Passage historique figé : propositions + correction issues de l'archive, jamais du contenu actuel.
-        const q = questionAvecCleFigee(qBrut, Number(exo.id), passageFigeExo);
+        // Révision ouverte : corrigé actuel publié ; sinon copie initiale figée.
+        const q = questionSelonProvenance(qBrut, Number(exo.id), passageFigeExo, (revisionQuestionsFor[Number(exo.id)]?.size ?? 0) > 0);
         const choix = getQuestionChoices(q);
         return {
           ...q,
@@ -9728,12 +9742,19 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
                 const isRevisionMode = !!revisionSet;
                 if (isRevisionMode) {
                   return (
+                    <>
+                    {contenuNonVerifie && (
+                      <div role="alert" data-testid="corrige-non-verifiable" className="mb-3 rounded-md border border-amber-400 bg-amber-50 p-3 text-sm text-amber-900">
+                        {MESSAGE_CORRIGE_NON_VERIFIABLE}
+                      </div>
+                    )}
                     <RevisionModeBanner count={revisionSet.size} onShowAll={() => {
                       setRevisionQuestionsFor(prev => { const next = { ...prev }; delete next[exo.id]; return next; });
                     }}
                       onSkip={sortieRevisionAutorisee({ initialSoumisServeur: submittedExoIdsRef.current.has(exo.id), passageFigeServeur: !!passagesFiges[exo.id] }, true) && !apercuAdmin
                         ? () => { void quitterRevisionFacultative(exo.id); } : undefined}
                       onHome={() => onBack()} />
+                    </>
                   );
                 }
                 return null;
@@ -10319,6 +10340,7 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
                         onOpenChange={(open) => { if (!open) setWrongReviewFor(null); }}
                         items={wrongReviewFor?.exoId === exo.id ? questionsSafe
                           .filter((q: any) => wrongReviewFor.pending.wrongIds.includes(q.id))
+                          .map(versCorrigeActuel)
                           .map((q: any) => {
                             const key = `${exo.id}-${q.id}`;
                             const learner = selectedAnswers[key];

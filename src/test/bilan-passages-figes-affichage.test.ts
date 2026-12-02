@@ -62,6 +62,6 @@ describe("Passages Bilan figés — affichage indépendant du contenu actuel", (
     const src = readFileSync("src/components/cours-en-ligne/ModuleDetailView.tsx", "utf8");
     expect(src).toMatch(/from\("bilan_passages_figes"\)\s*\n\s*\.select\(/);
     expect(src).not.toMatch(/from\("bilan_passages_figes"\)[\s\S]{0,80}\.(insert|update|upsert|delete)\(/);
-    expect(src).toContain("questionAvecCleFigee(qBrut, Number(exo.id), passageFigeExo)");
+    expect(src).toContain("questionSelonProvenance(qBrut, Number(exo.id), passageFigeExo, (revisionQuestionsFor[Number(exo.id)]?.size ?? 0) > 0)");
   });
 });

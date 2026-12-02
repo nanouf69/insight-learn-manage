@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { ChoixApresQuiz } from "@/components/cours-en-ligne/learnerQuizUi";
 import { questionAvecCleFigee, exoIdDepuisArchive } from "@/components/cours-en-ligne/passagesFiges";
 import { buildExerciceId, buildRevisionExerciceId, exoIdDepuisRevision, isAttemptSubmitted } from "@/lib/quizAttempts";
+import { faussesSelonCorrigeActuel } from "@/lib/revisionCorrigeActuel";
 import { revisionRepriseProuvee, questionsRevisionRestantes, validationEcritRevision } from "@/lib/revisionFaussesEtat";
 
 // Execute the actual nested functions, not a copied algorithm. Every dependency
@@ -129,12 +130,12 @@ describe("Archive : proposer une révision sans l'ouvrir ni changer le résultat
       then: (resolve: any) => resolve({ data: archiveError ? null : [archive], error: archiveError ? { code: "503" } : null }) };
     const deps: Record<string, any> = {
       apprenantId: "synthetic-owner", module: { id: 4 },
-      activeExercicesRef: { current: [{ id: 100, questions: [1, 2, 3].map(id => ({ id, choix: [{ lettre: submitted ? "A" : "B", correct: true }] })) }] },
+      activeExercicesRef: { current: [{ id: 100, questions: [1, 2, 3].map(id => ({ id, choix: [{ lettre: "A", correct: true }] })) }] },
       fetchQuizAttempts: vi.fn(async () => [{ exercice_id: "module_4_revision_exo_100", status: "in_progress", reponses, write_seq: 2 }]),
       supabase: { from: vi.fn(() => query) }, primeKnownWriteSeq: vi.fn(),
       mergeSavedAndPendingAnswers: (base: unknown) => base,
       exoIdDepuisRevision, exoIdDepuisArchive, buildExerciceId, buildRevisionExerciceId, isAttemptSubmitted,
-      questionAvecCleFigee, revisionRepriseProuvee, questionsRevisionRestantes,
+      questionAvecCleFigee, faussesSelonCorrigeActuel, revisionRepriseProuvee, questionsRevisionRestantes,
       revisionActiveRef: { current: new Set() }, revisionOuverteRef: { current: new Set() },
       setSelectedAnswers: (f: any) => { state.answers = f(state.answers); },
       setShowResultsFor: (f: any) => { state.results = f(state.results); },
