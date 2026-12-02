@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
+import { assurerSessionFraiche } from "@/lib/sessionExpiree";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -696,8 +697,8 @@ const CorrectionQRCTab = ({ resultIds, embeddedLabel, hideV2Panel = false }: Cor
     // sinon un 401 ferait croire à tort qu'il n'y a aucune QRC à corriger.
     const { data: sessionData } = await supabase.auth.getSession();
     if (!sessionData?.session) {
-      const { data: refreshed } = await supabase.auth.refreshSession();
-      if (!refreshed?.session) {
+      const refreshed = await assurerSessionFraiche();
+      if (!refreshed) {
         setLoadError("Session administrateur expirée : impossible de charger les QRC. Reconnectez-vous puis cliquez sur Réactualiser.");
         if (!opts?.silent) setLoading(false);
         return;
@@ -725,8 +726,8 @@ const CorrectionQRCTab = ({ resultIds, embeddedLabel, hideV2Panel = false }: Cor
         // Une seule tentative de renouvellement de session, puis erreur explicite.
         if (!retried) {
           retried = true;
-          const { data: refreshed } = await supabase.auth.refreshSession();
-          if (refreshed?.session) { from -= pageSize; continue; }
+          const refreshed = await assurerSessionFraiche(Number.MAX_SAFE_INTEGER);
+          if (refreshed) { from -= pageSize; continue; }
         }
         console.error("Erreur chargement résultats:", error);
         setLoadError(`Chargement impossible : ${error.message}. Aucune QRC n'a pu être lue (ce n'est pas un écran vide).`);
