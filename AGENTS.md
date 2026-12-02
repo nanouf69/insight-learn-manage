@@ -60,3 +60,4 @@
 - CRM month extension: crm_reactiver_un_mois adds the month; send-prolongation-acces only emails per extension_id; why: resend never adds a month.
 - FC convocations use a separate evidence/outbox/journal workflow, with explicit bank-to-enrollment and contractual amount proofs, server revalidation and unknown-delivery quarantine; the accounting screen never auto-writes or sends; why: names and import duplicates cannot authorize a financial mutation or a duplicate convocation.
 - Default modules: forms alias canonical modules-config lists; repairs add missing only, revalidated per learner, JSON backup; why: stale copies.
+- Session renewal never starts a second SDK refreshSession while an earlier one (even abandoned after RENOUVELLEMENT_DELAI_MS) is pending; why: concurrent refresh reuses the rotated refresh token and revokes the session (JWT expired 01/12).

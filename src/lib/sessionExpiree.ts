@@ -20,6 +20,8 @@ export async function isLearnerSessionExpired(error: any): Promise<boolean> {
 
 // ── Renouvellement de session (sortie de veille, retour sur l'onglet, avant envoi) ──
 let renouvellementEnCours: Promise<string | null> | null = null;
+/** Renouvellement réellement en cours côté SDK, même après abandon de l'attente. */
+let interneEnCours: Promise<string | null> | null = null;
 
 /**
  * Renvoie un jeton valide, en le renouvelant silencieusement s'il expire dans
@@ -32,7 +34,11 @@ export const RENOUVELLEMENT_DELAI_MS = 8000;
 
 export function assurerSessionFraiche(margeSecondes = 60): Promise<string | null> {
   if (renouvellementEnCours) return renouvellementEnCours;
-  const interne = (async () => {
+  // Un renouvellement abandonné après RENOUVELLEMENT_DELAI_MS continue côté SDK :
+  // en relancer un second consommerait le même jeton de renouvellement (rotation)
+  // et révoquerait la session (« JWT expired » durable, constat 01/12). On attend
+  // donc le même renouvellement au lieu d'en démarrer un nouveau.
+  const interne = interneEnCours ?? (async () => {
     try {
       const { data } = await supabase.auth.getSession();
       const s = data?.session;
@@ -52,6 +58,10 @@ export function assurerSessionFraiche(margeSecondes = 60): Promise<string | null
       return null;
     }
   })();
+  if (!interneEnCours) {
+    interneEnCours = interne;
+    void interne.finally(() => { if (interneEnCours === interne) interneEnCours = null; });
+  }
   // Garde-fou : un renouvellement qui ne répond jamais ne doit JAMAIS bloquer
   // l'envoi des réponses. Après le délai : null (l'appelant garde son jeton actuel).
   let minuteur: ReturnType<typeof setTimeout> | undefined;
