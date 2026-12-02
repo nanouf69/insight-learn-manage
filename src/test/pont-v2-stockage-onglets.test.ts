@@ -281,7 +281,8 @@ describe("Fermeture ou rechargement pendant une requête en vol", () => {
     const A = await ouvrirOnglet();
     perdreReponseApresCommit = true;
     A.enfilerReponseNoyau({ attemptId: "t", matiereId: "m", questionId: 1, valeur: "texte final" });
-    await pause(5);
+    // Attente sur condition (et non 5 ms fixes) : sous charge parallèle, l'empreinte/envoi peut dépasser 5 ms.
+    for (let i = 0; i < 2000 && ecrituresEffectives === 0; i++) await pause(1);
     expect(ecrituresEffectives).toBe(1);
     // La réponse n'a pas été confirmée à l'onglet : elle est toujours dans la file durable.
     expect(JSON.parse(local.getItem("noyau_v2_answer_queue_v1")!)).toHaveLength(1);
@@ -299,7 +300,7 @@ describe("Fermeture ou rechargement pendant une requête en vol", () => {
     const A = await ouvrirOnglet();
     perdreAvantServeur = true;
     A.enfilerReponseNoyau({ attemptId: "t", matiereId: "m", questionId: 1, valeur: ["A", "C"] });
-    await pause(5);
+    for (let i = 0; i < 2000 && appels === 0; i++) await pause(1);
     expect(serveur.size).toBe(0);
     perdreAvantServeur = false;
     fermerOnglet();

@@ -20,65 +20,80 @@ export async function isLearnerSessionExpired(error: any): Promise<boolean> {
 
 // ── Renouvellement de session (sortie de veille, retour sur l'onglet, avant envoi) ──
 let renouvellementEnCours: Promise<string | null> | null = null;
-/** Appel refreshSession du SDK réellement en cours, même après abandon de l'attente (seul appel dédupliqué : la lecture de session reste libre). */
-let refreshSdkEnCours: ReturnType<typeof supabase.auth.refreshSession> | null = null;
-let refreshSdkDepuis = 0;
-/** Génération : incrémentée à chaque changement de compte ; un résultat tardif d'une ancienne génération est ignoré. */
-let generation = 0;
-/** Au-delà, un renouvellement SDK resté sans réponse n'est plus attendu : un nouveau peut démarrer (jamais de blocage éternel). */
+/**
+ * Appels refreshSession du SDK réellement en vol, par jeton de renouvellement
+ * (= contexte d'authentification). Jamais oubliés avant leur fin réelle : un
+ * second appel avec le même jeton de renouvellement n'est jamais lancé.
+ */
+const refreshEnVol = new Map<string, { promesse: ReturnType<typeof supabase.auth.refreshSession>; depuis: number }>();
+/** Au-delà, un renouvellement en vol est signalé « durablement bloqué » (reconnexion/rechargement explicite), sans relance. */
 export const RENOUVELLEMENT_PLAFOND_MS = 45000;
+let generation = 0;
 
-/** Changement/déconnexion de compte : aucun résultat de renouvellement en cours ne peut servir au compte suivant. */
+/** Vrai si un renouvellement du contexte courant tourne depuis plus que le plafond : proposer reconnexion/rechargement. */
+export function renouvellementDurablementBloque(maintenant = Date.now()): boolean {
+  for (const v of refreshEnVol.values()) if (maintenant - v.depuis > RENOUVELLEMENT_PLAFOND_MS) return true;
+  return false;
+}
+
+/** Changement/déconnexion de compte : l'attente partagée est abandonnée ; les appels en vol restent référencés. */
 export function invaliderRenouvellementSession(): void {
   generation += 1;
   renouvellementEnCours = null;
-  refreshSdkEnCours = null;
 }
 
+const sujet = (jeton: string | undefined | null): string | null => {
+  try {
+    const part = jeton?.split(".")[1]; if (!part) return null;
+    const j = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/")));
+    return typeof j?.sub === "string" ? j.sub : null;
+  } catch { return null; }
+};
+
 /**
- * Renvoie un jeton valide, en le renouvelant silencieusement s'il expire dans
- * moins d'une minute. Un seul renouvellement à la fois (évite que deux onglets
- * ou deux envois consomment le même jeton de renouvellement).
- * null = pas de connexion valide (l'élève doit se reconnecter).
+ * Renvoie un jeton valide du compte actuellement connecté, en le renouvelant
+ * s'il expire dans moins de `margeSecondes`. La session est relue à chaque
+ * demande : une session valide permet de continuer même si un ancien
+ * renouvellement est bloqué. Attente bornée à RENOUVELLEMENT_DELAI_MS.
+ * null = pas de jeton prouvé pour le compte courant (l'élève doit se reconnecter).
  */
 /** Au-delà, on cesse d'attendre le renouvellement (verrou de session bloqué sur certains mobiles). */
 export const RENOUVELLEMENT_DELAI_MS = 8000;
 
 export function assurerSessionFraiche(margeSecondes = 60): Promise<string | null> {
   if (renouvellementEnCours) return renouvellementEnCours;
-  if (refreshSdkEnCours && Date.now() - refreshSdkDepuis > RENOUVELLEMENT_PLAFOND_MS) refreshSdkEnCours = null;
   const gen = generation;
-  // Un renouvellement abandonné après RENOUVELLEMENT_DELAI_MS continue côté SDK :
-  // en relancer un second consommerait le même jeton de renouvellement (rotation)
-  // et révoquerait la session (« JWT expired » durable, constat 01/12). On attend
-  // donc le même renouvellement au lieu d'en démarrer un nouveau.
   const interne = (async () => {
     try {
       const { data } = await supabase.auth.getSession();
       const s = data?.session;
       if (!s?.refresh_token) return null;
+      const valide = (x: any) => !!x?.access_token && (!x.expires_at || x.expires_at * 1000 > Date.now());
       const expireDans = s.expires_at ? s.expires_at * 1000 - Date.now() : Infinity;
       if (expireDans > margeSecondes * 1000) return s.access_token;
-      if (!refreshSdkEnCours) {
-        const p = supabase.auth.refreshSession();
-        refreshSdkEnCours = p; refreshSdkDepuis = Date.now();
-        void p.then(() => {}, () => {}).finally(() => { if (refreshSdkEnCours === p) refreshSdkEnCours = null; });
+      const compte = s.user?.id ?? sujet(s.access_token);
+      let vol = refreshEnVol.get(s.refresh_token);
+      if (!vol) {
+        const promesse = supabase.auth.refreshSession();
+        vol = { promesse, depuis: Date.now() };
+        refreshEnVol.set(s.refresh_token, vol);
+        const cle = s.refresh_token;
+        void promesse.then(() => {}, () => {}).finally(() => { if (refreshEnVol.get(cle) === vol) refreshEnVol.delete(cle); });
       }
-      const { data: r, error } = await refreshSdkEnCours;
-      if (error || !r?.session) {
-        // Un autre onglet a pu renouveler juste avant : relire la session partagée.
-        const { data: d2 } = await supabase.auth.getSession();
-        const s2 = d2?.session;
-        if (s2?.expires_at && s2.expires_at * 1000 > Date.now()) return s2.access_token;
-        return null;
-      }
-      return r.session.access_token;
+      let r: any = null;
+      try { r = (await vol.promesse)?.data?.session ?? null; } catch { r = null; }
+      // Après résolution : relire la session courante (un autre onglet, une
+      // déconnexion ou un autre compte ont pu intervenir) et vérifier l'identité.
+      const { data: d2 } = await supabase.auth.getSession();
+      const courante = d2?.session;
+      const compteCourant = courante?.user?.id ?? sujet(courante?.access_token);
+      if (!courante || !compte || compteCourant !== compte) return null;
+      if (r && valide(r) && sujet(r.access_token) === compte && r.access_token === courante.access_token) return r.access_token;
+      return valide(courante) ? courante.access_token : null;
     } catch {
       return null;
     }
   })();
-  // Garde-fou : un renouvellement qui ne répond jamais ne doit JAMAIS bloquer
-  // l'envoi des réponses. Après le délai : null (l'appelant garde son jeton actuel).
   let minuteur: ReturnType<typeof setTimeout> | undefined;
   const delai = new Promise<null>((resolve) => {
     minuteur = setTimeout(() => resolve(null), RENOUVELLEMENT_DELAI_MS);
