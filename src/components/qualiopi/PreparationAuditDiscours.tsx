@@ -9,6 +9,7 @@ import { STATUT_LABELS } from "@/lib/qualiopi/referentiel";
 import { openPreuveFichier, type QualiopiEtat, type QualiopiPreuve } from "@/lib/qualiopi/data";
 import { PreuveVignettes } from "./PreuveVignettes";
 import { PreuveOrigineReferencee } from "./PreuveOrigineReferencee";
+import { PreuveConsultation } from "./PreuveConsultation";
 import { construireZipPreuves } from "@/lib/qualiopi/exportPreuvesIndicateur";
 import { downloadBlob } from "@/lib/qualiopi/origineReference";
 import { DISCOURS_AUDIT, GUIDE_REFERENCE } from "@/lib/qualiopi/discoursAudit";
@@ -134,7 +135,7 @@ export function PreparationAuditDiscours({ etats, preuvesParIndicateur }: Props)
                   const fichiers = p.fichiers || [];
                   return <li key={p.id}>
                     <Badge variant="outline" className={fichiers.length ? "bg-green-50 text-green-800" : "bg-amber-50 text-amber-800"}>{fichiers.length ? "Original archivé" : "Constat / référence"}</Badge>{" "}
-                    <strong>{p.titre}</strong>{p.date_preuve ? ` (${p.date_preuve})` : ""}
+                    <PreuveConsultation preuve={p} />{p.date_preuve ? ` (${p.date_preuve})` : ""}
                     {p.emplacement && <span className="block text-xs text-muted-foreground">Emplacement : {p.emplacement}</span>}
                     {url && <a href={url} data-href={url} target="_blank" rel="noreferrer" className="text-xs text-primary underline inline-flex items-center gap-1">{p.lien_url} <ExternalLink className="w-3 h-3 no-print" /></a>}
                      <div className="mt-1"><PreuveVignettes preuve={p} lectureSeule /></div>

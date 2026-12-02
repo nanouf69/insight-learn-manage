@@ -1,5 +1,6 @@
 import { PreuveVignettes } from "./PreuveVignettes";
 import { PreuveOrigineReferencee } from "./PreuveOrigineReferencee";
+import { PreuveConsultation } from "./PreuveConsultation";
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -182,7 +183,7 @@ export function IndicateurDialog({ indicateur, etat, preuves, onOpenChange, onCh
                 <div key={p.id} className="border rounded-lg p-3 space-y-2">
                   <div className="flex justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-sm font-medium">{p.titre}</p>
+                      <div className="text-sm font-medium"><PreuveConsultation preuve={p} /></div>
                       {estEmploiDuTemps(p) && <Badge variant="outline">{p.fichiers.length ? "DOCX déposé — contenu à vérifier" : "Document à joindre"}</Badge>}
                       {p.ce_que_demontre && <p className="text-xs mt-0.5"><span className="font-medium">Ce que démontre la preuve : </span>{p.ce_que_demontre}</p>}
                       {p.description && p.description !== p.ce_que_demontre && <p className="text-xs text-muted-foreground mt-0.5">{p.description}</p>}
