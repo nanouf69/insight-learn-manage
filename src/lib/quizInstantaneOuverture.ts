@@ -2,13 +2,51 @@
  * Instantané SERVEUR des questions d'un quiz, pris à l'ouverture de la tentative d'origine.
  * Le navigateur n'envoie jamais de liste : il reçoit celle du serveur et la compare à l'écran.
  *
- * DÉSACTIVÉ tant que le candidat SQL docs/sql-revue/2026-11-27-quiz-instantane-ouverture.sql
- * n'est pas appliqué : la dérivation serveur ne reproduit pas encore l'affichage des Bilans
- * projetés ni des quiz complétés par du contenu défini dans le code.
+ * Branché UNIQUEMENT sur les quiz ordinaires du module 2 listés ci-dessous (migration
+ * 2026-12-02-quiz-instantane-module2) : leur liste serveur reproduit exactement l'affichage.
+ * Ce filtre n'est qu'un aiguillage d'appel : l'autorité est la table serveur
+ * quiz_instantane_exercices. Bilans 4/9/27, quiz 2/7 (55 vs 66), 2/62 et 2/72 restent exclus.
  */
 import { supabase } from "@/integrations/supabase/client";
 
-export const INSTANTANE_OUVERTURE_ACTIF = false;
+export const INSTANTANE_OUVERTURE_ACTIF = true;
+
+/** Quiz dont l'instantané serveur est prouvé identique à l'affichage (module → exercices). */
+export const QUIZ_INSTANTANE_CLASSES: Readonly<Record<number, readonly number[]>> = {
+  2: [1, 2, 3, 4, 5, 6, 50, 60, 61, 80, 81, 82],
+};
+
+export function quizSousInstantane(moduleId: number, exoId: number | string): boolean {
+  return INSTANTANE_OUVERTURE_ACTIF && (QUIZ_INSTANTANE_CLASSES[moduleId]?.includes(Number(exoId)) ?? false);
+}
+
+export const MESSAGE_INSTANTANE_NON_CONFORME =
+  "Les questions de ce quiz ont été mises à jour. Vos réponses sont conservées : rechargez la page puis validez à nouveau.";
+export const MESSAGE_INSTANTANE_INCOMPLET =
+  "Une ou plusieurs questions n'ont pas de réponse. Répondez à toutes les questions puis validez.";
+
+export type VerificationRemise = { ok: true } | { ok: false; etape: string; message: string };
+
+/**
+ * Juste avant la remise d'origine : le serveur (re)donne SA liste ; l'écran doit montrer exactement
+ * celle-ci et chaque question doit avoir une réponse. Rien n'est écrit ici ; la note est recalculée
+ * par le serveur lors de la remise.
+ */
+export async function verifierInstantaneAvantRemise(p: {
+  apprenantId: string; exerciceId: string; exoId: number | string;
+  idsAffiches: string[]; reponses: Record<string, unknown>;
+}): Promise<VerificationRemise> {
+  const r = await ouvrirInstantaneQuiz(p.apprenantId, p.exerciceId);
+  if (r.etat === "regle_precedente") return { ok: true };
+  if (r.etat === "erreur") return { ok: false, etape: "instantane_indisponible", message: r.message };
+  if (!affichageConformeInstantane(p.idsAffiches, r.questionIds)) {
+    return { ok: false, etape: "instantane_non_conforme", message: MESSAGE_INSTANTANE_NON_CONFORME };
+  }
+  if (questionsSansReponse(p.exoId, r.questionIds, p.reponses).length > 0) {
+    return { ok: false, etape: "instantane_incomplet", message: MESSAGE_INSTANTANE_INCOMPLET };
+  }
+  return { ok: true };
+}
 
 export type ResultatOuverture =
   | { etat: "ok"; questionIds: string[]; empreinte: string }

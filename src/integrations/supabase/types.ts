@@ -9383,6 +9383,83 @@ export type Database = {
         }
         Relationships: []
       }
+      quiz_instantane_exercices: {
+        Row: {
+          actif: boolean
+          active_le: string
+          auteur_uid: string | null
+          exercice_id: number
+          module_id: number
+          motif: string
+        }
+        ComputedFields: never
+        Insert: {
+          actif?: boolean
+          active_le?: string
+          auteur_uid?: string | null
+          exercice_id: number
+          module_id: number
+          motif: string
+        }
+        Update: {
+          actif?: boolean
+          active_le?: string
+          auteur_uid?: string | null
+          exercice_id?: number
+          module_id?: number
+          motif?: string
+        }
+        Relationships: []
+      }
+      quiz_instantanes_ouverture: {
+        Row: {
+          apprenant_id: string
+          auteur_uid: string | null
+          corriges: NonNullable<Json>
+          created_at: string
+          empreinte: string
+          exercice_id: string
+          generation: number
+          id: string
+          module_id: number
+          question_ids: string[]
+          question_versions: string[]
+          revision: string | null
+          source_fingerprint: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          apprenant_id: string
+          auteur_uid?: string | null
+          corriges?: NonNullable<Json>
+          created_at?: string
+          empreinte: string
+          exercice_id: string
+          generation?: number
+          id?: string
+          module_id: number
+          question_ids: string[]
+          question_versions: string[]
+          revision?: string | null
+          source_fingerprint?: string | null
+        }
+        Update: {
+          apprenant_id?: string
+          auteur_uid?: string | null
+          corriges?: NonNullable<Json>
+          created_at?: string
+          empreinte?: string
+          exercice_id?: string
+          generation?: number
+          id?: string
+          module_id?: number
+          question_ids?: string[]
+          question_versions?: string[]
+          revision?: string | null
+          source_fingerprint?: string | null
+        }
+        Relationships: []
+      }
       quiz_lyon_cohortes: {
         Row: {
           apprenant_id: string
@@ -12172,6 +12249,14 @@ export type Database = {
           exercice_id: string
           module_id: number
           question_id: string
+        }[]
+      }
+      ouvrir_quiz_instantane: {
+        Args: { _apprenant_id: string; _exercice_id: string }
+        Returns: {
+          empreinte: string
+          question_ids: string[]
+          revision: string
         }[]
       }
       persist_answer_batch: {

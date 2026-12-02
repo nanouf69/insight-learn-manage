@@ -52,6 +52,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
+import { quizSousInstantane, ouvrirInstantaneQuiz, verifierInstantaneAvantRemise } from "@/lib/quizInstantaneOuverture";
 import { SESSION_EXPIREE_MESSAGE, isLearnerSessionExpired, assurerSessionFraiche } from "@/lib/sessionExpiree";
 import { supabase } from "@/integrations/supabase/client";
 import { reponsesInitialesPourSortie, sortieRevisionAutorisee } from "@/lib/sortieRevisionFacultative";
@@ -7504,6 +7505,12 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
     }, [complementsVtc, uiStateHydrated, initialExerciseId, pages]);
     const currentPageData = pages[currentPage];
     const exoCourantId = currentPageData?.type === "exercice-single" ? Number(currentPageData.exercice.id) : null;
+    // Ouverture de la tentative d'origine : le serveur fige SA liste de questions (classe prouvée seulement).
+    useEffect(() => {
+      if (apercuAdmin || !apprenantId || exoCourantId == null || !quizSousInstantane(module.id, exoCourantId)) return;
+      if (submittedExoIdsRef.current.has(exoCourantId) || revisionActiveRef.current.has(exoCourantId)) return;
+      void ouvrirInstantaneQuiz(apprenantId, buildExerciceId(module.id, exoCourantId));
+    }, [apercuAdmin, apprenantId, exoCourantId, module.id]);
     useEffect(() => {
       if (complementsVtc && (!uiStateHydrated || cibleComplementEnAttente)) return;
       if (exoCourantId != null) ouvrirMatiereBilanRef.current(exoCourantId);
@@ -10040,6 +10047,17 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
                               .filter(([cle]) => cle.startsWith(`${exo.id}-`)));
                             if (!answersAreEqual(brouillonActuel, exoAnswers)) { echec("brouillon_modifie"); return false; }
                             etapeEnCours = "validation_serveur";
+                            if (!enRevision && quizSousInstantane(module.id, exo.id)) {
+                              // Quiz à instantané serveur (module 2, classe prouvée) : la liste fait foi
+                              // côté serveur ; l'écran doit l'afficher exactement, sans réponse manquante.
+                              etapeEnCours = "instantane_serveur";
+                              const verif = await verifierInstantaneAvantRemise({
+                                apprenantId, exerciceId, exoId: exo.id,
+                                idsAffiches: questionsToutes.map((q: any) => String(q.id)),
+                                reponses: exoAnswers,
+                              });
+                              if ("etape" in verif) { toast.error(verif.message); echec(verif.etape); return false; }
+                            }
                             if (!enRevision) {
                               const submitted = await submitQuizAttempt({
                                 apprenantId,

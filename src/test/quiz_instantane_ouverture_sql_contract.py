@@ -10,7 +10,7 @@ import json, pathlib, subprocess, unittest
 import validation_admin_preuve_legacy_sql_contract as base
 from validation_admin_preuve_legacy_sql_contract import sql, err, as_user, etat, A, U, B, UB, ADMIN, EXOS
 
-CAND = base.ROOT / 'docs/sql-revue/2026-11-27-quiz-instantane-ouverture.sql'
+CAND = base.ROOT / 'docs/sql-revue/2026-11-27-quiz-instantane-ouverture.sql'  # le candidat 02/12 (module 2) a son propre contrat
 EXTRA = '''
 ALTER TABLE public.reponses_apprenants ADD COLUMN user_id uuid, ADD COLUMN exercice_type text, ADD COLUMN score numeric,
   ADD COLUMN bonnes_reponses int, ADD COLUMN total_questions int, ADD COLUMN completed boolean, ADD COLUMN updated_at timestamptz,

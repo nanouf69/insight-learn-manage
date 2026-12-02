@@ -5,7 +5,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: (...a: unkno
 
 import { decisionFinModule, messageListesQuiz, LIBELLE_NON_CONFIRME, LIBELLE_NON_REPONDU, LIBELLE_SANS_REMISE_SERVEUR, MESSAGE_VERIFICATION_IMPOSSIBLE } from "@/lib/finModuleDecision";
 import { etatServeurQuizModule, listesQuizModule, texteListesQuiz, LIBELLES_STATUT_QUIZ } from "@/lib/quizStatutListes";
-import { INSTANTANE_OUVERTURE_ACTIF, ouvrirInstantaneQuiz, affichageConformeInstantane, questionsSansReponse } from "@/lib/quizInstantaneOuverture";
+import { INSTANTANE_OUVERTURE_ACTIF, quizSousInstantane, verifierInstantaneAvantRemise, ouvrirInstantaneQuiz, affichageConformeInstantane, questionsSansReponse } from "@/lib/quizInstantaneOuverture";
 
 describe("quiz en attente : non confirmé ≠ non répondu", () => {
   it("nomme chaque quiz avec son état exact", () => {
@@ -34,10 +34,30 @@ describe("quiz en attente : non confirmé ≠ non répondu", () => {
   });
 });
 
-describe("instantané serveur à l'ouverture (candidat, désactivé)", () => {
+describe("instantané serveur à l'ouverture (module 2, classe prouvée)", () => {
   beforeEach(() => rpc.mockReset());
-  it("reste désactivé tant que le SQL candidat n'est pas appliqué", () => {
-    expect(INSTANTANE_OUVERTURE_ACTIF).toBe(false);
+  it("actif seulement sur les 12 quiz ordinaires prouvés du module 2", () => {
+    expect(INSTANTANE_OUVERTURE_ACTIF).toBe(true);
+    for (const ex of [1, 2, 3, 4, 5, 6, 50, 60, 61, 80, 81, 82]) expect(quizSousInstantane(2, ex)).toBe(true);
+    for (const ex of [7, 62, 72]) expect(quizSousInstantane(2, ex)).toBe(false);
+    for (const m of [4, 9, 13, 27, 28]) expect(quizSousInstantane(m, 1)).toBe(false);
+  });
+  it("avant remise : liste serveur conforme et complète = remise autorisée", async () => {
+    rpc.mockResolvedValue({ data: [{ question_ids: ["6", "7"], empreinte: "e" }], error: null });
+    expect(await verifierInstantaneAvantRemise({ apprenantId: "a", exerciceId: "module_2_exo_1", exoId: 1, idsAffiches: ["7", "6"], reponses: { "1-6": ["A"], "1-7": ["B"] } })).toEqual({ ok: true });
+  });
+  it("avant remise : affichage différent, réponse vide ou serveur en erreur = refus sans écriture", async () => {
+    rpc.mockResolvedValue({ data: [{ question_ids: ["6", "7", "8"], empreinte: "e" }], error: null });
+    expect(await verifierInstantaneAvantRemise({ apprenantId: "a", exerciceId: "module_2_exo_1", exoId: 1, idsAffiches: ["6", "7"], reponses: { "1-6": ["A"], "1-7": ["B"] } })).toMatchObject({ ok: false, etape: "instantane_non_conforme" });
+    rpc.mockResolvedValue({ data: [{ question_ids: ["6", "7"], empreinte: "e" }], error: null });
+    expect(await verifierInstantaneAvantRemise({ apprenantId: "a", exerciceId: "module_2_exo_1", exoId: 1, idsAffiches: ["6", "7"], reponses: { "1-6": ["A"], "1-7": [] } })).toMatchObject({ ok: false, etape: "instantane_incomplet" });
+    rpc.mockResolvedValue({ data: null, error: { code: "P0573" } });
+    expect(await verifierInstantaneAvantRemise({ apprenantId: "a", exerciceId: "module_2_exo_1", exoId: 1, idsAffiches: ["6"], reponses: {} })).toMatchObject({ ok: false, etape: "instantane_indisponible" });
+    expect(rpc.mock.calls.every(([nom]) => nom === "ouvrir_quiz_instantane")).toBe(true);
+  });
+  it("tentative antérieure : ancienne règle, remise non bloquée", async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: "P0571" } });
+    expect(await verifierInstantaneAvantRemise({ apprenantId: "a", exerciceId: "module_2_exo_1", exoId: 1, idsAffiches: ["6"], reponses: {} })).toEqual({ ok: true });
   });
   it("n'envoie aucune liste : seulement compte et tentative d'origine", async () => {
     rpc.mockResolvedValue({ data: [{ question_ids: ["1", "2"], empreinte: "e" }], error: null });
