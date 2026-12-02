@@ -3,11 +3,14 @@ import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { FileText, Printer, ExternalLink } from "lucide-react";
+import { FileText, Printer, ExternalLink, Download } from "lucide-react";
 import { toast } from "sonner";
 import { STATUT_LABELS } from "@/lib/qualiopi/referentiel";
 import { openPreuveFichier, type QualiopiEtat, type QualiopiPreuve } from "@/lib/qualiopi/data";
 import { PreuveVignettes } from "./PreuveVignettes";
+import { PreuveOrigineReferencee } from "./PreuveOrigineReferencee";
+import { construireZipPreuves } from "@/lib/qualiopi/exportPreuvesIndicateur";
+import { downloadBlob } from "@/lib/qualiopi/origineReference";
 import { DISCOURS_AUDIT, GUIDE_REFERENCE } from "@/lib/qualiopi/discoursAudit";
 import { MatriceIndicateur7 } from './MatriceIndicateur7';
 
@@ -29,6 +32,20 @@ export function PreparationAuditDiscours({ etats, preuvesParIndicateur }: Props)
   const [toutAfficher, setToutAfficher] = useState(false);
   const [ouverts, setOuverts] = useState<Record<number, boolean>>({});
   const [seul, setSeul] = useState<number | null>(null);
+  const [zipEnCours, setZipEnCours] = useState<number | null>(null);
+
+  const telechargerZip = async (n: number, preuves: QualiopiPreuve[]) => {
+    setZipEnCours(n);
+    try {
+      const blob = await construireZipPreuves(n, preuves);
+      downloadBlob(blob, `qualiopi-indicateur-${n}-${new Date().toISOString().slice(0, 10)}.zip`);
+      toast.success("Archive des originaux lisibles téléchargée");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Archive impossible");
+    } finally {
+      setZipEnCours(null);
+    }
+  };
 
   // Render every proof synchronously, then open a single print dialog.
   const imprimer = () => { flushSync(() => { setSeul(null); setToutAfficher(true); }); window.print(); };
@@ -88,6 +105,9 @@ export function PreparationAuditDiscours({ etats, preuvesParIndicateur }: Props)
             <CardHeader className="pb-2">
               <CardTitle className="text-base flex flex-wrap items-center gap-2">
                 Indicateur {d.numero}
+                <Button size="sm" variant="outline" className="no-print" disabled={zipEnCours === d.numero} onClick={() => telechargerZip(d.numero, preuves)}>
+                  <Download className="w-3 h-3 mr-1" />{zipEnCours === d.numero ? "Préparation de l'archive…" : "Télécharger les originaux (ZIP)"}
+                </Button>
                 <Button size="sm" variant="outline" className="no-print ml-auto order-last" onClick={() => imprimerUn(d.numero)}><Printer className="w-3 h-3 mr-1" />Imprimer cet indicateur</Button>
                 <Badge variant="outline" className={na ? "font-bold text-destructive border-destructive" : ""}>Statut enregistré : {e ? STATUT_LABELS[e.statut] : "—"}</Badge>
                 <Badge variant="outline">{preuves.length} preuve(s) · {avecFichier} original(aux) archivé(s)</Badge>
@@ -117,7 +137,8 @@ export function PreparationAuditDiscours({ etats, preuvesParIndicateur }: Props)
                     <strong>{p.titre}</strong>{p.date_preuve ? ` (${p.date_preuve})` : ""}
                     {p.emplacement && <span className="block text-xs text-muted-foreground">Emplacement : {p.emplacement}</span>}
                     {url && <a href={url} data-href={url} target="_blank" rel="noreferrer" className="text-xs text-primary underline inline-flex items-center gap-1">{p.lien_url} <ExternalLink className="w-3 h-3 no-print" /></a>}
-                    <div className="mt-1"><PreuveVignettes preuve={p} lectureSeule /></div>
+                     <div className="mt-1"><PreuveVignettes preuve={p} lectureSeule /></div>
+                     <PreuveOrigineReferencee preuve={p} />
                     {fichiers.map((f) => <button key={f.path} type="button" className="block text-xs text-primary underline text-left" onClick={() => openPreuveFichier(f).catch((err) => toast.error(err?.message || "Ouverture impossible"))}>Ouvrir l'original : {f.nom}{f.taille ? ` (${f.taille.toLocaleString("fr-FR")} octets)` : ""} — espace privé : {f.path}</button>)}
                   </li>;
                 })}</ol>
