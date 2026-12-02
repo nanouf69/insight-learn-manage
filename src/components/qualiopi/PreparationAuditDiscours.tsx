@@ -26,19 +26,30 @@ interface Props { etats: Record<number, QualiopiEtat>; preuvesParIndicateur: Rec
 export function PreparationAuditDiscours({ etats, preuvesParIndicateur }: Props) {
   const [toutAfficher, setToutAfficher] = useState(false);
   const [ouverts, setOuverts] = useState<Record<number, boolean>>({});
+  const [seul, setSeul] = useState<number | null>(null);
 
   // Render every proof synchronously, then open a single print dialog.
-  const imprimer = () => { flushSync(() => setToutAfficher(true)); window.print(); };
+  const imprimer = () => { flushSync(() => { setSeul(null); setToutAfficher(true); }); window.print(); };
+  // Individual print: same rendering (all proofs) restricted to one indicator; reset after the dialog closes.
+  const imprimerUn = (n: number) => {
+    flushSync(() => { setSeul(n); setOuverts((o) => ({ ...o, [n]: true })); });
+    const fin = () => { setSeul(null); window.removeEventListener("afterprint", fin); };
+    window.addEventListener("afterprint", fin);
+    window.print();
+  };
   const dateEdition = useMemo(() => new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris" }), []);
 
   return (
-    <div id="discours-audit" className="space-y-6">
+    <div id="discours-audit" className="space-y-6" data-seul={seul ?? undefined}>
       <style>{`@media print {
         body * { visibility: hidden !important; }
         #discours-audit, #discours-audit * { visibility: visible !important; }
         #discours-audit { position: absolute; left: 0; top: 0; width: 100%; }
         .no-print { display: none !important; }
         .indicateur-discours { break-inside: auto; page-break-before: always; }
+        #discours-audit[data-seul] .indicateur-discours:not([data-imprime]), #discours-audit[data-seul] .entete-global { display: none !important; }
+        #discours-audit[data-seul] .indicateur-discours { page-break-before: auto; }
+        #discours-audit li, #discours-audit p { break-inside: avoid; }
         a[data-href]::after { content: " (" attr(data-href) ")"; font-size: 9px; word-break: break-all; }
       }`}</style>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -67,10 +78,11 @@ export function PreparationAuditDiscours({ etats, preuvesParIndicateur }: Props)
         const visibles = montrerTout ? preuves : preuves.slice(0, APERCU);
         const na = e?.statut === "non_applicable" || e?.applicable === false;
         return (
-          <Card key={d.numero} id={`ind-${d.numero}`} className="indicateur-discours" data-testid={`discours-${d.numero}`}>
+          <Card key={d.numero} id={`ind-${d.numero}`} className="indicateur-discours" data-testid={`discours-${d.numero}`} data-imprime={seul === d.numero ? "" : undefined}>
             <CardHeader className="pb-2">
               <CardTitle className="text-base flex flex-wrap items-center gap-2">
                 Indicateur {d.numero}
+                <Button size="sm" variant="outline" className="no-print ml-auto order-last" onClick={() => imprimerUn(d.numero)}><Printer className="w-3 h-3 mr-1" />Imprimer cet indicateur</Button>
                 <Badge variant="outline">Statut enregistré : {e ? STATUT_LABELS[e.statut] : "—"}</Badge>
                 <Badge variant="outline">{preuves.length} preuve(s) · {avecFichier} original(aux) archivé(s)</Badge>
               </CardTitle>
@@ -88,7 +100,7 @@ export function PreparationAuditDiscours({ etats, preuvesParIndicateur }: Props)
                 {e?.points_vigilance && <p className="whitespace-pre-wrap">• {e.points_vigilance}</p>}
                 {!d.reservesFixes?.length && !e?.points_vigilance && <p className="text-muted-foreground">Aucune réserve enregistrée.</p>}
               </section>
-              {e?.remarques && <details open={toutAfficher}><summary className="cursor-pointer font-semibold">Remarques enregistrées (historique)</summary><p className="whitespace-pre-wrap text-xs mt-1">{e.remarques}</p></details>}
+              {e?.remarques && <details open={toutAfficher || seul === d.numero}><summary className="cursor-pointer font-semibold">Remarques enregistrées (historique)</summary><p className="whitespace-pre-wrap text-xs mt-1">{e.remarques}</p></details>}
               <section><h4 className="font-semibold">Preuves existantes ({preuves.length})</h4>
                 <ol className="list-decimal pl-5 space-y-1">{visibles.map((p) => {
                   const url = lienCliquable(p.lien_url);
