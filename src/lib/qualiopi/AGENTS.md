@@ -1,1 +1,2 @@
 - Load all proof and linkage pages in stable primary-key order and fail on read errors; why: truncated reads falsely label existing evidence as missing.
+- A proof whose original lives in another module (agrement_pieces_fichiers, documents_a_signer, fournisseur_documents) is resolved from that table and downloaded in place; it is never copied into qualiopi-preuves, a masked or path-less row yields no download, and a read error is reported as unreadable rather than answered as « no file ». Why: the original keeps one home and an unreadable file must never look absent.
