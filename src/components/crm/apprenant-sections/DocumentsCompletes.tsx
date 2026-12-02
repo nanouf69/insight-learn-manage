@@ -505,7 +505,7 @@ export function DocumentsCompletes({ apprenant, onOuvrirRelanceSignatures, onOuv
   };
 
   const downloadPDF = async (doc: any) => {
-    if (doc.type_document === "analyse-besoin") await prechargerSignatureCentre();
+    if (["analyse-besoin", "projet-professionnel", "test-competences"].includes(doc.type_document)) await prechargerSignatureCentre();
     if (doc.type_document === "emargement-fc-semaine") {
       const formateur = (window.prompt(
         "Nom du formateur à indiquer sur la feuille d'émargement :",

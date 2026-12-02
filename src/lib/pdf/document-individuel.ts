@@ -689,7 +689,7 @@ export async function prechargerSignatureCentre(): Promise<void> {
   if (signatureCentreCache) return;
   try { const { chargerElementAdmin } = await import('@/lib/documentAdminElements'); signatureCentreCache = await chargerElementAdmin('signature'); } catch { /* non admin : nom seul */ }
 }
-const TYPES_SIGNATURE_CENTRE = new Set(['analyse-besoin']);
+const TYPES_SIGNATURE_CENTRE = new Set(['analyse-besoin', 'projet-professionnel', 'test-competences']);
 
 // ===== Main export =====
 export function generateDocumentIndividuelPdf(
