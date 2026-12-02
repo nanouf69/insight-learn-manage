@@ -113,7 +113,7 @@ import { VILLE_EGLISES_SLIDES } from "./slides/ville-eglises-data";
 import { VILLE_FRESQUES_SLIDES } from "./slides/ville-fresques-data";
 import { VILLE_CONSULATS_SLIDES } from "./slides/ville-consulats-data";
 import { VILLE_COMMISSARIATS_SLIDES } from "./slides/ville-commissariats-data";
-import FileLastModified from "./FileLastModified";
+import CourseModificationDates from "./CourseModificationDates";
 import FilePreviewDialog, { telechargerFichierCours } from "./FilePreviewDialog";
 
 
@@ -4277,6 +4277,7 @@ const ContentCard = ({
       <CardContent className="p-4 space-y-3">
         <div>
           <h4 className="font-bold text-base">{item.titre}</h4>
+          <CourseModificationDates fichiers={item.fichiers} />
           {item.sousTitre && (
             <p className="text-sm text-muted-foreground">{item.sousTitre}</p>
 
@@ -4309,7 +4310,6 @@ const ContentCard = ({
             {item.fichiers.map((f, i) => (
               <div key={i} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-primary/10 text-primary text-sm font-medium">
                 <CourseFileLink fichier={f} compact />
-                <FileLastModified url={courseDisplaySupport(f.url).url} />
                 <FilePreviewDialog url={courseDisplaySupport(f.url).url} nom={f.nom} />
                 {/* Téléchargement : uniquement dans l'éditeur administrateur (lecture seule, aucun fichier modifié) */}
                 <button
@@ -8977,6 +8977,7 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
           )}
           <CardContent className="p-5 space-y-2">
             <h4 className="font-bold text-lg">{cours.titre}</h4>
+            <CourseModificationDates fichiers={cours.fichiers} />
             {cours.sousTitre && <p className="text-sm text-muted-foreground">{cours.sousTitre}</p>}
             {cours.description && <CourseDescription value={cours.description} />}
             {Array.isArray(cours.images) && cours.images.length > 0 && (
