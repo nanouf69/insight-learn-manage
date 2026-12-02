@@ -1,3 +1,4 @@
+import { PreuveVignettes } from "./PreuveVignettes";
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -216,6 +217,7 @@ export function IndicateurDialog({ indicateur, etat, preuves, onOpenChange, onCh
                       ))}
                     </div>
                   )}
+                  <PreuveVignettes preuve={p} onChanged={onChanged} />
                   <OriginalRecuUpload preuve={p} uploadingId={uploadingId} setUploadingId={setUploadingId} onChanged={onChanged} />
                   {estEmploiDuTemps(p) && <div className="space-y-1">
                     <Label htmlFor={`original-${p.id}`}>Joindre {p.fichiers.length ? "un autre original DOCX (les précédents sont conservés)" : "le DOCX original"}</Label>

@@ -2283,6 +2283,13 @@
       "when": 1796227127906,
       "tag": "0325_mqrs_lecture_admin_seulement",
       "breakpoints": true
+    },
+    {
+      "idx": 326,
+      "version": "7",
+      "when": 1796228420626,
+      "tag": "0326_qualiopi_preuves_apercus",
+      "breakpoints": true
     }
   ]
 }

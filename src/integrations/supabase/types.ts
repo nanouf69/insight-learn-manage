@@ -9376,6 +9376,7 @@ export type Database = {
       }
       qualiopi_preuves: {
         Row: {
+          apercus: NonNullable<Json>
           archivee: boolean
           archivee_le: string | null
           ce_que_demontre: string | null
@@ -9401,6 +9402,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          apercus?: NonNullable<Json>
           archivee?: boolean
           archivee_le?: string | null
           ce_que_demontre?: string | null
@@ -9425,6 +9427,7 @@ export type Database = {
           valide_du?: string | null
         }
         Update: {
+          apercus?: NonNullable<Json>
           archivee?: boolean
           archivee_le?: string | null
           ce_que_demontre?: string | null

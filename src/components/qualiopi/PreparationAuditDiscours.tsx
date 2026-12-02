@@ -7,6 +7,7 @@ import { FileText, Printer, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { STATUT_LABELS } from "@/lib/qualiopi/referentiel";
 import { openPreuveFichier, type QualiopiEtat, type QualiopiPreuve } from "@/lib/qualiopi/data";
+import { PreuveVignettes } from "./PreuveVignettes";
 import { DISCOURS_AUDIT, GUIDE_REFERENCE } from "@/lib/qualiopi/discoursAudit";
 
 const SITE_PUBLIC = ["/formation-vtc", "/formation-taxi", "/metier-vtc", "/qualite-accessibilite", "/"];
@@ -50,6 +51,7 @@ export function PreparationAuditDiscours({ etats, preuvesParIndicateur }: Props)
         #discours-audit[data-seul] .indicateur-discours:not([data-imprime]), #discours-audit[data-seul] .entete-global { display: none !important; }
         #discours-audit[data-seul] .indicateur-discours { page-break-before: auto; }
         #discours-audit li, #discours-audit p { break-inside: avoid; }
+        #discours-audit .preuve-vignettes figure { break-inside: avoid; }
         a[data-href]::after { content: " (" attr(data-href) ")"; font-size: 9px; word-break: break-all; }
       }`}</style>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -110,6 +112,7 @@ export function PreparationAuditDiscours({ etats, preuvesParIndicateur }: Props)
                     <strong>{p.titre}</strong>{p.date_preuve ? ` (${p.date_preuve})` : ""}
                     {p.emplacement && <span className="block text-xs text-muted-foreground">Emplacement : {p.emplacement}</span>}
                     {url && <a href={url} data-href={url} target="_blank" rel="noreferrer" className="text-xs text-primary underline inline-flex items-center gap-1">{p.lien_url} <ExternalLink className="w-3 h-3 no-print" /></a>}
+                    <div className="mt-1"><PreuveVignettes preuve={p} lectureSeule /></div>
                     {fichiers.map((f) => <button key={f.path} type="button" className="block text-xs text-primary underline text-left" onClick={() => openPreuveFichier(f).catch((err) => toast.error(err?.message || "Ouverture impossible"))}>Ouvrir l'original : {f.nom}{f.taille ? ` (${f.taille.toLocaleString("fr-FR")} octets)` : ""} — espace privé : {f.path}</button>)}
                   </li>;
                 })}</ol>

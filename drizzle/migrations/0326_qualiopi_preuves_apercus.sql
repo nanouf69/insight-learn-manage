@@ -1,0 +1,2 @@
+ALTER TABLE public.qualiopi_preuves ADD COLUMN IF NOT EXISTS apercus jsonb NOT NULL DEFAULT '[]'::jsonb;
+COMMENT ON COLUMN public.qualiopi_preuves.apercus IS 'Vignettes datées (append-only): {path, source_path?, date_capture, origine: genere|manuel, libelle}. Jamais un original.';

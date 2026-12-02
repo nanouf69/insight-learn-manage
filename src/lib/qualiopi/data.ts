@@ -10,8 +10,18 @@ export interface PreuveFichier {
   type?: string;
 }
 
+/** Dated thumbnail of a proof; never an original. Append-only. */
+export interface PreuveApercu {
+  path: string;
+  source_path?: string | null;
+  date_capture: string;
+  origine: "genere" | "manuel";
+  libelle?: string | null;
+}
+
 export interface QualiopiPreuve {
   id: string;
+  apercus?: PreuveApercu[];
   ref_key?: string | null;
   titre: string;
   description: string | null;
@@ -96,6 +106,7 @@ export async function loadQualiopi(): Promise<{ etats: Record<number, QualiopiEt
   const preuves: QualiopiPreuve[] = preuveRows.map((p) => ({
     ...p,
     fichiers: Array.isArray(p.fichiers) ? (p.fichiers as unknown as PreuveFichier[]) : [],
+    apercus: Array.isArray((p as any).apercus) ? ((p as any).apercus as PreuveApercu[]) : [],
     indicateurs: (liensByPreuve.get(p.id) || []).sort((a, b) => a - b),
   }));
 
@@ -195,6 +206,30 @@ export async function uploadPreuveFichier(file: File): Promise<PreuveFichier> {
   const { error } = await supabase.storage.from("qualiopi-preuves").upload(path, file, { upsert: false });
   if (error) throw error;
   return { nom: file.name, path, taille: file.size, type: file.type };
+}
+
+/** Private blob of a stored object (no navigation to the storage host). */
+export async function blobPreuve(path: string): Promise<Blob> {
+  const { data, error } = await supabase.storage.from("qualiopi-preuves").download(path);
+  if (error || !data) throw error || new Error("Lecture impossible");
+  return data;
+}
+
+/** Manual dated thumbnail: new private object, appended to apercus, then read back. Never touches fichiers. */
+export async function ajouterApercuManuel(preuveId: string, file: File, dateCapture: string, libelle: string, sourcePath?: string | null) {
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error("Image PNG, JPEG ou WebP uniquement");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateCapture)) throw new Error("Date de capture obligatoire");
+  const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+  const path = `apercus/manuel/${preuveId}/${Date.now()}.${ext}`;
+  const up = await supabase.storage.from("qualiopi-preuves").upload(path, file, { upsert: false, contentType: file.type });
+  if (up.error) throw up.error;
+  const cur = await supabase.from("qualiopi_preuves").select("apercus").eq("id", preuveId).single();
+  if (cur.error) throw cur.error;
+  const liste = Array.isArray((cur.data as any).apercus) ? (cur.data as any).apercus : [];
+  const entree: PreuveApercu = { path, source_path: sourcePath ?? null, date_capture: dateCapture, origine: "manuel", libelle: libelle || "Capture ajoutée manuellement" };
+  const upd = await supabase.from("qualiopi_preuves").update({ apercus: [...liste, entree] as any }).eq("id", preuveId).select("apercus").single();
+  if (upd.error) throw upd.error;
+  if (!((upd.data as any).apercus as PreuveApercu[]).some((a) => a.path === path)) throw new Error("Ajout non confirmé à la relecture");
 }
 
 export async function openPreuveFichier(fichier: PreuveFichier) {
