@@ -509,7 +509,10 @@ async function loadSavedExamensActuels(notifyRepairs: boolean, lignesFigees?: Ar
       data = relecture.data;
       if (!data || data.length === 0) {
         tracerChargementExamens({ phase: "relecture", session: "stable", premiere: "vide", relecture: "vide" });
-        throw new ExamContentUnavailableError("Aucune version active enregistrée");
+        // Constat 01/12 23:18 : compte élève dont le dossier est supprimé (droits de lecture
+        // retirés) → 0 ligne alors que les versions existent. Ce n'est jamais une preuve
+        // d'absence : aucun enregistrement, aucune initialisation ; message de diagnostic sûr.
+        throw new ExamContentUnavailableError("Aucune version active lisible pour ce compte (droits d'accès ou dossier inactif). Aucune version n'a été modifiée : reconnectez-vous avec le bon compte ou contactez l'administrateur.");
       }
       tracerChargementExamens({ phase: "relecture", session: "stable", premiere: "vide", relecture: "trouve" });
     }

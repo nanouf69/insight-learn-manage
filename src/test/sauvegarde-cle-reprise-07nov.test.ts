@@ -37,7 +37,8 @@ export function harness(opts: { rows?: Record<string, any[]>; echec?: Echec; eta
       const st: any = { gt: null as unknown, head: false };
       const q: any = {
         select: (_c: string, o?: any) => { st.head = !!o?.head; return q; },
-        order: () => q,
+        order: (_c: string, o?: any) => { if (o?.ascending === false) st.desc = true; return q; },
+        lte: (_k: string, v: unknown) => { st.lte = v; return q; },
         gt: (_k: string, v: unknown) => { st.gt = v; return q; },
         or: (filter: string) => {
           // Parse the generated lexicographic PostgREST filter, including numeric revisions.
@@ -50,7 +51,9 @@ export function harness(opts: { rows?: Record<string, any[]>; echec?: Echec; eta
         },
         limit: async (n: number) => {
           const e = opts.echec?.({ table, kind: 'read', gt: st.gt }); if (e) return { data: null, error: e };
-          return { data: data().filter((r) => (!st.predicate || st.predicate(r)) && (st.gt === null || (typeof r[pk] === 'number' && typeof st.gt === 'number' ? r[pk] > st.gt : String(r[pk]) > String(st.gt)))).slice(0, n), error: null };
+          const sousBorne = (r: any) => st.lte === undefined || (typeof r[pk] === 'number' && typeof st.lte === 'number' ? r[pk] <= st.lte : String(r[pk]) <= String(st.lte));
+          if (st.desc) return { data: data().reverse().slice(0, n), error: null };
+          return { data: data().filter((r) => sousBorne(r) && (!st.predicate || st.predicate(r)) && (st.gt === null || (typeof r[pk] === 'number' && typeof st.gt === 'number' ? r[pk] > st.gt : String(r[pk]) > String(st.gt)))).slice(0, n), error: null };
         },
         range: async (a: number, b: number) => {
           const e = opts.echec?.({ table, kind: 'read', gt: null, offset: a }); if (e) return { data: null, error: e };
@@ -58,7 +61,7 @@ export function harness(opts: { rows?: Record<string, any[]>; echec?: Echec; eta
         },
         then: (res: any, rej: any) => {
           const e = st.head ? opts.echec?.({ table, kind: 'count', gt: null }) : null;
-          return Promise.resolve(e ? { count: null, error: e } : { count: (rows[table] ?? []).length, error: null }).then(res, rej);
+          return Promise.resolve(e ? { count: null, error: e } : { count: (rows[table] ?? []).filter((r: any) => st.lte === undefined || (typeof r[pk] === 'number' && typeof st.lte === 'number' ? r[pk] <= st.lte : String(r[pk]) <= String(st.lte))).length, error: null }).then(res, rej);
         },
       };
       return q;

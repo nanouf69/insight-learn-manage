@@ -44,7 +44,9 @@ const REPARATION_DOSSIER = "_reparation-1";
 // Réparation bornée du seul journal volumineux : moins d'appels, pages par clé inchangées.
 const PART_REPARATION: Record<string, number> = { reponses_apprenants_journal: 10_000 };
 
-type Preuve = { debut: number; fin?: number; mode: "cle" | "decalage"; dernier?: string | number | null; comptage_indisponible?: boolean };
+type Preuve = { debut: number; fin?: number; mode: "cle" | "decalage"; dernier?: string | number | null; comptage_indisponible?: boolean;
+  /** Clé maximale observée au début (clé simple) : périmètre figé, les lignes insérées au-delà relèvent de l'export suivant. null = table vide au début. */
+  borne?: string | number | null; borne_absente?: boolean };
 /** Avancement d'un export (journée principale ou réparation). Champs historiques conservés. */
 type Job = {
   i: number; from: number; comptes: Record<string, number>; erreurs: string[];
@@ -60,7 +62,8 @@ type Etat = Job & {
   reparation?: Job & { debut: string; termine?: boolean };
 };
 
-const json = (b: unknown) => new Response(JSON.stringify(b), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+// Supervision : un résultat ok:false n'est jamais un HTTP 200 (le transport réussi ≠ export réussi).
+const json = (b: unknown) => new Response(JSON.stringify(b), { status: (b as any)?.ok === false ? 500 : 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 const pkDe = (t: string) => TABLES.find(([n]) => n === t)?.[1] ?? "id";
 
 /** Avance d'UN paquet. Ne lève jamais pour une erreur de lecture : la position est conservée. */
@@ -85,11 +88,20 @@ async function exporterPaquet(sb: any, job: Job, tables: string[], prefixe: stri
   const decalage = job.from > 0 && job.curseur === undefined;
   try {
     if (!decalage && job.from === 0 && (job.curseur === undefined || job.curseur === null)) {
-      const { count, error } = await sb.from(t).select(pk, { count: "exact", head: true });
+      // Périmètre figé (clé simple) : clé maximale au début ; parcours et comptages bornés à elle.
+      let borne: string | number | null | undefined;
+      if (colonnes.length === 1) {
+        const { data: haut, error: eh } = await sb.from(t).select(pk).order(pk, { ascending: false }).limit(1);
+        if (eh) throw eh;
+        borne = haut?.[0]?.[pk] ?? null;
+      }
+      let qc = sb.from(t).select(pk, { count: "exact", head: true });
+      if (borne !== undefined && borne !== null) qc = qc.lte(pk, borne);
+      const { count, error } = borne === null ? { count: 0, error: null } : await qc;
       // Counts are observations, not a prerequisite for key traversal. A timed-out
       // exact count must never abandon a table whose bounded pages are readable.
       const countDisponible = !error && typeof count === "number";
-      job.preuves[t] = { debut: countDisponible ? count : -1, mode: "cle", ...(!countDisponible ? { comptage_indisponible: true } : {}) };
+      job.preuves[t] = { debut: countDisponible ? count : -1, mode: "cle", ...(borne !== undefined ? { borne } : { borne_absente: true }), ...(!countDisponible ? { comptage_indisponible: true } : {}) };
       job.curseur = null;
       job.comptes[t] = 0;
     }
@@ -99,6 +111,9 @@ async function exporterPaquet(sb: any, job: Job, tables: string[], prefixe: stri
     let f = job.from;
     while (buf.length < part) {
       let q = sb.from(t).select("*");
+      const borneT = !decalage ? job.preuves[t]?.borne : undefined;
+      if (borneT === null) { fini = true; break; }
+      if (borneT !== undefined) q = q.lte(pk, borneT);
       for (const colonne of colonnes) q = q.order(colonne, { ascending: true });
       let res: any;
       if (decalage) {
@@ -146,7 +161,10 @@ async function exporterPaquet(sb: any, job: Job, tables: string[], prefixe: stri
     if (fini && !decalage && job.preuves[t]) {
       // Comptage final AVANT toute mise à jour de l'avancement : un échec ici
       // laisse la position intacte et le paquet sera simplement réécrit.
-      const { count, error } = await sb.from(t).select(pk, { count: "exact", head: true });
+      const borneF = job.preuves[t].borne;
+      let qf = sb.from(t).select(pk, { count: "exact", head: true });
+      if (borneF !== undefined && borneF !== null) qf = qf.lte(pk, borneF);
+      const { count, error } = borneF === null ? { count: 0, error: null } : await qf;
       finale = !error && typeof count === "number" ? count : -1;
       if (finale === -1) job.preuves[t].comptage_indisponible = true;
     }
