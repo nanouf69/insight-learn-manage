@@ -1,0 +1,112 @@
+import { useMemo, useState } from "react";
+import { flushSync } from "react-dom";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FileText, Printer, ExternalLink } from "lucide-react";
+import { toast } from "sonner";
+import { STATUT_LABELS } from "@/lib/qualiopi/referentiel";
+import { openPreuveFichier, type QualiopiEtat, type QualiopiPreuve } from "@/lib/qualiopi/data";
+import { DISCOURS_AUDIT, GUIDE_REFERENCE } from "@/lib/qualiopi/discoursAudit";
+
+const SITE_PUBLIC = ["/formation-vtc", "/formation-taxi", "/metier-vtc", "/qualite-accessibilite", "/"];
+
+/** Relative proof links point either to the public site or to this CRM; never guess beyond these two hosts. */
+export function lienCliquable(url: string | null): string | null {
+  if (!url) return null;
+  if (/^https?:\/\//i.test(url)) return url;
+  if (!url.startsWith("/")) return null;
+  return SITE_PUBLIC.includes(url) ? `https://ftransport.fr${url}` : `https://gestion.ftransport.fr${url}`;
+}
+
+const APERCU = 12;
+
+interface Props { etats: Record<number, QualiopiEtat>; preuvesParIndicateur: Record<number, QualiopiPreuve[]> }
+
+export function PreparationAuditDiscours({ etats, preuvesParIndicateur }: Props) {
+  const [toutAfficher, setToutAfficher] = useState(false);
+  const [ouverts, setOuverts] = useState<Record<number, boolean>>({});
+
+  // Render every proof synchronously, then open a single print dialog.
+  const imprimer = () => { flushSync(() => setToutAfficher(true)); window.print(); };
+  const dateEdition = useMemo(() => new Date().toLocaleString("fr-FR", { timeZone: "Europe/Paris" }), []);
+
+  return (
+    <div id="discours-audit" className="space-y-6">
+      <style>{`@media print {
+        body * { visibility: hidden !important; }
+        #discours-audit, #discours-audit * { visibility: visible !important; }
+        #discours-audit { position: absolute; left: 0; top: 0; width: 100%; }
+        .no-print { display: none !important; }
+        .indicateur-discours { break-inside: auto; page-break-before: always; }
+        a[data-href]::after { content: " (" attr(data-href) ")"; font-size: 9px; word-break: break-all; }
+      }`}</style>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold flex items-center gap-2"><FileText className="w-5 h-5" />Préparation audit – discours</h2>
+          <p className="text-sm text-muted-foreground">Audit du 03/12/2026 · édité le {dateEdition} · lecture seule : aucun statut ni aucune preuve n'est modifié ici.</p>
+        </div>
+        <div className="flex gap-2 no-print">
+          <Button variant="outline" onClick={() => setToutAfficher((v) => !v)}>{toutAfficher ? "Aperçu des preuves" : "Afficher toutes les preuves"}</Button>
+          <Button onClick={imprimer}><Printer className="w-4 h-4 mr-2" />Imprimer tout</Button>
+        </div>
+      </div>
+      <div className="text-xs border rounded-lg p-3 bg-muted/40 space-y-1">
+        <p><strong>Référence :</strong> {GUIDE_REFERENCE}</p>
+        <p><strong>Légende des preuves :</strong> « Original archivé » = fichier présent dans l'espace privé Qualiopi ; « Constat / référence » = fiche sans fichier joint (déclaration, constat daté ou renvoi vers une source), qui n'est pas un original.</p>
+        <p>Les résultats aux épreuves théoriques ne sont jamais présentés comme obtention de la certification finale. Un statut « Conforme » est une décision interne, pas celle du certificateur.</p>
+      </div>
+      <nav className="no-print flex flex-wrap gap-1">{DISCOURS_AUDIT.map((d) => <a key={d.numero} href={`#ind-${d.numero}`} className="text-xs border rounded px-2 py-1 hover:bg-muted">{d.numero}</a>)}</nav>
+
+      {DISCOURS_AUDIT.map((d) => {
+        const e = etats[d.numero];
+        const preuves = (preuvesParIndicateur[d.numero] || []).filter((p) => !p.archivee);
+        const avecFichier = preuves.filter((p) => (p.fichiers || []).length > 0).length;
+        const datees = [...preuves].filter((p) => p.date_preuve).sort((a, b) => (b.date_preuve! > a.date_preuve! ? 1 : -1)).slice(0, 5);
+        const montrerTout = toutAfficher || ouverts[d.numero];
+        const visibles = montrerTout ? preuves : preuves.slice(0, APERCU);
+        const na = e?.statut === "non_applicable" || e?.applicable === false;
+        return (
+          <Card key={d.numero} id={`ind-${d.numero}`} className="indicateur-discours" data-testid={`discours-${d.numero}`}>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base flex flex-wrap items-center gap-2">
+                Indicateur {d.numero}
+                <Badge variant="outline">Statut enregistré : {e ? STATUT_LABELS[e.statut] : "—"}</Badge>
+                <Badge variant="outline">{preuves.length} preuve(s) · {avecFichier} original(aux) archivé(s)</Badge>
+              </CardTitle>
+              <p className="text-sm">{d.intituleOfficiel}</p>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm">
+              <section><h4 className="font-semibold">Exigence ({d.sourceNiveau === "V10" ? "niveau attendu, guide V10" : "niveau attendu, formulation V9 – non extraite de V10, à vérifier"})</h4><p>{d.niveauAttendu}</p></section>
+              {na && <section className="border-l-4 border-muted-foreground pl-3"><h4 className="font-semibold">Justification de non-applicabilité</h4><p>{d.justificationNA ?? "Justification à reprendre des remarques enregistrées ci-dessous."}</p></section>}
+              <section><h4 className="font-semibold">Mon discours</h4>{d.discours.map((t, i) => <p key={i} className="italic">« {t} »</p>)}</section>
+              {e?.script_auditeur && <section><h4 className="font-semibold">Script déjà enregistré dans la fiche</h4><p className="whitespace-pre-wrap">{e.script_auditeur}</p></section>}
+              <section><h4 className="font-semibold">Questions probables et réponses</h4><ul className="space-y-1">{d.questions.map((q, i) => <li key={i}><strong>Q :</strong> {q.q}<br /><strong>R :</strong> {q.r}</li>)}</ul></section>
+              <section><h4 className="font-semibold">Exemples datés</h4>{datees.length ? <ul className="list-disc pl-5">{datees.map((p) => <li key={p.id}>{p.date_preuve} — {p.titre}</li>)}</ul> : <p className="text-muted-foreground">Aucune preuve datée enregistrée.</p>}</section>
+              <section className="border-l-4 border-amber-400 pl-3"><h4 className="font-semibold">Réserves explicites</h4>
+                {(d.reservesFixes || []).map((r, i) => <p key={i}>• {r}</p>)}
+                {e?.points_vigilance && <p className="whitespace-pre-wrap">• {e.points_vigilance}</p>}
+                {!d.reservesFixes?.length && !e?.points_vigilance && <p className="text-muted-foreground">Aucune réserve enregistrée.</p>}
+              </section>
+              {e?.remarques && <details open={toutAfficher}><summary className="cursor-pointer font-semibold">Remarques enregistrées (historique)</summary><p className="whitespace-pre-wrap text-xs mt-1">{e.remarques}</p></details>}
+              <section><h4 className="font-semibold">Preuves existantes ({preuves.length})</h4>
+                <ol className="list-decimal pl-5 space-y-1">{visibles.map((p) => {
+                  const url = lienCliquable(p.lien_url);
+                  const fichiers = p.fichiers || [];
+                  return <li key={p.id}>
+                    <Badge variant="outline" className={fichiers.length ? "bg-green-50 text-green-800" : "bg-amber-50 text-amber-800"}>{fichiers.length ? "Original archivé" : "Constat / référence"}</Badge>{" "}
+                    <strong>{p.titre}</strong>{p.date_preuve ? ` (${p.date_preuve})` : ""}
+                    {p.emplacement && <span className="block text-xs text-muted-foreground">Emplacement : {p.emplacement}</span>}
+                    {url && <a href={url} data-href={url} target="_blank" rel="noreferrer" className="text-xs text-primary underline inline-flex items-center gap-1">{p.lien_url} <ExternalLink className="w-3 h-3 no-print" /></a>}
+                    {fichiers.map((f) => <button key={f.path} type="button" className="block text-xs text-primary underline text-left" onClick={() => openPreuveFichier(f).catch((err) => toast.error(err?.message || "Ouverture impossible"))}>Ouvrir l'original : {f.nom}{f.taille ? ` (${f.taille.toLocaleString("fr-FR")} octets)` : ""} — espace privé : {f.path}</button>)}
+                  </li>;
+                })}</ol>
+                {!montrerTout && preuves.length > APERCU && <Button size="sm" variant="link" className="no-print" onClick={() => setOuverts((o) => ({ ...o, [d.numero]: true }))}>Afficher les {preuves.length} preuves</Button>}
+              </section>
+            </CardContent>
+          </Card>
+        );
+      })}
+    </div>
+  );
+}

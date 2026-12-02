@@ -15,6 +15,7 @@ import {Tabs,TabsList,TabsTrigger,TabsContent} from '@/components/ui/tabs';
 import {LiensCpf} from './LiensCpf';
 import { MatriceIndicateur7 } from './MatriceIndicateur7';
 import { SignalementsIndicateur32 } from './SignalementsIndicateur32';
+import { PreparationAuditDiscours } from './PreparationAuditDiscours';
 
 const statutVariant: Record<QualiopiStatut, string> = {
   documente: "bg-blue-100 text-blue-800 border-blue-200",
@@ -92,7 +93,8 @@ export function QualiopiPage() {
 
   return (
     <Tabs defaultValue="indicateurs" className="space-y-6">
-      <TabsList className="flex-wrap h-auto"><TabsTrigger value="indicateurs">Indicateurs et preuves</TabsTrigger><TabsTrigger value="matrice7">Matrice indicateur 7</TabsTrigger><TabsTrigger value="cpf">Liens CPF</TabsTrigger><TabsTrigger value="signalements32">Signalements (ind. 32)</TabsTrigger></TabsList>
+      <TabsList className="flex-wrap h-auto"><TabsTrigger value="indicateurs">Indicateurs et preuves</TabsTrigger><TabsTrigger value="matrice7">Matrice indicateur 7</TabsTrigger><TabsTrigger value="cpf">Liens CPF</TabsTrigger><TabsTrigger value="signalements32">Signalements (ind. 32)</TabsTrigger><TabsTrigger value="discours">Préparation audit – discours</TabsTrigger></TabsList>
+      <TabsContent value="discours"><PreparationAuditDiscours etats={etats} preuvesParIndicateur={preuvesParIndicateur} /></TabsContent>
       <TabsContent value="signalements32"><SignalementsIndicateur32 /></TabsContent>
       <TabsContent value="matrice7"><MatriceIndicateur7 /></TabsContent>
       <TabsContent value="cpf"><LiensCpf/></TabsContent>
