@@ -36,7 +36,7 @@ import { CompteurHeuresNonSignees } from './CompteurHeuresNonSignees';
 import { PresencesManuellesDetail } from './PresencesManuellesDetail';
 import { SignaturesToutesListe } from './SignaturesToutesListe';
 import { ContexteFormulaire } from './ContexteFormulaire';
-import { TYPES_PEDAGOGIQUES, type ContextePedagogique } from '@/lib/formulairePedagogique';
+import { TYPES_PEDAGOGIQUES, preparerContexteFormulaire, type ContextePedagogique } from '@/lib/formulairePedagogique';
 
 function ouvrirDocumentPriveDepuisLien(event: MouseEvent<HTMLAnchorElement>, url: string): void {
   if (!/\.pdf(?:[?#]|$)/i.test(url)) return;
@@ -526,7 +526,7 @@ export function DocumentsCompletes({ apprenant, onOuvrirRelanceSignatures, onOuv
       titre: doc.titre,
       donnees: doc.donnees,
       completed_at: doc.completed_at,
-      contexte_pedagogique: contextesApercu[doc.id],
+      contexte_pedagogique: TYPES_PEDAGOGIQUES.has(doc.type_document) ? preparerContexteFormulaire(doc.donnees, apprenant, doc.completed_at, contextesApercu[doc.id]) : undefined,
     });
   };
 
@@ -1046,7 +1046,7 @@ export function DocumentsCompletes({ apprenant, onOuvrirRelanceSignatures, onOuv
                 </Button>
               </div>
             </div>
-            {TYPES_PEDAGOGIQUES.has(doc.type_document) && <ContexteFormulaire key={`${apprenant.id}-${doc.id}`} apprenantId={apprenant.id} donnees={doc.donnees} contexte={contextesApercu[doc.id]} onPreview={c => setContextesApercu(previous => ({ ...previous, [doc.id]: c }))} />}
+            {TYPES_PEDAGOGIQUES.has(doc.type_document) && <ContexteFormulaire key={`${apprenant.id}-${doc.id}`} apprenantId={apprenant.id} donnees={doc.donnees} contexte={preparerContexteFormulaire(doc.donnees, apprenant, doc.completed_at, contextesApercu[doc.id])} onPreview={c => setContextesApercu(previous => ({ ...previous, [doc.id]: c }))} />}
             {expandedId === doc.id && (
               <div className="mt-4 pt-4 border-t">
                 {renderFormData(doc.donnees, doc.type_document)}

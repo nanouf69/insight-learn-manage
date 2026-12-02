@@ -10,7 +10,7 @@ import { lireInscriptionsPedagogiques } from '@/lib/formulairePedagogiqueTranspo
 import { toast } from 'sonner';
 
 // La date de décision par défaut est celle où la personne a réellement rempli le formulaire.
-const dateDecisionDefaut = (c: ContextePedagogique): string => c.rempli_le?.slice(0, 10) ?? new Date().toISOString().slice(0, 10);
+const dateDecisionDefaut = (c: ContextePedagogique): string | null => c.rempli_le?.slice(0, 10) ?? null;
 
 export function ContexteFormulaire({ apprenantId, donnees, contexte, onPreview }: { apprenantId: string; donnees: Record<string, unknown>; contexte?: ContextePedagogique; onPreview: (c: ContextePedagogique) => void }) {
   const [editing, setEditing] = useState(false);
@@ -20,13 +20,13 @@ export function ContexteFormulaire({ apprenantId, donnees, contexte, onPreview }
   const { data: inscriptions = [], isError, isLoading } = useQuery({ queryKey: ['inscriptions-formulaires', apprenantId], queryFn: () => lireInscriptionsPedagogiques(apprenantId) });
   const current = contexteDocument(donnees, contexte);
   const avecDefauts = (c: ContextePedagogique): ContextePedagogique => {
-    const i = !c.inscription_id && inscriptions.length > 0 ? inscriptions[0] : null;
+    const i = !c.periode_formation && !c.inscription_id && inscriptions.length === 1 ? inscriptions[0] : null;
     return { ...c, ...(c.decision ? {} : { decision: 'admis' as const, decision_le: c.decision_le ?? dateDecisionDefaut(c) }), ...(i ? { inscription_id: i.id, session_id: i.session_id, session_libelle: `${i.session.nom} — ${i.session.date_debut} au ${i.session.date_fin}` } : {}) };
   };
   useEffect(() => { if (inscriptions.length > 0) setDraft(d => avecDefauts(d)); }, [inscriptions]); // eslint-disable-line react-hooks/exhaustive-deps
   const changer = (patch: Partial<ContextePedagogique>) => { setDraft(d => ({ ...d, ...patch })); setConfirmed(false); };
   return <div className="space-y-3 mt-3 text-sm">
-    <dl className="space-y-1">{lignesContexte(current).map(([label, value]) => <div key={label}><dt className="inline font-medium">{label} : </dt><dd className="inline">{value}</dd></div>)}</dl>
+    <dl className="space-y-1">{lignesContexte(current).map(([label, value]) => <div key={label} className={['Inscription', 'Session'].includes(label) ? 'text-destructive font-bold' : undefined}><dt className="inline font-medium">{label} : </dt><dd className="inline">{value}</dd></div>)}</dl>
     {contexte && <p className="text-muted-foreground">Aperçu local — non enregistré</p>}
     <Button variant="outline" size="sm" onClick={() => { setDraft(avecDefauts(current)); setEditing(v => !v); }}>Formation, session et décision</Button>
     {editing && <div className="space-y-4 border-t pt-3">

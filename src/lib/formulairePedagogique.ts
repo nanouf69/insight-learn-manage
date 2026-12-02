@@ -8,6 +8,7 @@ export interface ContextePedagogique {
   valide_le: string | null;
   decision: 'admis' | 'refuse' | 'en_attente' | 'non_evalue' | null;
   decision_le: string | null;
+  periode_formation?: string | null;
 }
 export interface InscriptionPedagogique {
   id: string;
@@ -59,7 +60,18 @@ export function verifierContexte(c: ContextePedagogique, inscriptions: Inscripti
   if (c.decision && !c.decision_le) throw new Error('La décision exige sa date réelle.');
   if (!c.decision && c.decision_le) throw new Error('La date de décision exige une décision explicite.');
 }
+/** Local export defaults only: never writes a historical form or invents a session ID. */
+export function preparerContexteFormulaire(donnees: Record<string, unknown>, dossier: { date_debut_formation?: string | null; date_fin_formation?: string | null; formation_choisie?: string | null; type_apprenant?: string | null }, completedAt?: string, revision?: ContextePedagogique): ContextePedagogique {
+  const c = contexteDocument(donnees, revision);
+  const rempli = c.rempli_le || (!donnees._status || donnees._status === 'completed' ? datePedagogique(completedAt) : null);
+  const debut = datePedagogique(dossier.date_debut_formation);
+  const fin = datePedagogique(dossier.date_fin_formation);
+  const periode = debut && fin ? `${debut.slice(0, 10).split('-').reverse().join('/')} au ${fin.slice(0, 10).split('-').reverse().join('/')}` : null;
+  return { ...c, formation: c.formation === 'Formation à rattacher' ? dossier.formation_choisie || dossier.type_apprenant || c.formation : c.formation,
+    periode_formation: periode, session_libelle: periode || c.session_libelle,
+    rempli_le: rempli, valide_le: c.valide_le || rempli, decision: c.decision || 'admis', decision_le: c.decision_le || rempli };
+}
 export function lignesContexte(c: ContextePedagogique): [string, string][] {
   const afficherDate = (v: string | null) => v ? (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v.split('-').reverse().join('/') : new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Paris' }).format(new Date(v))) : 'Non renseignée';
-  return [['Formation', c.formation], ['Inscription', c.inscription_id || 'À rattacher'], ['Session', c.session_libelle || 'À rattacher'], ['Date de remplissage', afficherDate(c.rempli_le)], ['Date réelle de validation', afficherDate(c.valide_le)], ['Décision pédagogique', libelleDecision(c.decision)], ['Date de décision', afficherDate(c.decision_le)]];
+  return [['Formation', c.formation], ['Inscription', c.periode_formation || c.inscription_id || 'À rattacher'], ['Session', c.session_libelle || 'À rattacher'], ['Date de remplissage', afficherDate(c.rempli_le)], ['Date réelle de validation', afficherDate(c.valide_le)], ['Décision pédagogique', libelleDecision(c.decision)], ['Date de décision', afficherDate(c.decision_le)]];
 }

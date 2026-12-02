@@ -162,21 +162,23 @@ function renderSectionHeader(doc: jsPDF, title: string, y: number, margin: numbe
   return y + 12;
 }
 
-function renderQA(doc: jsPDF, question: string, answer: string, y: number, margin: number, pw: number): number {
+function renderQA(doc: jsPDF, question: string, answer: string, y: number, margin: number, pw: number, dateFormation = false): number {
   const maxW = pw - margin * 2 - 16;
 
   // Question
   y = ensureSpace(doc, y, 14);
-  doc.setFontSize(8);
+  doc.setFontSize(dateFormation ? 10 : 8);
   doc.setFont('helvetica', 'bold');
-  doc.setTextColor(13, 37, 64);
+  if (dateFormation) doc.setTextColor(185, 28, 28);
+  else doc.setTextColor(13, 37, 64);
   const qLines = doc.splitTextToSize(`Question : ${question}`, maxW);
   for (const l of qLines) { y = ensureSpace(doc, y, 5); doc.text(l, margin + 6, y); y += 4.5; }
 
   // Answer
   y = ensureSpace(doc, y, 6);
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(30, 30, 30);
+  doc.setFont('helvetica', dateFormation ? 'bold' : 'normal');
+  if (dateFormation) doc.setTextColor(185, 28, 28);
+  else doc.setTextColor(30, 30, 30);
   const displayAnswer = answer || '(Non repondu)';
   const aLines = doc.splitTextToSize(`Reponse : ${displayAnswer}`, maxW);
   for (const l of aLines) { y = ensureSpace(doc, y, 5); doc.text(l, margin + 10, y); y += 4.5; }
@@ -826,7 +828,7 @@ export function generateDocumentIndividuelPdf(
   // ---- Décision et dates réelles, apposées juste avant les signatures ----
   if (pedagogique) {
     if (document.contexte_pedagogique) y = renderQA(doc, 'Statut', 'APERÇU LOCAL — NON ENREGISTRÉ', y, margin, pw);
-    for (const [label, value] of lignesContexte(contexte)) y = renderQA(doc, label, value, y, margin, pw);
+    for (const [label, value] of lignesContexte(contexte)) y = renderQA(doc, label, value, y, margin, pw, Boolean(contexte.periode_formation) && ['Inscription', 'Session'].includes(label));
   }
 
   // ---- Signatures section ----
