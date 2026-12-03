@@ -5,7 +5,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 
 /** Personal audit notes; each save appends a new version (history kept). */
-export function NotesIndicateur({ numero }: { numero: number }) {
+export function NotesIndicateur({ numero, titre = "Mes notes", placeholder = "Écrivez vos notes pour cet indicateur…" }: { numero: number; titre?: string; placeholder?: string }) {
   const [texte, setTexte] = useState("");
   const [enregistre, setEnregistre] = useState<{ contenu: string; created_at: string } | null>(null);
   const [charge, setCharge] = useState(false);
@@ -31,8 +31,8 @@ export function NotesIndicateur({ numero }: { numero: number }) {
   const modifie = charge && texte !== (enregistre?.contenu ?? "");
   return (
     <section className="border rounded-md p-3 bg-yellow-50/60">
-      <h4 className="font-semibold">Mes notes</h4>
-      <Textarea className="no-print mt-1 min-h-[90px]" value={texte} disabled={!charge} placeholder="Écrivez vos notes pour cet indicateur…" onChange={(e) => setTexte(e.target.value)} />
+      <h4 className="font-semibold">{titre}</h4>
+      <Textarea data-grand={numero === 0} className="no-print mt-1 min-h-[90px] data-[grand=true]:min-h-[360px]" value={texte} disabled={!charge} placeholder={placeholder} onChange={(e) => setTexte(e.target.value)} />
       <p className="hidden print:block whitespace-pre-wrap">{texte || "—"}</p>
       <div className="no-print flex items-center gap-2 mt-2">
         <Button size="sm" disabled={!modifie || envoi} onClick={sauver}>{envoi ? "Enregistrement…" : "Enregistrer la note"}</Button>
