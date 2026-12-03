@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Loader2, RefreshCw } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { personneRenouvelable } from "./renouvellementPerimetre";
 
 // Inventaire des documents intervenants à renouveler. Lecture des données réelles,
 // brouillons non signés seulement : aucun envoi ni engagement juridique depuis cet écran.
@@ -40,7 +41,7 @@ export function DocumentsARenouveler() {
       supabase.from("qualiopi_renouvellements_config").select("delai_competences_mois, delai_satisfaction_mois").eq("id", 1).maybeSingle(),
     ]);
     if (error) toast.error("Lecture impossible : " + error.message);
-    setLignes((data ?? []) as Ligne[]);
+    setLignes(((data ?? []) as Ligne[]).filter((ligne) => personneRenouvelable(ligne.personne)));
     if (cfg) setDelais({ c: cfg.delai_competences_mois, s: cfg.delai_satisfaction_mois });
     setChargement(false);
   }, []);

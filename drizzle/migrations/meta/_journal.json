@@ -2374,6 +2374,13 @@
       "when": 1796311183546,
       "tag": "0338_qualiopi_documents_a_renouveler",
       "breakpoints": true
+    },
+    {
+      "idx": 339,
+      "version": "7",
+      "when": 1796312001409,
+      "tag": "0339_renouvellements_hors_entreprise",
+      "breakpoints": true
     }
   ]
 }

@@ -13512,6 +13512,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      qualiopi_personne_renouvelable: {
+        Args: { _nom: string }
+        Returns: boolean
+      }
       qualiopi_renouvellement_brouillon: {
         Args: { _cle: string }
         Returns: string
