@@ -29,7 +29,12 @@ export function fichiersDepuisSource(table: string, row: any): OrigineFichier[] 
     return row.file_path ? [{ kind: "prive", bucket: "documents-a-signer", path: row.file_path, nom: basename(row.file_path) }] : [];
   }
   if (table === "fournisseur_documents") {
-    return row.url ? [{ kind: "public", url: row.url, nom: row.nom_fichier || basename(row.url) }] : [];
+    if (!row.url) return [];
+    const nom = row.nom_fichier || basename(row.url);
+    // Le bucket fournisseur-documents est privé : une ancienne URL « public » renvoie 400, on lit l'objet en place.
+    const m = /\/storage\/v1\/object\/(?:public|sign)\/([^/]+)\/([^?#]+)/.exec(row.url);
+    if (m) return [{ kind: "prive", bucket: m[1], path: decodeURIComponent(m[2]), nom }];
+    return [{ kind: "public", url: row.url, nom }];
   }
   return [];
 }
