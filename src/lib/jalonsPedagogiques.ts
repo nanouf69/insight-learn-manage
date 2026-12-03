@@ -77,7 +77,7 @@ export async function chargerCalculJalons(params: {
   const key = formationJalonsElearning(params.typeApprenant, params.formationChoisie);
   if (!key) throw new Error("Formation e-learning non concernée");
   const { filiere, parcoursInitial, parcours, ids } = modulesDuCalcul(key);
-  const [{ data: editorRows, error: editorError }, examensModule, moduleDetail, pratiqueDetails, emargementsResult, completionsResult, heuresValideesResult, jeuxResult, affectation, etatsServeur] = await Promise.all([
+  const [{ data: editorRows, error: editorError }, examensModule, moduleDetail, pratiqueDetails, emargementsResult, completionsResult, heuresValideesResult, jeuxResult, affectation, etatsServeur, remisesEB, tentativesEB] = await Promise.all([
     supabase.from("module_editor_state").select("module_id, module_data, deleted_exercices, deleted_cours").in("module_id", ids),
     import("@/components/cours-en-ligne/useLiveExamens"),
     import("@/components/cours-en-ligne/ModuleDetailView"),
@@ -92,7 +92,12 @@ export async function chargerCalculJalons(params: {
     supabase.from("apprenants").select("modules_autorises, type_apprenant, formation_choisie, date_fin_cours_en_ligne").eq("id", params.apprenantId).single(),
     // Verdict serveur unique : mêmes preuves que le compteur élève/CRM/EDOF.
     chargerEtatCompletionServeur(params.apprenantId),
+    // Matières d'examens blancs remises (preuve serveur), indépendantes de la note/publication.
+    supabase.from("apprenant_quiz_results").select("quiz_type, quiz_id, matiere_id, completed_at").eq("apprenant_id", params.apprenantId).eq("quiz_type", "examen_blanc"),
+    supabase.from("exam_attempts_v2" as any).select("exam_id, etat, is_test, finished_at, origine:snapshot->source_historique->>origine").eq("apprenant_id", params.apprenantId),
   ]);
+  if (remisesEB.error) throw remisesEB.error;
+  if (tentativesEB.error) throw tentativesEB.error;
   if (affectation.error) throw affectation.error;
   const formation = resolveFormationId(affectation.data.type_apprenant, affectation.data.formation_choisie, affectation.data.modules_autorises);
   if (!formation) throw new Error("Parcours indisponible");
@@ -111,6 +116,7 @@ export async function chargerCalculJalons(params: {
     initialDe: (id) => moduleDetail.getInitialModuleContentForVolume(id, params.typeApprenant),
     pratiqueDetails, emargements: (emargementsResult.data as any[]) ?? [], completions: completionsAvecPreuves,
     preuvesHistoriquesLive: true,
+    examensBlancsRemises: { remises: (remisesEB.data as any[]) ?? [], tentatives: (tentativesEB.data as any[]) ?? [] },
     heuresValidees: (heuresValideesResult.data as any[]) ?? [],
     jeuxTermines: ((jeuxResult.data as any[]) ?? []).filter((r) => r.completed === true).map((r) => String(r.exercice_id)),
     modulesAttribues: EXCLUS_PARCOURS_ATTRIBUE.has(params.apprenantId) ? null : modulesAttribues,

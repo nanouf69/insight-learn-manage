@@ -16,7 +16,7 @@ import { ACTIVITES_CODE, METHODE_ACTIVITES } from "@/lib/jeuxPedagogiques";
 export { METHODE_CALCUL_JALONS };
 /** Méthode enregistrée avec chaque NOUVEAU calcul figé (les calculs déjà figés gardent la leur). */
 export const METHODE_GEL = `${METHODE_CALCUL_JALONS} + ${METHODE_ACTIVITES}`;
-export const METHODE_GEL_PREUVES = `${METHODE_GEL} + module-completion-preuves-v1 (gel-v3)`;
+export const METHODE_GEL_PREUVES = `${METHODE_GEL} + module-completion-preuves-v1 + eb-matieres-remises-v1 (gel-v3)`;
 
 /** Nouveau gel v3 : uniquement les verdicts serveur archivés, jamais une lecture en direct. */
 export function completionsPreuvesFigees(sources: any): any[] {
@@ -81,6 +81,8 @@ export async function calculerGelInitial(gel: any, apprenant: { type_apprenant?:
     preuvesHistoriquesLive: preuvesV3 || undefined,
     preuvesFigeesStrictes: preuvesV3 || undefined,
     modulesAttribues: preuvesV3 ? s.modules_attribues : undefined,
+    // Futurs gels : matières remises archivées avant l'instant du gel (v2 sans origine archivée non comptées).
+    examensBlancsRemises: Array.isArray(s.quiz) ? { remises: s.quiz, tentatives: [], jusquA: typeof s.gele_le === "string" ? new Date(s.gele_le).toISOString() : null } : null,
   });
   // Registre figé avec le calcul (version, unités, dates) : relecture identique même si le code change.
   const registre = ACTIVITES_CODE.filter((a) => a.ajouteeLe <= dateActivites && (!a.retireeLe || a.retireeLe > dateActivites)).map((a) => ({ ...a }));

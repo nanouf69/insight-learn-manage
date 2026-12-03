@@ -5,6 +5,8 @@ import { activitesDuModule, activiteHorsVolume, completionAvecActivites, METHODE
 import type { PratiqueSlotDetail } from "@/lib/pratiqueSlots";
 import type { ModuleContentLite } from "@/lib/volumeModules";
 import { liveCompletionEvidence } from "@/lib/moduleCompletionEvidence";
+import { progressionExamensBlancs, type RemiseEB, type TentativeEB } from "@/lib/examensBlancsProgression";
+import { EXAMENS_BLANCS_FILIERE } from "@/lib/jalonsPonderes";
 import {
   calculerJalonsPonderes,
   calculerPoids,
@@ -43,6 +45,8 @@ export function assemblerCalculJalons(i: {
   preuvesHistoriquesLive?: boolean;
   /** Nouveau gel v3 seulement : une preuve indéterminée rend le calcul indisponible, jamais 100 %. */
   preuvesFigeesStrictes?: boolean;
+  /** Matières d'examens blancs remises (preuve serveur). Absent = méthode antérieure (calculs figés inchangés). */
+  examensBlancsRemises?: { remises: RemiseEB[]; tentatives: TentativeEB[]; jusquA?: string | null } | null;
 }) {
   const attribues = i.modulesAttribues?.length ? new Set(i.modulesAttribues) : null;
   const ponderesFiliere = new Set(GRILLE_DUREES[i.filiere].map(([id]) => id));
@@ -105,7 +109,18 @@ export function assemblerCalculJalons(i: {
       && (Object.values(volumes.volumes).find((v) => Number(v.moduleId) === Number(row.module_id))?.questions ?? 0) > 0)
     .map((row) => Number(row.module_id));
   const completionsEffectives = i.preuvesHistoriquesLive ? completionsBase.map(liveCompletionEvidence) : completionsBase;
-  const completions = [...completionsEffectives, completionPratique(pratiqueMinutes)];
+  let examensBlancs: ReturnType<typeof progressionExamensBlancs> | null = null;
+  let completionsEB = completionsEffectives;
+  if (i.examensBlancsRemises) {
+    const eb = EXAMENS_BLANCS_FILIERE[i.filiere];
+    examensBlancs = progressionExamensBlancs(i.examens, eb.type, i.examensBlancsRemises.remises, i.examensBlancsRemises.tentatives, i.examensBlancsRemises.jusquA);
+    const ligne = completionsEffectives.find((c) => Number(c.module_id) === eb.moduleId && c.status === "completed");
+    if (!ligne) {
+      completionsEB = [...completionsEffectives.filter((c) => Number(c.module_id) !== eb.moduleId),
+        { module_id: eb.moduleId, status: "in_progress", progress: examensBlancs.progress } as CompletionCalc];
+    }
+  }
+  const completions = [...completionsEB, completionPratique(pratiqueMinutes)];
   const durees = calculerDureesPrevisionnelles(i.filiere, volumes.volumes, attribues);
   const poids = calculerPoids(i.filiere, volumes.volumes, attribues);
   const resultat = calculerJalonsPonderes(i.filiere, i.parcours, completions, poids);
@@ -123,9 +138,10 @@ export function assemblerCalculJalons(i: {
     parcours: i.parcours,
     modulesAttribues: attribues ? [...attribues] : null,
     volumes: volumes.volumes,
-    limites: volumes.limites,
+    limites: [...volumes.limites, ...(examensBlancs?.limites ?? [])],
     pagesNonRecomptees: volumes.pagesNonRecomptees ?? [],
     preuvesIndeterminees,
+    examensBlancs,
     provisoire: (volumes.pagesNonRecomptees?.length ?? 0) > 0 || preuvesIndeterminees.length > 0,
     durees,
     poids,

@@ -62,3 +62,4 @@
 - Default modules: forms alias canonical modules-config lists; repairs add missing only, revalidated per learner, JSON backup; why: stale copies.
 - Survey reminders: max one per learner (enquete_satisfaction_relances PK), server recheck, run by qualiopi-collecte cron; why: no double/late reminder.
 - Frozen relevé fixes: only corriger_releve_gel_bug_v2 (proven per-module progress; contract releve_correction_v2_sql_contract.py); why: never force 0.
+- EB milestone 35–38 progress = submitted subjects (server rows) weighted by subject duration, once per subject, ≤99.9 until server 6/6 (examensBlancsProgression.ts, live + new gels; rebuild calcul.bundle.js); why: partial EBs showed 0%.
