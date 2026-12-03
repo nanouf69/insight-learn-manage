@@ -2325,6 +2325,13 @@
       "when": 1796300058783,
       "tag": "0331_qualiopi_notes_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 332,
+      "version": "7",
+      "when": 1796304007151,
+      "tag": "0332_qualiopi_audits_constats",
+      "breakpoints": true
     }
   ]
 }

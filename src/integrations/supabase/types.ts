@@ -9263,6 +9263,58 @@ export type Database = {
         }
         Relationships: []
       }
+      qualiopi_audits: {
+        Row: {
+          auditeur: string
+          constat: string
+          created_at: string
+          created_by: string | null
+          date_audit: string
+          heure_debut: string
+          heure_fin: string
+          id: string
+          lieu: string
+          note: string
+          organisme: string
+          prix_ht: number | null
+          prix_ttc: number | null
+          type_audit: string
+        }
+        ComputedFields: never
+        Insert: {
+          auditeur?: string
+          constat?: string
+          created_at?: string
+          created_by?: string | null
+          date_audit: string
+          heure_debut?: string
+          heure_fin?: string
+          id?: string
+          lieu?: string
+          note?: string
+          organisme?: string
+          prix_ht?: number | null
+          prix_ttc?: number | null
+          type_audit?: string
+        }
+        Update: {
+          auditeur?: string
+          constat?: string
+          created_at?: string
+          created_by?: string | null
+          date_audit?: string
+          heure_debut?: string
+          heure_fin?: string
+          id?: string
+          lieu?: string
+          note?: string
+          organisme?: string
+          prix_ht?: number | null
+          prix_ttc?: number | null
+          type_audit?: string
+        }
+        Relationships: []
+      }
       qualiopi_collecte_config: {
         Row: {
           cle: string
