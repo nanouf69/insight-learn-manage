@@ -3,7 +3,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { Paperclip, X } from "lucide-react";
+import { Download, Paperclip, X } from "lucide-react";
+import { downloadBlob } from "@/lib/qualiopi/origineReference";
 
 type Fichier = { path: string; nom: string; taille?: number; ajoute_le: string };
 type Version = { contenu: string; created_at: string; fichiers: Fichier[] };
@@ -62,10 +63,9 @@ export function NotesIndicateur({ numero, titre = "Mes notes", placeholder = "É
   };
 
   const ouvrir = async (f: Fichier) => {
-    const w = window.open("", "_blank");
-    const { data, error } = await supabase.storage.from("qualiopi-preuves").createSignedUrl(f.path, 300);
-    if (error || !data) { w?.close(); toast.error("Ouverture impossible"); return; }
-    if (w) w.location.href = data.signedUrl; else window.location.href = data.signedUrl;
+    const { data, error } = await supabase.storage.from("qualiopi-preuves").download(f.path);
+    if (error || !data) { toast.error("Téléchargement impossible : " + (error?.message ?? "fichier introuvable")); return; }
+    downloadBlob(data, f.nom);
   };
 
   // Retirer = nouvelle version sans ce fichier ; le fichier reste dans le stockage et dans l'historique.
@@ -83,6 +83,7 @@ export function NotesIndicateur({ numero, titre = "Mes notes", placeholder = "É
             <li key={f.path} className="flex items-center gap-2">
               <Paperclip className="w-3 h-3" />
               <button type="button" className="underline text-primary" onClick={() => ouvrir(f)}>{f.nom}</button>
+              <button type="button" className="no-print text-primary" title="Télécharger" onClick={() => ouvrir(f)}><Download className="w-3 h-3" /></button>
               <span className="text-xs text-muted-foreground">{new Date(f.ajoute_le).toLocaleDateString("fr-FR")}</span>
               <button type="button" className="no-print text-muted-foreground hover:text-destructive" title="Retirer de la note" onClick={() => retirer(f)}><X className="w-3 h-3" /></button>
             </li>
