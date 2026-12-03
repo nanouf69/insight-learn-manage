@@ -115,3 +115,6 @@ verify_jwt = false
 
 [functions.enquete-satisfaction-auto]
 verify_jwt = false
+
+[functions.qualiopi-collecte]
+verify_jwt = false

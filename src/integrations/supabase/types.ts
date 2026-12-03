@@ -9263,6 +9263,229 @@ export type Database = {
         }
         Relationships: []
       }
+      qualiopi_collecte_config: {
+        Row: {
+          cle: string
+          id: number
+          lot_max: number
+          retention_journal_jours: number
+        }
+        ComputedFields: never
+        Insert: {
+          cle?: string
+          id?: number
+          lot_max?: number
+          retention_journal_jours?: number
+        }
+        Update: {
+          cle?: string
+          id?: number
+          lot_max?: number
+          retention_journal_jours?: number
+        }
+        Relationships: []
+      }
+      qualiopi_collecte_empreintes: {
+        Row: {
+          created_at: string
+          origine: string
+          preuve_id: string | null
+          regle: string
+          source_id: string
+          version_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          origine: string
+          preuve_id?: string | null
+          regle: string
+          source_id: string
+          version_hash: string
+        }
+        Update: {
+          created_at?: string
+          origine?: string
+          preuve_id?: string | null
+          regle?: string
+          source_id?: string
+          version_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "qualiopi_collecte_empreintes_preuve_id_fkey"
+            columns: ["preuve_id"]
+            isOneToOne: false
+            referencedRelation: "qualiopi_preuves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "qualiopi_collecte_empreintes_regle_fkey"
+            columns: ["regle"]
+            isOneToOne: false
+            referencedRelation: "qualiopi_collecte_regles"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      qualiopi_collecte_executions: {
+        Row: {
+          compteurs: NonNullable<Json>
+          debut: string
+          declencheur: string
+          erreur: string | null
+          fin: string | null
+          id: string
+          statut: string
+        }
+        ComputedFields: never
+        Insert: {
+          compteurs?: NonNullable<Json>
+          debut?: string
+          declencheur: string
+          erreur?: string | null
+          fin?: string | null
+          id?: string
+          statut?: string
+        }
+        Update: {
+          compteurs?: NonNullable<Json>
+          debut?: string
+          declencheur?: string
+          erreur?: string | null
+          fin?: string | null
+          id?: string
+          statut?: string
+        }
+        Relationships: []
+      }
+      qualiopi_collecte_file: {
+        Row: {
+          cree_le: string
+          derniere_erreur: string | null
+          id: number
+          regle: string
+          source_id: string
+          statut: string
+          tentatives: number
+          traite_le: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          cree_le?: string
+          derniere_erreur?: string | null
+          id?: never
+          regle: string
+          source_id: string
+          statut?: string
+          tentatives?: number
+          traite_le?: string | null
+        }
+        Update: {
+          cree_le?: string
+          derniere_erreur?: string | null
+          id?: never
+          regle?: string
+          source_id?: string
+          statut?: string
+          tentatives?: number
+          traite_le?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "qualiopi_collecte_file_regle_fkey"
+            columns: ["regle"]
+            isOneToOne: false
+            referencedRelation: "qualiopi_collecte_regles"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      qualiopi_collecte_journal: {
+        Row: {
+          action: string
+          created_at: string
+          detail: string | null
+          execution_id: string | null
+          id: number
+          preuve_id: string | null
+          regle: string | null
+          source_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          created_at?: string
+          detail?: string | null
+          execution_id?: string | null
+          id?: never
+          preuve_id?: string | null
+          regle?: string | null
+          source_id?: string | null
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          detail?: string | null
+          execution_id?: string | null
+          id?: never
+          preuve_id?: string | null
+          regle?: string | null
+          source_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "qualiopi_collecte_journal_execution_id_fkey"
+            columns: ["execution_id"]
+            isOneToOne: false
+            referencedRelation: "qualiopi_collecte_executions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      qualiopi_collecte_regles: {
+        Row: {
+          actif: boolean
+          code: string
+          curseur: string | null
+          derniere_erreur: string | null
+          derniere_execution: string | null
+          description: string | null
+          indicateurs: number[]
+          libelle: string
+          sensible: boolean
+          source_table: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          actif?: boolean
+          code: string
+          curseur?: string | null
+          derniere_erreur?: string | null
+          derniere_execution?: string | null
+          description?: string | null
+          indicateurs: number[]
+          libelle: string
+          sensible?: boolean
+          source_table: string
+          updated_at?: string
+        }
+        Update: {
+          actif?: boolean
+          code?: string
+          curseur?: string | null
+          derniere_erreur?: string | null
+          derniere_execution?: string | null
+          description?: string | null
+          indicateurs?: number[]
+          libelle?: string
+          sensible?: boolean
+          source_table?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       qualiopi_indicateurs_etat: {
         Row: {
           applicable: boolean
@@ -9439,8 +9662,12 @@ export type Database = {
           archivee: boolean
           archivee_le: string | null
           ce_que_demontre: string | null
+          collecte_empreinte: string | null
+          collecte_regle: string | null
+          collectee_le: string | null
           created_at: string
           created_by: string | null
+          date_evenement: string | null
           date_preuve: string | null
           description: string | null
           emplacement: string | null
@@ -9465,8 +9692,12 @@ export type Database = {
           archivee?: boolean
           archivee_le?: string | null
           ce_que_demontre?: string | null
+          collecte_empreinte?: string | null
+          collecte_regle?: string | null
+          collectee_le?: string | null
           created_at?: string
           created_by?: string | null
+          date_evenement?: string | null
           date_preuve?: string | null
           description?: string | null
           emplacement?: string | null
@@ -9490,8 +9721,12 @@ export type Database = {
           archivee?: boolean
           archivee_le?: string | null
           ce_que_demontre?: string | null
+          collecte_empreinte?: string | null
+          collecte_regle?: string | null
+          collectee_le?: string | null
           created_at?: string
           created_by?: string | null
+          date_evenement?: string | null
           date_preuve?: string | null
           description?: string | null
           emplacement?: string | null
@@ -12956,6 +13191,34 @@ export type Database = {
           p_version: string
         }
         Returns: Json
+      }
+      qualiopi_collecte_cle_valide: { Args: { _cle: string }; Returns: boolean }
+      qualiopi_collecte_enregistrer: {
+        Args: {
+          _date_evenement: string
+          _description: string
+          _emplacement: string
+          _execution_id: string
+          _fichiers: Json
+          _lien_url: string
+          _regle: string
+          _source_id: string
+          _source_libelle: string
+          _titre: string
+          _version_hash: string
+        }
+        Returns: {
+          action: string
+          preuve_id: string
+        }[]
+      }
+      qualiopi_collecte_purger: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      qualiopi_collecte_relancer_echecs: {
+        Args: Record<PropertyKey, never>
+        Returns: number
       }
       quiz_cas_pratique_feries_protection_prete: {
         Args: Record<PropertyKey, never>
