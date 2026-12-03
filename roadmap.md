@@ -331,3 +331,10 @@ Prérequis global des lots serveur à risque : export de la base fait par l'util
 ## Qualiopi I30/I31 — préparation audit du 03/12 (01/12)
 - [x] I30 : 19 fiches professionnelles et 18 adresses uniques recoupées ; aucune sollicitation ni appréciation retrouvée dans les échanges administratifs ; questionnaire et destinataires réels enregistrés sans envoi, statut Documenté relu.
 - [x] I31 : cas AFAJDAR approfondi dans mails, notes, appels, questions, signalements, décalages et historiques ; liste CMA réelle du 28/07 pour septembre rattachée sans la qualifier de clôture ; réponse tardive et action corrective du 01/12 préparées sans envoi, statut Documenté relu.
+
+## Annulation administrative EDOF — 03/12/2026 16:23 UTC
+- [x] Ajouter dans Infos un bouton admin avec confirmation du portail, motif obligatoire et relecture serveur.
+- [x] Conserver un historique append-only avec auteur, date et ancien état ; synchroniser Infos, onglet EDOF et badges.
+- [x] Permettre seulement ensuite les corrections de jalons existantes si le dernier statut n'est plus EDOF ; aucune correction ni déblocage automatique.
+- [x] 10 tests UI + contrat PostgreSQL jetable PASS, typecheck/build OK ; droits, confirmations, refus, historique et dernier statut vérifiés, 52 statuts réels et 0 annulation après contrôle ; commit sans publication.
+- [ ] Contrôle visuel avec une vraie session administrateur : session disponible non admin ; dialogue et relecture testés avec compte simulé, aucune annulation réelle exécutée.

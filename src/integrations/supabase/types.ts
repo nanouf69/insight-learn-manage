@@ -4403,29 +4403,38 @@ export type Database = {
       }
       edof_fin_formation: {
         Row: {
+          ancien_etat: boolean | null
           apprenant_id: string
           commentaire: string | null
+          confirmation_portail: string | null
           created_at: string
           created_by: string | null
           id: string
           mis_fin_formation: boolean
+          nature_action: string | null
         }
         ComputedFields: never
         Insert: {
+          ancien_etat?: boolean | null
           apprenant_id: string
           commentaire?: string | null
+          confirmation_portail?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
           mis_fin_formation: boolean
+          nature_action?: string | null
         }
         Update: {
+          ancien_etat?: boolean | null
           apprenant_id?: string
           commentaire?: string | null
+          confirmation_portail?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
           mis_fin_formation?: boolean
+          nature_action?: string | null
         }
         Relationships: []
       }
@@ -11864,6 +11873,14 @@ export type Database = {
       alerter_qrc_ia_coupee: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      annuler_validation_edof: {
+        Args: {
+          _apprenant_id: string
+          _confirmation_portail: string
+          _motif: string
+        }
+        Returns: Json
       }
       apply_admin_canonical_quiz_actions: {
         Args: { p_actions: Json; p_module_id: number }

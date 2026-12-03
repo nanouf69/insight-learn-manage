@@ -5,6 +5,7 @@ import { chargerBilanSignaturesEdof } from "@/lib/signaturesManquantes";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { AnnulerValidationEdofButton } from "./AnnulerValidationEdofButton";
 
 /** Encadré Infos : possibilité de valider sur EDOF + statut « déjà validé » (historique append-only). */
 export function EdofStatutInfos({ apprenant, onOuvrirOnglet }: { apprenant: any; onOuvrirOnglet: () => void }) {
@@ -37,7 +38,10 @@ export function EdofStatutInfos({ apprenant, onOuvrirOnglet }: { apprenant: any;
     setEnvoi(false);
     if (error) { toast.error("Enregistrement refusé : " + error.message); return; }
     toast.success("EDOF marqué comme validé");
-    qc.invalidateQueries({ queryKey: ["edof-fin-formation-dernier", apprenant.id] });
+    void Promise.all([
+      qc.invalidateQueries({ queryKey: ["edof-fin-formation-dernier", apprenant.id] }),
+      qc.invalidateQueries({ queryKey: ["edof-fin-formation-tous"] }),
+    ]);
   };
 
   const fmt = (d: string) => new Date(d).toLocaleString("fr-FR", { timeZone: "Europe/Paris" });
@@ -52,7 +56,11 @@ export function EdofStatutInfos({ apprenant, onOuvrirOnglet }: { apprenant: any;
         ) : statut.isLoading ? (
           <p className="text-sm text-muted-foreground">Chargement…</p>
         ) : dejaValide ? (
-          <p className="text-base font-bold text-primary">Déjà validé sur EDOF — le {fmt(statut.data!.created_at)}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-base font-bold text-primary">Déjà validé sur EDOF — le {fmt(statut.data!.created_at)}</p>
+            <AnnulerValidationEdofButton apprenantId={apprenant.id} />
+            <Button size="sm" variant="outline" onClick={onOuvrirOnglet}>Voir l'historique EDOF</Button>
+          </div>
         ) : (
           <>
             {elearning ? (
