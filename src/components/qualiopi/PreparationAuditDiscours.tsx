@@ -22,7 +22,7 @@ export function lienCliquable(url: string | null): string | null {
   if (!url) return null;
   if (/^https?:\/\//i.test(url)) return url;
   if (!url.startsWith("/")) return null;
-  return SITE_PUBLIC.includes(url) ? `https://ftransport.fr${url}` : `https://gestion.ftransport.fr${url}`;
+  return SITE_PUBLIC.includes(url.split(/[?#]/)[0]) ? `https://ftransport.fr${url}` : `https://gestion.ftransport.fr${url}`;
 }
 
 const APERCU = 12;

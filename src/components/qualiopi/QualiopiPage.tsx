@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { lienCliquable } from "./PreparationAuditDiscours";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -243,7 +244,7 @@ export function QualiopiPage() {
                                 {p.source_libelle ? ` (source : ${p.source_libelle})` : ""}
                               </span>
                               <span className="flex gap-1 shrink-0">
-                                {p.lien_url && <Button size="sm" variant="ghost" className="h-6 text-xs" onClick={() => window.open(p.lien_url!, "_blank")}>Ouvrir le lien</Button>}
+                                {p.lien_url && <Button size="sm" variant="ghost" className="h-6 text-xs" onClick={() => window.open(lienCliquable(p.lien_url) ?? p.lien_url!, "_blank")}>Ouvrir le lien</Button>}
                                 {p.fichiers.map((f, i) => (
                                   <Button key={i} size="sm" variant="ghost" className="h-6 text-xs"
                                     onClick={() => import("@/lib/qualiopi/data").then((m) => m.openPreuveFichier(f)).catch(() => toast.error("Ouverture impossible"))}>

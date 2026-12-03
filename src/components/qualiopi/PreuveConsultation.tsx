@@ -4,12 +4,13 @@ import { ExternalLink, Eye } from "lucide-react";
 import { toast } from "sonner";
 import { openPreuveFichier, type QualiopiPreuve } from "@/lib/qualiopi/data";
 import { PreuveVignettes } from "./PreuveVignettes";
+import { lienCliquable } from "./PreparationAuditDiscours";
 import { PreuveOrigineReferencee } from "./PreuveOrigineReferencee";
 
 /** Consultation only: never writes or reconstructs the referenced evidence. */
 export function PreuveConsultation({ preuve }: { preuve: QualiopiPreuve }) {
   const lien = preuve.lien_url;
-  const url = lien && (/^https?:\/\//i.test(lien) || (lien.startsWith("/") && !lien.startsWith("//"))) ? lien : null;
+  const url = lien && !lien.startsWith("//") ? lienCliquable(lien) : null;
   const champs = [
     ["Description", preuve.description],
     ["Ce que démontre la preuve", preuve.ce_que_demontre],
