@@ -37,7 +37,13 @@ export function ProchainAudit() {
           <Button onClick={ajouter}>Ajouter l'audit</Button>
         </div>
       </section>
-      {audits.length === 0 ? <p className="text-sm text-muted-foreground">Aucun audit enregistré : choisissez le mois et l'année puis cliquez sur « Ajouter l'audit ».</p> : (
+      {audits.length === 0 ? (
+        <>
+          <p className="text-sm text-muted-foreground">Aucune date d'audit enregistrée. Voici vos notes actuelles par indicateur ; ajoutez une date pour les rattacher à un audit.</p>
+          <NotesIndicateur numero={0} titre="Notes générales" placeholder="Points à préparer, documents à rassembler…" />
+          {INDICATEURS.map((i) => <NotesIndicateur key={`s-${i.numero}`} numero={i.numero} titre={`Indicateur ${i.numero} — notes`} />)}
+        </>
+      ) : (
         <>
           <div className="flex items-center gap-2">
             <span className="font-semibold">Audit :</span>
