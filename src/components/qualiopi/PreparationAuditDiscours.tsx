@@ -14,6 +14,7 @@ import { construireZipPreuves } from "@/lib/qualiopi/exportPreuvesIndicateur";
 import { downloadBlob } from "@/lib/qualiopi/origineReference";
 import { DISCOURS_AUDIT, GUIDE_REFERENCE } from "@/lib/qualiopi/discoursAudit";
 import { MatriceIndicateur7 } from './MatriceIndicateur7';
+import { NotesIndicateur } from './NotesIndicateur';
 
 const SITE_PUBLIC = ["/formation-vtc", "/formation-taxi", "/metier-vtc", "/qualite-accessibilite", "/"];
 
@@ -118,6 +119,7 @@ export function PreparationAuditDiscours({ etats, preuvesParIndicateur }: Props)
             <CardContent className="space-y-3 text-sm">
               <section><h4 className="font-semibold">Exigence ({d.sourceNiveau === "V10" ? "niveau attendu, guide V10" : "niveau attendu, formulation V9 – non extraite de V10, à vérifier"})</h4><p>{d.niveauAttendu}</p></section>
               {na && <section className="border-l-4 border-muted-foreground pl-3"><h4 className="font-semibold">Justification de non-applicabilité</h4><p>{d.justificationNA ?? "Justification à reprendre des remarques enregistrées ci-dessous."}</p></section>}
+              <NotesIndicateur numero={d.numero} />
               <section className="discours-texte"><h4 className="font-semibold">Mon discours</h4>{d.discours.map((t, i) => <p key={i} className="italic">« {t} »</p>)}</section>
               {d.numero === 7 && <details open={toutAfficher || seul === 7}><summary className="cursor-pointer font-semibold">Tableau référentiel / cours — version datée et exports</summary><MatriceIndicateur7 /></details>}
               {e?.script_auditeur && <section><h4 className="font-semibold">Script déjà enregistré dans la fiche</h4><p className="whitespace-pre-wrap">{e.script_auditeur}</p></section>}

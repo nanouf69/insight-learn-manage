@@ -9623,6 +9623,31 @@ export type Database = {
           },
         ]
       }
+      qualiopi_notes_audit: {
+        Row: {
+          contenu: string
+          created_at: string
+          created_by: string | null
+          id: string
+          indicateur: number
+        }
+        ComputedFields: never
+        Insert: {
+          contenu?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          indicateur: number
+        }
+        Update: {
+          contenu?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          indicateur?: number
+        }
+        Relationships: []
+      }
       qualiopi_preuve_liens: {
         Row: {
           created_at: string
