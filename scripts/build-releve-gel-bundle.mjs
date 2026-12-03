@@ -1,0 +1,6 @@
+import * as esbuild from "esbuild";
+const urlPlugin = { name: "url", setup(b) { b.onResolve({ filter: /\?url$/ }, a => ({ path: a.path, namespace: "u" })); b.onLoad({ filter: /.*/, namespace: "u" }, () => ({ contents: "export default ''", loader: "js" })); } };
+import fs from "fs";
+const globPlugin = { name: "glob", setup(b) { b.onLoad({ filter: /FileLastModified\.tsx$/ }, a => ({ contents: fs.readFileSync(a.path, "utf8").replace(/import\.meta\.glob(<[^>]*>)?\(/g, "((..._a)=>({}))("), loader: "tsx" })); } };
+const L = {}; for (const e of ["jpg","jpeg","png","gif","webp","svg","pdf","pptx"]) L["."+e]="empty"; L[".md"]="text";
+await esbuild.build({ entryPoints: ["src/lib/releveCalculServeur.ts"], bundle: true, format: "esm", platform: "browser", alias: { "@": "./src" }, minify: true, loader: L, plugins: [urlPlugin, globPlugin], outfile: "supabase/functions/resoudre-releves-gel/calcul.bundle.js", logLevel: "error", define: { "import.meta.env": "{\"VITE_SUPABASE_PROJECT_ID\": \"qywdsohyuigjmclemqgm\", \"VITE_SUPABASE_PUBLISHABLE_KEY\": \"sb_publishable_5eUCv2G8FpylB40p9j9kgw_Adw1FBvz\", \"VITE_SUPABASE_URL\": \"https://qywdsohyuigjmclemqgm.supabase.co\", \"MODE\": \"production\", \"PROD\": true, \"DEV\": false}" } });
