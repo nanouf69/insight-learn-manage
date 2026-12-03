@@ -60,4 +60,4 @@
 - CRM month extension: crm_reactiver_un_mois adds the month; send-prolongation-acces only emails per extension_id; why: resend never adds a month.
 - FC convocations use a separate evidence/outbox/journal workflow, with explicit bank-to-enrollment and contractual amount proofs, server revalidation and unknown-delivery quarantine; the accounting screen never auto-writes or sends; why: names and import duplicates cannot authorize a financial mutation or a duplicate convocation.
 - Default modules: forms alias canonical modules-config lists; repairs add missing only, revalidated per learner, JSON backup; why: stale copies.
-- Satisfaction survey reminders: one row per learner in enquete_satisfaction_relances (PK = at most one reminder), atomic claim + server eligibility recheck, delay from latest initial send, launched by the qualiopi-collecte daily cron; why: never double-remind or remind after a finalised answer.
+- Survey reminders: max one per learner (enquete_satisfaction_relances PK), server recheck, run by qualiopi-collecte cron; why: no double/late reminder.
