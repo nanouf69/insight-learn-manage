@@ -9930,6 +9930,92 @@ export type Database = {
         }
         Relationships: []
       }
+      qualiopi_renouvellements_config: {
+        Row: {
+          delai_competences_mois: number
+          delai_satisfaction_mois: number
+          id: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          delai_competences_mois?: number
+          delai_satisfaction_mois?: number
+          id?: number
+          updated_at?: string
+        }
+        Update: {
+          delai_competences_mois?: number
+          delai_satisfaction_mois?: number
+          id?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      qualiopi_renouvellements_suivi: {
+        Row: {
+          brouillon_id: string | null
+          brouillon_prepare_le: string | null
+          categorie: string
+          cle: string
+          date_signature: string | null
+          dernier_titre: string | null
+          detecte_le: string
+          echeance: string | null
+          formateur_id: string | null
+          indicateurs: number[]
+          motif: string | null
+          personne: string
+          rappel_j30_le: string | null
+          rappel_j7_le: string | null
+          source_id: string | null
+          source_table: string | null
+          statut: string
+          type_doc: string
+        }
+        ComputedFields: never
+        Insert: {
+          brouillon_id?: string | null
+          brouillon_prepare_le?: string | null
+          categorie: string
+          cle: string
+          date_signature?: string | null
+          dernier_titre?: string | null
+          detecte_le?: string
+          echeance?: string | null
+          formateur_id?: string | null
+          indicateurs: number[]
+          motif?: string | null
+          personne: string
+          rappel_j30_le?: string | null
+          rappel_j7_le?: string | null
+          source_id?: string | null
+          source_table?: string | null
+          statut: string
+          type_doc: string
+        }
+        Update: {
+          brouillon_id?: string | null
+          brouillon_prepare_le?: string | null
+          categorie?: string
+          cle?: string
+          date_signature?: string | null
+          dernier_titre?: string | null
+          detecte_le?: string
+          echeance?: string | null
+          formateur_id?: string | null
+          indicateurs?: number[]
+          motif?: string | null
+          personne?: string
+          rappel_j30_le?: string | null
+          rappel_j7_le?: string | null
+          source_id?: string | null
+          source_table?: string | null
+          statut?: string
+          type_doc?: string
+        }
+        Relationships: []
+      }
       question_change_log: {
         Row: {
           apres: Json | null
@@ -13423,6 +13509,14 @@ export type Database = {
         Returns: number
       }
       qualiopi_collecte_relancer_echecs: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      qualiopi_renouvellement_brouillon: {
+        Args: { _cle: string }
+        Returns: string
+      }
+      qualiopi_renouvellements_detecter: {
         Args: Record<PropertyKey, never>
         Returns: number
       }

@@ -355,6 +355,11 @@ Deno.serve(async (req) => {
   }
 
   if (parsed.data.declencheur === "cron") await db.rpc("qualiopi_collecte_purger");
+  // Documents à renouveler : détection des échéances, brouillons non signés, rappels J-30/J-7 (aucun envoi).
+  if (parsed.data.declencheur === "cron") {
+    const { error } = await db.rpc("qualiopi_renouvellements_detecter");
+    if (error) console.error("[qualiopi-collecte] détection renouvellements", error.message);
+  }
   // Relance unique des enquêtes de satisfaction (file et contrôles côté serveur, idempotent).
   if (parsed.data.declencheur === "cron") {
     try {
