@@ -100,7 +100,7 @@ export function QualiopiPage() {
     <Tabs defaultValue="indicateurs" className="space-y-6">
       <TabsList className="flex-wrap h-auto"><TabsTrigger value="indicateurs">Indicateurs et preuves</TabsTrigger><TabsTrigger value="matrice7">Matrice indicateur 7</TabsTrigger><TabsTrigger value="cpf">Liens CPF</TabsTrigger><TabsTrigger value="signalements32">Signalements (ind. 32)</TabsTrigger><TabsTrigger value="discours">Préparation audit – discours</TabsTrigger><TabsTrigger value="collecte">Collecte automatique</TabsTrigger><TabsTrigger value="audits">Note et date de l'audit</TabsTrigger><TabsTrigger value="prochain">Prochain audit</TabsTrigger></TabsList>
       <TabsContent value="audits"><AuditsConstats /></TabsContent>
-      <TabsContent value="prochain"><ProchainAudit /></TabsContent>
+      <TabsContent value="prochain"><ProchainAudit etats={etats} preuvesParIndicateur={preuvesParIndicateur} onChanged={refresh} /></TabsContent>
       <TabsContent value="collecte"><CollecteAutomatique /></TabsContent>
       <TabsContent value="discours"><PreparationAuditDiscours etats={etats} preuvesParIndicateur={preuvesParIndicateur} onChanged={refresh} /></TabsContent>
       <TabsContent value="signalements32"><SignalementsIndicateur32 /></TabsContent>

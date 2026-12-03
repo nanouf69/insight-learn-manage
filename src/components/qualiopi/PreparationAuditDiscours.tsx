@@ -31,9 +31,9 @@ export function lienCliquable(url: string | null): string | null {
 
 const APERCU = 12;
 
-interface Props { etats: Record<number, QualiopiEtat>; preuvesParIndicateur: Record<number, QualiopiPreuve[]>; onChanged?: () => void }
+interface Props { etats: Record<number, QualiopiEtat>; preuvesParIndicateur: Record<number, QualiopiPreuve[]>; onChanged?: () => void; auditId?: string | null; auditLibelle?: string }
 
-export function PreparationAuditDiscours({ etats, preuvesParIndicateur, onChanged }: Props) {
+export function PreparationAuditDiscours({ etats, preuvesParIndicateur, onChanged, auditId: auditForce, auditLibelle }: Props) {
   const { dernier } = useProchainsAudits();
   const [ajoutPour, setAjoutPour] = useState<number | null>(null);
   const [toutAfficher, setToutAfficher] = useState(false);
@@ -124,7 +124,7 @@ export function PreparationAuditDiscours({ etats, preuvesParIndicateur, onChange
             <CardContent className="space-y-3 text-sm">
               <section><h4 className="font-semibold">Exigence ({d.sourceNiveau === "V10" ? "niveau attendu, guide V10" : "niveau attendu, formulation V9 – non extraite de V10, à vérifier"})</h4><p>{d.niveauAttendu}</p></section>
               {na && <section className="border-l-4 border-muted-foreground pl-3"><h4 className="font-semibold">Justification de non-applicabilité</h4><p>{d.justificationNA ?? "Justification à reprendre des remarques enregistrées ci-dessous."}</p></section>}
-              <NotesIndicateur numero={d.numero} auditId={dernier?.id ?? null} titre={dernier ? `Mes notes — audit de ${libelleAudit(dernier)}` : "Mes notes"} />
+              <NotesIndicateur numero={d.numero} auditId={auditForce !== undefined ? auditForce : (dernier?.id ?? null)} titre={auditLibelle ? `Mes notes — audit de ${auditLibelle}` : dernier ? `Mes notes — audit de ${libelleAudit(dernier)}` : "Mes notes"} />
               <section className="discours-texte"><h4 className="font-semibold">Mon discours</h4>{d.discours.map((t, i) => <p key={i} className="italic">« {t} »</p>)}</section>
               {d.numero === 7 && <details open={toutAfficher || seul === 7}><summary className="cursor-pointer font-semibold">Tableau référentiel / cours — version datée et exports</summary><MatriceIndicateur7 /></details>}
               {e?.script_auditeur && <section><h4 className="font-semibold">Script déjà enregistré dans la fiche</h4><p className="whitespace-pre-wrap">{e.script_auditeur}</p></section>}

@@ -7,8 +7,13 @@ import { toast } from "sonner";
 import { INDICATEURS } from "@/lib/qualiopi/referentiel";
 import { MOIS, libelleAudit, useProchainsAudits } from "@/lib/qualiopi/prochainsAudits";
 import { NotesIndicateur } from "./NotesIndicateur";
+import { PreparationAuditDiscours } from "./PreparationAuditDiscours";
+import type { QualiopiEtat, QualiopiPreuve } from "@/lib/qualiopi/data";
+import { ClipboardList } from "lucide-react";
 
-export function ProchainAudit() {
+type Props = { etats: Record<number, QualiopiEtat>; preuvesParIndicateur: Record<number, QualiopiPreuve[]>; onChanged?: () => void };
+export function ProchainAudit({ etats, preuvesParIndicateur, onChanged }: Props) {
+  const [dossierPour, setDossierPour] = useState<string | null>(null);
   const { audits, recharger, dernier } = useProchainsAudits();
   const [choisi, setChoisi] = useState<string | null>(null);
   const an = new Date().getFullYear();
@@ -63,13 +68,27 @@ export function ProchainAudit() {
         </>
       ) : (
         <>
+          <div className="flex flex-wrap gap-2">
+            {[...audits].reverse().map((a) => (
+              <button key={a.id} type="button" onClick={() => setChoisi(a.id)} className={`border rounded px-3 py-1 text-sm ${a.id === choisi ? "bg-primary text-primary-foreground" : "bg-background"}`}>{libelleAudit(a)}{a.id === dernier?.id ? " (dernier)" : ""}</button>
+            ))}
+          </div>
           <div className="flex items-center gap-2">
             <span className="font-semibold">Audit :</span>
             <Select value={choisi ?? undefined} onValueChange={setChoisi}><SelectTrigger className="w-80"><SelectValue /></SelectTrigger>
               <SelectContent>{audits.map((a) => <SelectItem key={a.id} value={a.id}>{libelleAudit(a)}{a.id === dernier?.id ? " (dernier)" : ""}</SelectItem>)}</SelectContent></Select>
           </div>
           {audit && <>
-            <h3 className="text-lg font-bold">Audit de {libelleAudit(audit)}</h3>
+            <div className="flex flex-wrap items-center gap-3">
+              <h3 className="text-lg font-bold">Audit de {libelleAudit(audit)}</h3>
+              <Button className="gap-2" onClick={() => setDossierPour(dossierPour === audit.id ? null : audit.id)}><ClipboardList className="w-4 h-4" />{dossierPour === audit.id ? "Fermer le dossier préparé" : "Préparer cet audit (discours + preuves)"}</Button>
+            </div>
+            {dossierPour === audit.id && (
+              <div className="border-2 border-primary rounded-md p-3">
+                <p className="text-sm mb-2">Dossier complet de l'audit de <strong>{libelleAudit(audit)}</strong> : discours, preuves et vos notes de cet audit pour les 32 indicateurs. Utilisez « Imprimer tout » pour l'imprimer ou l'enregistrer en PDF.</p>
+                <PreparationAuditDiscours etats={etats} preuvesParIndicateur={preuvesParIndicateur} onChanged={onChanged} auditId={audit.id} auditLibelle={libelleAudit(audit)} />
+              </div>
+            )}
             <NotesIndicateur key={`g-${audit.id}`} numero={0} auditId={audit.id} titre="Notes générales" placeholder="Points à préparer, documents à rassembler…" />
             {choixAjout}
             {visibles.map((i) => <NotesIndicateur key={`${audit.id}-${i.numero}`} numero={i.numero} auditId={audit.id} titre={`Indicateur ${i.numero} — notes`} />)}
