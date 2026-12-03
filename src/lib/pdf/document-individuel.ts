@@ -84,7 +84,7 @@ const FIELD_LABELS: Record<string, string> = {
   adresse: 'Adresse', codePostal: 'Code postal', ville: 'Ville',
   formationVTC: 'Formation VTC', formationTAXI: 'Formation TAXI',
   eligibility: 'Eligibilite', complementary: 'Complementaire',
-  centreFormation: 'Centre de formation', typeHandicap: 'Type handicap',
+  centreFormation: 'Centre de formation', typeHandicap: 'Type handicap', besoinsCompensation: "Quels sont les besoins en compensation necessaires (humains, materiels, techniques et pedagogiques) ?", adaptationsOrganisme: "Quelles sont les adaptations mises en place par l'organisme de formation a la conception de l'information ?",
   engagementAccepted: 'Engagement accepte', dateDocument: 'Date du document',
   noteGlobale: 'Note globale', pointsForts: 'Points forts',
   pointsAmeliorer: 'Points a ameliorer', suggestions: 'Suggestions',
@@ -388,7 +388,7 @@ function renderProjetProfessionnel(doc: jsPDF, donnees: any, y: number, margin: 
     { title: 'SITUATION ACTUELLE', keys: ['statutActuel', 'metierActuel', 'anciennete', 'niveauFormation'] },
     { title: 'PROJET PROFESSIONNEL', keys: ['motivations', 'dejaTransport', 'detailTransport', 'permis3ans', 'datePermis', 'modeExercice', 'plateformes', 'diffTaxiVtc', 'modeExerciceTaxi', 'demandeADS', 'zoneExercice', 'zoneAutre', 'activitesCompl', 'demarchesEntreprise', 'craintes'] },
     { title: 'CONNAISSANCES PREALABLES', keys: ['commentConnu', 'consulteProgram', 'saitExamen', 'connaitZone', 'conduiteUrbaine', 'connaitSites'] },
-    { title: 'BESOINS SPECIFIQUES', keys: ['besoinsAdaptation', 'accesOrdinateur', 'precisionsBesoins'] },
+    { title: 'BESOINS SPECIFIQUES', keys: ['besoinsAdaptation', 'accesOrdinateur', 'precisionsBesoins', 'besoinsCompensation', 'adaptationsOrganisme'] },
     { title: 'AVIS CONSEILLER', keys: ['coherenceProjet', 'niveauMotivation', 'observations'] },
   ];
 
@@ -491,6 +491,10 @@ function renderAnalyseBesoin(doc: jsPDF, donnees: any, y: number, margin: number
     }
     if (i === 1 && comp[`c${i}`] === true && donnees.typeHandicap) {
       y = renderQA(doc, 'Type de handicap', String(donnees.typeHandicap), y, margin, pw);
+    }
+    if (i === 1 && comp[`c${i}`] === true) {
+      y = renderQA(doc, "Quels sont les besoins en compensation necessaires (humains, materiels, techniques et pedagogiques) ?", String(donnees.besoinsCompensation || '(Non renseigne)'), y, margin, pw);
+      y = renderQA(doc, "Quelles sont les adaptations mises en place par l'organisme de formation a la conception de l'information ?", String(donnees.adaptationsOrganisme || '(Non renseigne)'), y, margin, pw);
     }
   });
 

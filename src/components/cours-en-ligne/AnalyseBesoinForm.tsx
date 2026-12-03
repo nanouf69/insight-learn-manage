@@ -74,6 +74,8 @@ export default function AnalyseBesoinForm({
   const [complementary, setComplementary] = useState<EligibilityAnswer>({});
   const [centreFormation, setCentreFormation] = useState("");
   const [typeHandicap, setTypeHandicap] = useState("");
+  const [besoinsCompensation, setBesoinsCompensation] = useState("");
+  const [adaptationsOrganisme, setAdaptationsOrganisme] = useState("");
   const [engagementAccepted, setEngagementAccepted] = useState(false);
   const [dateDocument, setDateDocument] = useState(new Date().toISOString().slice(0, 10));
 
@@ -114,6 +116,8 @@ export default function AnalyseBesoinForm({
     if (draft.complementary) setComplementary(draft.complementary);
     if (draft.centreFormation) setCentreFormation(draft.centreFormation);
     if (draft.typeHandicap) setTypeHandicap(draft.typeHandicap);
+    if (draft.besoinsCompensation) setBesoinsCompensation(draft.besoinsCompensation);
+    if (draft.adaptationsOrganisme) setAdaptationsOrganisme(draft.adaptationsOrganisme);
     if (draft.engagementAccepted !== undefined) setEngagementAccepted(draft.engagementAccepted);
     if (draft.dateDocument) setDateDocument(draft.dateDocument);
   }, !!apprenantId && !completed);
@@ -121,7 +125,7 @@ export default function AnalyseBesoinForm({
   const collectData = () => ({
     nom, prenom, email, telephone, adresse, codePostal, ville,
     formationVTC, formationTAXI,
-    eligibility, complementary, centreFormation, typeHandicap,
+    eligibility, complementary, centreFormation, typeHandicap, besoinsCompensation, adaptationsOrganisme,
     engagementAccepted, dateDocument,
   });
 
@@ -129,7 +133,7 @@ export default function AnalyseBesoinForm({
     queueSave(collectData());
   }, [nom, prenom, email, telephone, adresse, codePostal, ville,
     formationVTC, formationTAXI, eligibility, complementary,
-    centreFormation, typeHandicap, engagementAccepted, dateDocument]);
+    centreFormation, typeHandicap, besoinsCompensation, adaptationsOrganisme, engagementAccepted, dateDocument]);
 
   const startDraw = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -383,6 +387,10 @@ export default function AnalyseBesoinForm({
                     <div className="ml-4">
                       <label className="text-xs text-muted-foreground">Type de handicap :</label>
                       <Textarea value={typeHandicap} onChange={e => setTypeHandicap(e.target.value)} placeholder="Précisez..." className="mt-1" rows={2} />
+                      <label className="text-xs text-muted-foreground block mt-2">Quels sont les besoins en compensation nécessaires (humains, matériels, techniques et pédagogiques) ?</label>
+                      <Textarea value={besoinsCompensation} onChange={e => setBesoinsCompensation(e.target.value)} placeholder="Précisez..." className="mt-1" rows={2} />
+                      <label className="text-xs text-muted-foreground block mt-2">Quelles sont les adaptations mises en place par l'organisme de formation à la conception de l'information ?</label>
+                      <Textarea value={adaptationsOrganisme} onChange={e => setAdaptationsOrganisme(e.target.value)} placeholder="Précisez..." className="mt-1" rows={2} />
                       <p className="text-xs text-muted-foreground mt-1">ℹ Le centre est équipé d'un local ERP accessible aux personnes en fauteuil roulant.</p>
                     </div>
                   )}

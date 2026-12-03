@@ -99,6 +99,8 @@ export default function ProjetProfessionnelForm({
   const [besoinsAdaptation, setBesoinsAdaptation] = useState<RadioAnswer>(null);
   const [accesOrdinateur, setAccesOrdinateur] = useState<RadioAnswer>(null);
   const [precisionsBesoins, setPrecisionsBesoins] = useState("");
+  const [besoinsCompensation, setBesoinsCompensation] = useState("");
+  const [adaptationsOrganisme, setAdaptationsOrganisme] = useState("");
 
   // Section 6 - Avis conseiller (admin only)
   const [coherenceProjet, setCoherenceProjet] = useState<RadioAnswer>(null);
@@ -152,6 +154,8 @@ export default function ProjetProfessionnelForm({
     if (draft.besoinsAdaptation) setBesoinsAdaptation(draft.besoinsAdaptation);
     if (draft.accesOrdinateur) setAccesOrdinateur(draft.accesOrdinateur);
     if (draft.precisionsBesoins) setPrecisionsBesoins(draft.precisionsBesoins);
+    if (draft.besoinsCompensation) setBesoinsCompensation(draft.besoinsCompensation);
+    if (draft.adaptationsOrganisme) setAdaptationsOrganisme(draft.adaptationsOrganisme);
     if (draft.coherenceProjet) setCoherenceProjet(draft.coherenceProjet);
     if (draft.niveauMotivation) setNiveauMotivation(draft.niveauMotivation);
     if (draft.observations) setObservations(draft.observations);
@@ -166,7 +170,7 @@ export default function ProjetProfessionnelForm({
     demandeADS, zoneExercice, zoneAutre, activitesCompl,
     demarchesEntreprise, craintes, commentConnu, consulteProgram,
     saitExamen, connaitZone, conduiteUrbaine, connaitSites,
-    besoinsAdaptation, accesOrdinateur, precisionsBesoins,
+    besoinsAdaptation, accesOrdinateur, precisionsBesoins, besoinsCompensation, adaptationsOrganisme,
     coherenceProjet, niveauMotivation, observations, signatureAdmin, signature,
   });
 
@@ -177,7 +181,7 @@ export default function ProjetProfessionnelForm({
     modeExercice, diffTaxiVtc, modeExerciceTaxi, demandeADS, zoneExercice, zoneAutre,
     activitesCompl, demarchesEntreprise, craintes, commentConnu, consulteProgram,
     saitExamen, connaitZone, conduiteUrbaine, connaitSites, besoinsAdaptation,
-    accesOrdinateur, precisionsBesoins, coherenceProjet, niveauMotivation, observations, signatureAdmin, signature]);
+    accesOrdinateur, precisionsBesoins, besoinsCompensation, adaptationsOrganisme, coherenceProjet, niveauMotivation, observations, signatureAdmin, signature]);
 
   // Refs for scrolling to first invalid field
   const fieldRefs: Record<string, React.RefObject<HTMLDivElement>> = {
@@ -510,6 +514,14 @@ export default function ProjetProfessionnelForm({
                 Besoins d'adaptation pédagogique ? <span className="text-destructive">*</span>
               </Label>
               <RadioGroup options={["Dyslexie / Troubles DYS", "Handicap (RQTH)", "Soutien renforcé", "Aucun"]} value={besoinsAdaptation} onChange={setBesoinsAdaptation} fieldKey="besoinsAdaptation" />
+              {besoinsAdaptation === "Handicap (RQTH)" && (
+                <div className="ml-4 mt-2 space-y-2">
+                  <Label className="text-xs text-muted-foreground block">Quels sont les besoins en compensation nécessaires (humains, matériels, techniques et pédagogiques) ?</Label>
+                  <Textarea value={besoinsCompensation} onChange={e => setBesoinsCompensation(e.target.value)} rows={2} />
+                  <Label className="text-xs text-muted-foreground block">Quelles sont les adaptations mises en place par l'organisme de formation à la conception de l'information ?</Label>
+                  <Textarea value={adaptationsOrganisme} onChange={e => setAdaptationsOrganisme(e.target.value)} rows={2} />
+                </div>
+              )}
             </div>
             <div ref={fieldRefs.accesOrdinateur}>
               <Label className={`text-xs mb-1 block ${invalidFields.has("accesOrdinateur") ? "text-destructive font-semibold" : "text-muted-foreground"}`}>
