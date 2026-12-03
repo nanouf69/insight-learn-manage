@@ -16,6 +16,23 @@ export function ProchainAudit() {
   const [annee, setAnnee] = useState(String(an));
   const [libelle, setLibelle] = useState("");
   useEffect(() => { if (!choisi && dernier) setChoisi(dernier.id); }, [dernier, choisi]);
+  const [avecNote, setAvecNote] = useState<Set<number>>(new Set());
+  const [ajoutInd, setAjoutInd] = useState<string>("");
+  useEffect(() => {
+    supabase.from("qualiopi_notes_audit").select("indicateur, contenu, fichiers").then(({ data }) => {
+      setAvecNote(new Set((data ?? []).filter((n) => (n.contenu ?? "").trim() || (Array.isArray(n.fichiers) && n.fichiers.length)).map((n) => n.indicateur)));
+    });
+  }, []);
+  const visibles = INDICATEURS.filter((i) => avecNote.has(i.numero));
+  const ajoutable = INDICATEURS.filter((i) => !avecNote.has(i.numero));
+  const choixAjout = (
+    <div className="flex items-center gap-2">
+      <Select value={ajoutInd} onValueChange={(v) => { setAvecNote((s) => new Set(s).add(+v)); setAjoutInd(""); }}>
+        <SelectTrigger className="w-80"><SelectValue placeholder="+ Ajouter une note pour un indicateur" /></SelectTrigger>
+        <SelectContent>{ajoutable.map((i) => <SelectItem key={i.numero} value={String(i.numero)}>Indicateur {i.numero}</SelectItem>)}</SelectContent>
+      </Select>
+    </div>
+  );
 
   const ajouter = async () => {
     const { data, error } = await supabase.from("qualiopi_prochains_audits").insert({ mois: +mois, annee: +annee, libelle: libelle.trim() || null }).select("id").single();
@@ -41,7 +58,8 @@ export function ProchainAudit() {
         <>
           <p className="text-sm text-muted-foreground">Aucune date d'audit enregistrée. Voici vos notes actuelles par indicateur ; ajoutez une date pour les rattacher à un audit.</p>
           <NotesIndicateur numero={0} titre="Notes générales" placeholder="Points à préparer, documents à rassembler…" />
-          {INDICATEURS.map((i) => <NotesIndicateur key={`s-${i.numero}`} numero={i.numero} titre={`Indicateur ${i.numero} — notes`} />)}
+          {choixAjout}
+          {visibles.map((i) => <NotesIndicateur key={`s-${i.numero}`} numero={i.numero} titre={`Indicateur ${i.numero} — notes`} />)}
         </>
       ) : (
         <>
@@ -53,7 +71,8 @@ export function ProchainAudit() {
           {audit && <>
             <h3 className="text-lg font-bold">Audit de {libelleAudit(audit)}</h3>
             <NotesIndicateur key={`g-${audit.id}`} numero={0} auditId={audit.id} titre="Notes générales" placeholder="Points à préparer, documents à rassembler…" />
-            {INDICATEURS.map((i) => <NotesIndicateur key={`${audit.id}-${i.numero}`} numero={i.numero} auditId={audit.id} titre={`Indicateur ${i.numero} — notes`} />)}
+            {choixAjout}
+            {visibles.map((i) => <NotesIndicateur key={`${audit.id}-${i.numero}`} numero={i.numero} auditId={audit.id} titre={`Indicateur ${i.numero} — notes`} />)}
           </>}
         </>
       )}

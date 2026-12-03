@@ -1,0 +1,1 @@
+ALTER TABLE public.qualiopi_notes_audit ADD COLUMN fichiers jsonb NOT NULL DEFAULT '[]'::jsonb;

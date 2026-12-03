@@ -9681,6 +9681,7 @@ export type Database = {
           contenu: string
           created_at: string
           created_by: string | null
+          fichiers: NonNullable<Json>
           id: string
           indicateur: number
         }
@@ -9690,6 +9691,7 @@ export type Database = {
           contenu?: string
           created_at?: string
           created_by?: string | null
+          fichiers?: NonNullable<Json>
           id?: string
           indicateur: number
         }
@@ -9698,6 +9700,7 @@ export type Database = {
           contenu?: string
           created_at?: string
           created_by?: string | null
+          fichiers?: NonNullable<Json>
           id?: string
           indicateur?: number
         }
