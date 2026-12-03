@@ -1,3 +1,4 @@
+import { clicLienPreuve, ouvrirLienPreuve } from "@/lib/qualiopi/lienStockage";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -99,7 +100,7 @@ export function CollecteAutomatique() {
             <tr key={p.id} className="border-b align-top"><td>{p.date_evenement ? new Date(p.date_evenement).toLocaleDateString("fr-FR") : "inconnue"}</td>
               <td>{p.collectee_le ? new Date(p.collectee_le).toLocaleDateString("fr-FR") : ""}</td>
               <td>{(ind.get(p.collecte_regle)?.indicateurs ?? []).join(", ")}</td>
-              <td>{p.lien_url ? <a className="underline text-primary" href={p.lien_url} target="_blank" rel="noreferrer">{p.titre}</a> : p.titre}{p.remplace_preuve_id && <Badge variant="outline" className="ml-1">nouvelle version</Badge>}{(p.fichiers?.length ?? 0) > 0 && <Badge variant="outline" className="ml-1">original archivé</Badge>}</td>
+              <td>{p.lien_url ? <a className="underline text-primary" href={p.lien_url} target="_blank" rel="noreferrer" onClick={(e) => clicLienPreuve(e, p.lien_url!, (e) => toast.error((e as Error)?.message || "Ouverture impossible"))}>{p.titre}</a> : p.titre}{p.remplace_preuve_id && <Badge variant="outline" className="ml-1">nouvelle version</Badge>}{(p.fichiers?.length ?? 0) > 0 && <Badge variant="outline" className="ml-1">original archivé</Badge>}</td>
               <td className="font-mono text-xs">{p.collecte_empreinte?.slice(0, 12)}</td></tr>))}</tbody></table>
           {filtrees.length > 300 && <p className="text-xs text-muted-foreground mt-1">300 premières affichées ; l'export contient les {filtrees.length}.</p>}
           <p className="text-xs text-muted-foreground mt-2">Chaque preuve est aussi rattachée à ses indicateurs dans « Indicateurs et preuves » (fiches, discours et impressions), où l'original s'ouvre et se télécharge.</p></CardContent></Card>

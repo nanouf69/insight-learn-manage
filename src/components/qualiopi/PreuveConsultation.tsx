@@ -1,3 +1,4 @@
+import { clicLienPreuve, ouvrirLienPreuve } from "@/lib/qualiopi/lienStockage";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { ExternalLink, Eye } from "lucide-react";
@@ -36,7 +37,7 @@ export function PreuveConsultation({ preuve }: { preuve: QualiopiPreuve }) {
         <dl className="space-y-4 text-sm">
           {champs.map(([label, valeur]) => valeur ? <div key={label}><dt className="font-semibold">{label}</dt><dd className="whitespace-pre-wrap mt-1">{valeur}</dd></div> : null)}
         </dl>
-        {url && <Button asChild variant="outline" className="w-fit max-w-full"><a href={url} target="_blank" rel="noreferrer"><ExternalLink className="w-4 h-4 mr-2 shrink-0" />Ouvrir la source référencée</a></Button>}
+        {url && <Button asChild variant="outline" className="w-fit max-w-full"><a href={url} target="_blank" rel="noreferrer" onClick={(e) => clicLienPreuve(e, url, (e) => toast.error((e as Error)?.message || "Ouverture impossible"))}><ExternalLink className="w-4 h-4 mr-2 shrink-0" />Ouvrir la source référencée</a></Button>}
         <div className="space-y-2">
           {preuve.fichiers.map((f) => <Button key={f.path} variant="outline" className="h-auto py-2 whitespace-normal text-left max-w-full" onClick={() => openPreuveFichier(f).catch((e) => toast.error(e instanceof Error ? e.message : "Ouverture impossible"))}><Eye className="w-4 h-4 mr-2 shrink-0" />{f.nom}</Button>)}
           <PreuveOrigineReferencee preuve={preuve} />

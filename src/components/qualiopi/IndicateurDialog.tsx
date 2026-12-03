@@ -1,3 +1,4 @@
+import { clicLienPreuve, ouvrirLienPreuve } from "@/lib/qualiopi/lienStockage";
 import { PreuveVignettes } from "./PreuveVignettes";
 import { lienCliquable } from "./PreparationAuditDiscours";
 import { PreuveOrigineReferencee } from "./PreuveOrigineReferencee";
@@ -199,7 +200,7 @@ export function IndicateurDialog({ indicateur, etat, preuves, onOpenChange, onCh
                     </div>
                     <div className="flex gap-1 shrink-0">
                       {p.lien_url && (
-                        <Button size="sm" variant="ghost" onClick={() => window.open(lienCliquable(p.lien_url) ?? p.lien_url!, "_blank")}><Link2 className="w-4 h-4" /></Button>
+                        <Button size="sm" variant="ghost" onClick={() => ouvrirLienPreuve(lienCliquable(p.lien_url) ?? p.lien_url!).catch((e) => toast.error((e as Error)?.message || "Ouverture impossible"))}><Link2 className="w-4 h-4" /></Button>
                       )}
                       <Button size="sm" variant="ghost" title="Remplacer" onClick={() => { setReplaceId(p.id); setAddOpen(true); }}>
                         <RotateCcw className="w-4 h-4" />

@@ -1,3 +1,4 @@
+import { clicLienPreuve, ouvrirLienPreuve } from "@/lib/qualiopi/lienStockage";
 import { useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
@@ -139,7 +140,7 @@ export function PreparationAuditDiscours({ etats, preuvesParIndicateur }: Props)
                     <Badge variant="outline" className={fichiers.length ? "bg-green-50 text-green-800" : "bg-amber-50 text-amber-800"}>{fichiers.length ? "Original archivé" : "Constat / référence"}</Badge>{" "}
                     <PreuveConsultation preuve={p} />{p.date_preuve ? ` (${p.date_preuve})` : ""}
                     {p.emplacement && <span className="block text-xs text-muted-foreground">Emplacement : {p.emplacement}</span>}
-                    {url && <a href={url} data-href={url} target="_blank" rel="noreferrer" className="text-xs text-primary underline inline-flex items-center gap-1">{p.lien_url} <ExternalLink className="w-3 h-3 no-print" /></a>}
+                    {url && <a href={url} data-href={url} target="_blank" rel="noreferrer" onClick={(e) => clicLienPreuve(e, url, (e) => toast.error((e as Error)?.message || "Ouverture impossible"))} className="text-xs text-primary underline inline-flex items-center gap-1">{p.lien_url} <ExternalLink className="w-3 h-3 no-print" /></a>}
                      <div className="mt-1"><PreuveVignettes preuve={p} lectureSeule /></div>
                      <PreuveOrigineReferencee preuve={p} />
                     {fichiers.map((f) => <button key={f.path} type="button" className="block text-xs text-primary underline text-left" onClick={() => openPreuveFichier(f).catch((err) => toast.error(err?.message || "Ouverture impossible"))}>Ouvrir l'original : {f.nom}{f.taille ? ` (${f.taille.toLocaleString("fr-FR")} octets)` : ""} — espace privé : {f.path}</button>)}
