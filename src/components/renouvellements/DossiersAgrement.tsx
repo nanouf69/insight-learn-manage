@@ -479,8 +479,13 @@ function PieceLigne({ societe, index, piece, champs, dossierCible, actifs, rempl
   const telecharger = async (f: Fichier) => {
     const { data, error } = await supabase.storage.from("agrements").createSignedUrl(f.storage_path, 300, { download: f.nom_fichier });
     if (error || !data) return toast.error("Lien indisponible");
-    if (isPdf(f.nom_fichier)) await ouvrirPdfPriveUrl(data.signedUrl);
-    else window.open(data.signedUrl, "_blank");
+    // Lien https direct avec Content-Disposition: attachment (pas de lien blob:, bloqué par certains navigateurs/extensions).
+    const a = document.createElement("a");
+    a.href = data.signedUrl;
+    a.rel = "noopener";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
   };
 
   const setExpiration = async (f: Fichier, v: string) => {
