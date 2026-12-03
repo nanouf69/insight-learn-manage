@@ -4,7 +4,7 @@ import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { FileText, Printer, ExternalLink, Download } from "lucide-react";
+import { FileText, Printer, ExternalLink, Download, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { STATUT_LABELS } from "@/lib/qualiopi/referentiel";
 import { openPreuveFichier, type QualiopiEtat, type QualiopiPreuve } from "@/lib/qualiopi/data";
@@ -16,6 +16,7 @@ import { downloadBlob } from "@/lib/qualiopi/origineReference";
 import { DISCOURS_AUDIT, GUIDE_REFERENCE } from "@/lib/qualiopi/discoursAudit";
 import { MatriceIndicateur7 } from './MatriceIndicateur7';
 import { NotesIndicateur } from './NotesIndicateur';
+import { PreuveFormDialog } from './PreuveFormDialog';
 
 const SITE_PUBLIC = ["/formation-vtc", "/formation-taxi", "/metier-vtc", "/qualite-accessibilite", "/"];
 
@@ -29,9 +30,10 @@ export function lienCliquable(url: string | null): string | null {
 
 const APERCU = 12;
 
-interface Props { etats: Record<number, QualiopiEtat>; preuvesParIndicateur: Record<number, QualiopiPreuve[]> }
+interface Props { etats: Record<number, QualiopiEtat>; preuvesParIndicateur: Record<number, QualiopiPreuve[]>; onChanged?: () => void }
 
-export function PreparationAuditDiscours({ etats, preuvesParIndicateur }: Props) {
+export function PreparationAuditDiscours({ etats, preuvesParIndicateur, onChanged }: Props) {
+  const [ajoutPour, setAjoutPour] = useState<number | null>(null);
   const [toutAfficher, setToutAfficher] = useState(false);
   const [ouverts, setOuverts] = useState<Record<number, boolean>>({});
   const [seul, setSeul] = useState<number | null>(null);
@@ -132,7 +134,7 @@ export function PreparationAuditDiscours({ etats, preuvesParIndicateur }: Props)
                 {!d.reservesFixes?.length && !e?.points_vigilance && <p className="text-muted-foreground">Aucune réserve enregistrée.</p>}
               </section>
               {e?.remarques && <details open={toutAfficher || seul === d.numero}><summary className="cursor-pointer font-semibold">Remarques enregistrées (historique)</summary><p className="whitespace-pre-wrap text-xs mt-1">{e.remarques}</p></details>}
-              <section><h4 className="font-semibold">Preuves existantes ({preuves.length})</h4>
+              <section><h4 className="font-semibold flex items-center gap-2">Preuves existantes ({preuves.length})<Button size="sm" variant="outline" className="no-print h-7 gap-1" onClick={() => setAjoutPour(d.numero)}><Plus className="w-3 h-3" /> Ajouter une preuve</Button></h4>
                 <ol className="list-decimal pl-5 space-y-1">{visibles.map((p) => {
                   const url = lienCliquable(p.lien_url);
                   const fichiers = p.fichiers || [];
@@ -152,6 +154,7 @@ export function PreparationAuditDiscours({ etats, preuvesParIndicateur }: Props)
           </Card>
         );
       })}
+    <PreuveFormDialog open={ajoutPour !== null} onOpenChange={(v) => { if (!v) setAjoutPour(null); }} indicateur={ajoutPour ?? 1} remplacePreuveId={null} onSaved={() => { onChanged?.(); }} />
     </div>
   );
 }
