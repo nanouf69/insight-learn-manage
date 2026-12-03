@@ -9677,6 +9677,7 @@ export type Database = {
       }
       qualiopi_notes_audit: {
         Row: {
+          audit_id: string | null
           contenu: string
           created_at: string
           created_by: string | null
@@ -9685,6 +9686,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          audit_id?: string | null
           contenu?: string
           created_at?: string
           created_by?: string | null
@@ -9692,13 +9694,22 @@ export type Database = {
           indicateur: number
         }
         Update: {
+          audit_id?: string | null
           contenu?: string
           created_at?: string
           created_by?: string | null
           id?: string
           indicateur?: number
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "qualiopi_notes_audit_audit_id_fkey"
+            columns: ["audit_id"]
+            isOneToOne: false
+            referencedRelation: "qualiopi_prochains_audits"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       qualiopi_preuve_liens: {
         Row: {
@@ -9831,6 +9842,34 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      qualiopi_prochains_audits: {
+        Row: {
+          annee: number
+          created_at: string
+          created_by: string | null
+          id: string
+          libelle: string | null
+          mois: number
+        }
+        ComputedFields: never
+        Insert: {
+          annee: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          libelle?: string | null
+          mois: number
+        }
+        Update: {
+          annee?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          libelle?: string | null
+          mois?: number
+        }
+        Relationships: []
       }
       question_change_log: {
         Row: {
