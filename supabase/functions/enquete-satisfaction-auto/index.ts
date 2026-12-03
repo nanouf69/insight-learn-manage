@@ -6,7 +6,27 @@ import { traiter, type Deps } from "./core.ts";
 
 // Appelé par le déclencheur base de données. Ne renvoie aucune donnée privée :
 // il ne traite que les lignes déjà mises en file par le serveur.
-const Body = z.object({ apprenant_id: z.string().uuid().optional() });
+const Body = z.object({ apprenant_id: z.string().uuid().optional(), mode: z.enum(["initial", "relance"]).default("initial") });
+
+// Rappel unique : même lien que l'enquête initiale, jamais une nouvelle enquête.
+const MODELE_RELANCE = {
+  subject_template: "Questionnaire de satisfaction — Formation {{formation}} (deuxième message)",
+  body_template: `Bonjour {{prenom}},
+
+Il y a quelques jours, nous vous avons envoyé notre questionnaire de satisfaction de fin de formation. Sauf erreur de notre part, il n'a pas encore été finalisé.
+
+Votre avis nous aide à améliorer nos formations. Il suffit de quelques minutes :
+https://insight-learn-manage.lovable.app/cours
+
+Le questionnaire se trouve dans le module "FIN DE FORMATION" de votre espace. Si vous l'aviez commencé, vous pouvez le reprendre et le valider.
+
+Si vous l'avez déjà rempli entre-temps, merci et ne tenez pas compte de ce message.
+
+Cordialement,
+L'équipe Ftransport
+86 route de Genas — 69003 Lyon
+contact@ftransport.fr`,
+};
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -15,13 +35,19 @@ Deno.serve(async (req) => {
   if (!parsed.success) return json({ error: parsed.error.flatten().fieldErrors }, 400);
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
+  const relance = parsed.data.mode === "relance";
+  if (relance && !parsed.data.apprenant_id) {
+    const { error } = await db.rpc("enquete_satisfaction_relances_enfiler");
+    if (error) return json({ error: error.message }, 500);
+  }
   const deps: Deps = {
     async reclamer(id) {
-      const { data, error } = await db.rpc("enquete_satisfaction_reclamer", { _apprenant_id: id });
+      const { data, error } = await db.rpc(relance ? "enquete_satisfaction_relance_reclamer" : "enquete_satisfaction_reclamer", { _apprenant_id: id });
       if (error) throw error;
       return Array.isArray(data) && data[0] ? data[0] : null;
     },
     async modele() {
+      if (relance) return MODELE_RELANCE;
       const { data } = await db.from("email_templates").select("subject_template, body_template").eq("id", "questionnaire-satisfaction-pratique").maybeSingle();
       return data ?? null;
     },
@@ -34,7 +60,7 @@ Deno.serve(async (req) => {
       if (error) throw error;
     },
     async conclure(id, statut, detail, accuse, to) {
-      const { error } = await db.rpc("enquete_satisfaction_conclure", { _apprenant_id: id, _statut: statut, _detail: detail, _accuse: accuse, _destinataire: to });
+      const { error } = await db.rpc(relance ? "enquete_satisfaction_relance_conclure" : "enquete_satisfaction_conclure", { _apprenant_id: id, _statut: statut, _detail: detail, _accuse: accuse, _destinataire: to });
       if (error) throw error;
     },
   };
@@ -42,7 +68,7 @@ Deno.serve(async (req) => {
   let ids: string[];
   if (parsed.data.apprenant_id) ids = [parsed.data.apprenant_id];
   else {
-    const { data } = await db.from("enquete_satisfaction_envois").select("apprenant_id").eq("statut", "a_envoyer").order("declenche_le").limit(10);
+    const { data } = await db.from(relance ? "enquete_satisfaction_relances" : "enquete_satisfaction_envois").select("apprenant_id").eq("statut", "a_envoyer").order("declenche_le").limit(relance ? 50 : 10);
     ids = (data ?? []).map((r) => r.apprenant_id);
   }
   let traites = 0;

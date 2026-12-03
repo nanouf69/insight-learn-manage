@@ -4791,6 +4791,28 @@ export type Database = {
         }
         Relationships: []
       }
+      enquete_satisfaction_config: {
+        Row: {
+          delai_relance_jours: number
+          id: number
+          relance_active: boolean
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          delai_relance_jours?: number
+          id?: number
+          relance_active?: boolean
+          updated_at?: string
+        }
+        Update: {
+          delai_relance_jours?: number
+          id?: number
+          relance_active?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
       enquete_satisfaction_envois: {
         Row: {
           accuse_id: string | null
@@ -4847,6 +4869,40 @@ export type Database = {
           detail?: string | null
           evenement?: string
           id?: string
+        }
+        Relationships: []
+      }
+      enquete_satisfaction_relances: {
+        Row: {
+          accuse_id: string | null
+          apprenant_id: string
+          declenche_le: string
+          destinataire: string | null
+          envoi_initial_le: string
+          motif: string | null
+          statut: string
+          traite_le: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          accuse_id?: string | null
+          apprenant_id: string
+          declenche_le?: string
+          destinataire?: string | null
+          envoi_initial_le: string
+          motif?: string | null
+          statut?: string
+          traite_le?: string | null
+        }
+        Update: {
+          accuse_id?: string | null
+          apprenant_id?: string
+          declenche_le?: string
+          destinataire?: string | null
+          envoi_initial_le?: string
+          motif?: string | null
+          statut?: string
+          traite_le?: string | null
         }
         Relationships: []
       }
@@ -12472,6 +12528,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      enquete_satisfaction_envoi_initial: {
+        Args: { _apprenant_id: string }
+        Returns: string
+      }
       enquete_satisfaction_est_afajdar: {
         Args: { _texte: string }
         Returns: boolean
@@ -12488,6 +12548,33 @@ export type Database = {
           nom: string
           prenom: string
         }[]
+      }
+      enquete_satisfaction_relance_conclure: {
+        Args: {
+          _accuse: string
+          _apprenant_id: string
+          _destinataire: string
+          _detail: string
+          _statut: string
+        }
+        Returns: undefined
+      }
+      enquete_satisfaction_relance_motif: {
+        Args: { _apprenant_id: string }
+        Returns: string
+      }
+      enquete_satisfaction_relance_reclamer: {
+        Args: { _apprenant_id: string }
+        Returns: {
+          destinataire: string
+          formation: string
+          nom: string
+          prenom: string
+        }[]
+      }
+      enquete_satisfaction_relances_enfiler: {
+        Args: Record<PropertyKey, never>
+        Returns: number
       }
       enregistrer_questions_affichees: {
         Args: {

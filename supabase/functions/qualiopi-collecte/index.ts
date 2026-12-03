@@ -173,6 +173,18 @@ async function lire(db: SupabaseClient, regle: string, depuis: string | null, id
       emplacement: "CRM > Qualiopi > envois d'enquêtes", materiel: r,
     })) };
   }
+  if (regle === "satisfaction_relances") {
+    let q = db.from("enquete_satisfaction_relances").select("apprenant_id, statut, traite_le, envoi_initial_le").eq("statut", "envoye");
+    if (ids) q = q.in("apprenant_id", ids); else { if (depuis) q = q.gt("traite_le", depuis); q = q.order("traite_le").limit(lot); }
+    const { data, error } = await q; if (error) throw error;
+    const n = await noms(db, (data ?? []).map((r: any) => r.apprenant_id));
+    return { curseur: ids ? null : data?.length ? data[data.length - 1].traite_le : depuis, candidats: (data ?? []).map((r: any) => ({
+      source_id: r.apprenant_id, date: r.traite_le,
+      titre: `Relance de l'enquête de satisfaction — ${n.get(r.apprenant_id) || r.apprenant_id}`,
+      description: `Relance unique confirmée par le transport e-mail ; enquête initiale envoyée le ${String(r.envoi_initial_le).slice(0, 10)}. Une relance ne vaut pas réponse.`,
+      emplacement: "CRM > Qualiopi > envois d'enquêtes", materiel: r,
+    })) };
+  }
   if (regle === "reclamations") {
     const { data, error } = await sel("signalements_apprenants", "id, reference, type, statut, statut_modifie_le, created_at", "created_at");
     if (error) throw error;
@@ -343,6 +355,14 @@ Deno.serve(async (req) => {
   }
 
   if (parsed.data.declencheur === "cron") await db.rpc("qualiopi_collecte_purger");
+  // Relance unique des enquêtes de satisfaction (file et contrôles côté serveur, idempotent).
+  if (parsed.data.declencheur === "cron") {
+    try {
+      await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/enquete-satisfaction-auto`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "relance" }),
+      });
+    } catch (e) { console.error("[qualiopi-collecte] relance enquêtes non lancée", e); }
+  }
   const statut = interrompu ? "interrompu" : echecs ? "termine_avec_erreurs" : "termine";
   await db.from("qualiopi_collecte_executions").update({ fin: new Date().toISOString(), statut, compteurs: cpt, erreur: interrompu ? "budget de temps atteint : la suite reprendra au prochain passage" : null }).eq("id", exec);
   if (echecs) {

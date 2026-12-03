@@ -2353,6 +2353,20 @@
       "when": 1796309829328,
       "tag": "0335_qualiopi_notes_fichiers",
       "breakpoints": true
+    },
+    {
+      "idx": 336,
+      "version": "7",
+      "when": 1796310794093,
+      "tag": "0336_enquete_satisfaction_relance_unique",
+      "breakpoints": true
+    },
+    {
+      "idx": 337,
+      "version": "7",
+      "when": 1796310866572,
+      "tag": "0337_enquete_relance_depuis_dernier_envoi",
+      "breakpoints": true
     }
   ]
 }
