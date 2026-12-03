@@ -99,6 +99,11 @@ export function assemblerCalculJalons(i: {
       }
     }
   }
+  // Validation enregistrée sans preuve serveur déterminée (module à questions) : jamais un 100 % définitif.
+  const preuvesIndeterminees = (completionsBase as any[])
+    .filter((row) => row?.status === "completed" && row?.preuve_serveur === null
+      && (Object.values(volumes.volumes).find((v) => Number(v.moduleId) === Number(row.module_id))?.questions ?? 0) > 0)
+    .map((row) => Number(row.module_id));
   const completionsEffectives = i.preuvesHistoriquesLive ? completionsBase.map(liveCompletionEvidence) : completionsBase;
   const completions = [...completionsEffectives, completionPratique(pratiqueMinutes)];
   const durees = calculerDureesPrevisionnelles(i.filiere, volumes.volumes, attribues);
@@ -120,6 +125,8 @@ export function assemblerCalculJalons(i: {
     volumes: volumes.volumes,
     limites: volumes.limites,
     pagesNonRecomptees: volumes.pagesNonRecomptees ?? [],
+    preuvesIndeterminees,
+    provisoire: (volumes.pagesNonRecomptees?.length ?? 0) > 0 || preuvesIndeterminees.length > 0,
     durees,
     poids,
     resultat,

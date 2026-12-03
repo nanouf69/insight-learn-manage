@@ -12481,6 +12481,16 @@ export type Database = {
         }
         Returns: Json
       }
+      corriger_releve_gel_bug_v2: {
+        Args: {
+          _apprenant_id: string
+          _approuve_par: string
+          _motif: string
+          _preuves: Json
+          _progressions: Json
+        }
+        Returns: Json
+      }
       creer_facture_commune_fc: {
         Args: {
           _confirmer_factures_existantes?: boolean

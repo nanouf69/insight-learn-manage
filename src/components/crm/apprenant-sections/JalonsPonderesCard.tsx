@@ -127,6 +127,9 @@ export function JalonsPonderesCard({ apprenantId, typeApprenant, formationChoisi
         <div className={`h-full rounded-full ${rouge ? "bg-destructive" : "bg-foreground/60"}`} style={{ width: `${Math.min(100, r.taux)}%` }} />
       </div>
       <div className={`mt-1 text-xs ${gel ? "font-medium text-foreground" : "text-muted-foreground"}`}>{mentionGel(etatGel)}</div>
+      {((calcul as any).preuvesIndeterminees?.length ?? 0) > 0 && (
+        <div className="mt-1 text-xs font-medium text-destructive">Taux provisoire : validation sans preuve serveur déterminée pour le(s) module(s) {(calcul as any).preuvesIndeterminees.join(", ")} (à vérifier, jamais un 100 % définitif).</div>
+      )}
       {((calcul as any).pagesNonRecomptees?.length ?? 0) > 0 && (
         <div className="mt-1 text-xs font-medium text-destructive">Taux provisoire : pages non recomptées pour le(s) module(s) {(calcul as any).pagesNonRecomptees.join(", ")} (supports modifiés depuis l’audit).</div>
       )}
