@@ -61,4 +61,4 @@
 - FC convocations use a separate evidence/outbox/journal workflow, with explicit bank-to-enrollment and contractual amount proofs, server revalidation and unknown-delivery quarantine; the accounting screen never auto-writes or sends; why: names and import duplicates cannot authorize a financial mutation or a duplicate convocation.
 - Default modules: forms alias canonical modules-config lists; repairs add missing only, revalidated per learner, JSON backup; why: stale copies.
 - Survey reminders: max one per learner (enquete_satisfaction_relances PK), server recheck, run by qualiopi-collecte cron; why: no double/late reminder.
-- Frozen relevé corrections use only `corriger_releve_gel_bug_v2` (proven per-module progress in [0;100[ with per-module proof, last EDOF event blocks, cap 99.9); v1 refuses P0551; test `src/test/releve_correction_v2_sql_contract.py`; why: never force 0 for a partial module. Live jalons flag `provisoire` when a completion has undetermined server proof.
+- Frozen relevé fixes: only corriger_releve_gel_bug_v2 (proven per-module progress; contract releve_correction_v2_sql_contract.py); why: never force 0.
