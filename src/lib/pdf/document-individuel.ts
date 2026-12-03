@@ -477,6 +477,7 @@ function renderAnalyseBesoin(doc: jsPDF, donnees: any, y: number, margin: number
   eligibilityQuestions.forEach((q, i) => {
     y = renderQA(doc, q, yesNo(elig[`e${i}`]), y, margin, pw);
   });
+  y = renderQA(doc, 'Information casier judiciaire', "Important : si le casier judiciaire (bulletin n°2) comporte une mention, vous pouvez suivre la formation, mais vous ne pourrez pas obtenir la carte professionnelle tant que la mention reste inscrite. Vous pouvez demander l'effacement de la mention du bulletin n°2 ; cet effacement n'est pas garanti et le délai d'attente peut être long. La demande de carte professionnelle pourra se faire après la formation, et l'examen reste valide, sous réserve que la législation ne change pas entre-temps.", y, margin, pw);
 
   const complementaryQuestions = [
     "Avez-vous deja realise une formation TAXI (en initiale ou en continue) ?",

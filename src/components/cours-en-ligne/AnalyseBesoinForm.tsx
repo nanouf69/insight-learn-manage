@@ -350,6 +350,7 @@ export default function AnalyseBesoinForm({
               );
             })}
           </div>
+          <p className="text-xs font-semibold text-destructive bg-destructive/5 border border-destructive/30 rounded-md p-2">Important : si le casier judiciaire (bulletin n°2) comporte une mention, vous pouvez suivre la formation, mais vous ne pourrez pas obtenir la carte professionnelle tant que la mention reste inscrite. Vous pouvez demander l'effacement de la mention du bulletin n°2 ; cet effacement n'est pas garanti et le délai d'attente peut être long. La demande de carte professionnelle pourra se faire après la formation, et l'examen reste valide, sous réserve que la législation ne change pas entre-temps.</p>
         </CardContent>
       </Card>
 
