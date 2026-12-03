@@ -63,3 +63,4 @@
 - Survey reminders: max one per learner (enquete_satisfaction_relances PK), server recheck, run by qualiopi-collecte cron; why: no double/late reminder.
 - Frozen relevé fixes: only corriger_releve_gel_bug_v2 (proven per-module progress; contract releve_correction_v2_sql_contract.py); why: never force 0.
 - EB milestone 35–38 progress = submitted subjects (server rows) weighted by subject duration, once per subject, ≤99.9 until server 6/6 (examensBlancsProgression.ts, live + new gels; rebuild calcul.bundle.js); why: partial EBs showed 0%.
+- Every frozen relevé calcul insert is re-verified by trigger trg_releve_calcul_double_controle (contribution = poids × avancement, total rounded 0.1, 99.9 cap; P0560); EB gel fixes only via corriger_releve_gel_eb_v3 (archived remises before gele_le, server recompute, increase only, EDOF/test refused); why: no taux stored without independent recomputation.
