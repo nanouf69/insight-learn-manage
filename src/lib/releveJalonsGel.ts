@@ -14,7 +14,7 @@ export interface GelFinAcces {
   apprenant_id: string;
   version: number;
   fin_acces: string;
-  nature: "fin_acces" | "protection_apres_fin" | "ajout_pratique_admin";
+  nature: "fin_acces" | "protection_apres_fin" | "ajout_pratique_admin" | "correction_bug_demontre";
   historique_prouve: boolean;
   contenu: Record<string, string>;
   sources: { completions: any[]; emargements: any[]; heures_validees: any[] };
@@ -70,7 +70,7 @@ export function mentionGel(etat: EtatGel | null): string {
   const base = g.historique_prouve
     ? `Relevé FIGÉ à la fin des accès (${jour(g.fin_acces)}), gel du ${fmt(g.created_at)}.`
     : `Gel réalisé le ${fmt(g.created_at)} après la fin des accès (${jour(g.fin_acces)}) ; état historique à la fin des accès non disponible.`;
-  const v = g.version > 1 ? ` Version ${g.version} : heures de pratique ajoutées par l'administration après le gel (version précédente conservée).` : "";
+  const v = g.version > 1 && g.nature === "correction_bug_demontre" ? ` Version ${g.version} : correction exceptionnelle d’un bug démontré (version précédente conservée).` : g.version > 1 ? ` Version ${g.version} : heures de pratique ajoutées par l'administration après le gel (version précédente conservée).` : "";
   const m = g.modules_modifies_apres_fin == null
     ? " Contenu à la date exacte de fin non certifié (contrôle non disponible pour ce gel)."
     : g.modules_modifies_apres_fin > 0 ? ` ${g.modules_modifies_apres_fin} module(s) modifié(s) entre la fin des accès et le gel : contenu figé = état à l'heure du gel, pas à la fin exacte.` : "";

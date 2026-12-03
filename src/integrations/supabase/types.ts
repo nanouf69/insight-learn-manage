@@ -10597,6 +10597,64 @@ export type Database = {
           },
         ]
       }
+      releve_jalons_corrections: {
+        Row: {
+          apprenant_id: string
+          approuve_par: string
+          created_at: string
+          gel_nouveau_id: string
+          gel_original_id: string
+          id: string
+          modules_invalides: number[]
+          motif: string
+          preuves: NonNullable<Json>
+          taux_apres: number
+          taux_avant: number
+        }
+        ComputedFields: never
+        Insert: {
+          apprenant_id: string
+          approuve_par: string
+          created_at?: string
+          gel_nouveau_id: string
+          gel_original_id: string
+          id?: string
+          modules_invalides: number[]
+          motif: string
+          preuves: NonNullable<Json>
+          taux_apres: number
+          taux_avant: number
+        }
+        Update: {
+          apprenant_id?: string
+          approuve_par?: string
+          created_at?: string
+          gel_nouveau_id?: string
+          gel_original_id?: string
+          id?: string
+          modules_invalides?: number[]
+          motif?: string
+          preuves?: NonNullable<Json>
+          taux_apres?: number
+          taux_avant?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "releve_jalons_corrections_gel_nouveau_id_fkey"
+            columns: ["gel_nouveau_id"]
+            isOneToOne: true
+            referencedRelation: "releve_jalons_fin_acces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "releve_jalons_corrections_gel_original_id_fkey"
+            columns: ["gel_original_id"]
+            isOneToOne: false
+            referencedRelation: "releve_jalons_fin_acces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       releve_jalons_fin_acces: {
         Row: {
           apprenant_id: string
@@ -12394,6 +12452,16 @@ export type Database = {
       core_sujet_publie: { Args: { p_exam_id: string }; Returns: boolean }
       corrige_officiel_actuel: {
         Args: { p_attempt_ids: string[] }
+        Returns: Json
+      }
+      corriger_releve_gel_bug: {
+        Args: {
+          _apprenant_id: string
+          _approuve_par: string
+          _modules: number[]
+          _motif: string
+          _preuves: Json
+        }
         Returns: Json
       }
       creer_facture_commune_fc: {
