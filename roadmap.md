@@ -1,4 +1,7 @@
 # Roadmap — chantiers ouverts (13/11/2026)
+## Planning pratique responsive — 04/12
+- [ ] Carte pleine largeur et navigation par date sur mobile/tablette ; grille desktop et fonctionnalités inchangées.
+- [ ] Tests isolés à 320, 375, 390, 430 et 768 px, interactions et non-régression desktop ; aucune donnée réelle modifiée.
 ## Engagement modules e-learning du dossier de bienvenue — 04/12
 - [x] Case obligatoire avant signature, source commune et archivage texte/version/date/signature dans le dossier existant ; lecteurs CRM/PDF fidèles, aucun ancien dossier réel modifié.
 - [x] 34 tests ciblés PASS ; mobile/tablette avec transport fictif, signature dessinée, archive unique et téléchargement sans deuxième dépôt PDF ; PDF rendu inspecté.
