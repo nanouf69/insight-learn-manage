@@ -1,4 +1,7 @@
 # Roadmap — chantiers ouverts (13/11/2026)
+## Contrôle exhaustif des factures CPF — 04/12 19:24 UTC
+- [x] Quatrième onglet : chaque numéro FACTURE distinct sélectionné, originaux, preuves, constats prudents, filtres et CSV ; aucune écriture financière.
+- [x] 112 tests PASS ; quatre onglets, 336/336 factures fictives, filtres/CSV et dernières colonnes à 320/390/768/1280 PASS ; parcours existant PASS. Rapport docs/controle-toutes-factures-cpf-2026-12-04.md ; frontend non publié, données réelles et session admin non revérifiées.
 ## Fenêtre comparateur CPF — 04/12 19:19 UTC
 - [x] Fenêtre 98vw/95vh, plein écran/restaurer, défilement haut synchronisé avec flèches, en-têtes fixes et toutes colonnes accessibles ; affichage seul.
 - [x] Trois onglets et chaque colonne jusqu’à CRM testés à 320/390/768/1280 px, plein écran/restaurer et en-têtes au bas des longues listes PASS ; 91 tests PASS, build OK. Contrôle sécurité actualisé : aucun critique, deux avertissements préexistants sur supports de cours ; publication demandée après tests.

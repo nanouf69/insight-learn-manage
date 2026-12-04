@@ -11,3 +11,4 @@
 - CPF display separates the invoice-linked learner from proven CPF dossier identity and the recorded billed client, with original CRM/CPF invoice numbers distinct from dossier references. Why: a known CRM learner does not prove CPF linkage, and normalization must never replace source numbers.
 
 - CPF tables use the presentation-only CpfTableViewport as their sole scroll owner, with a synchronized top scrollbar and sticky headers; shared UI Table remains unchanged. Why: nested overflow containers trap the rightmost columns and bury the scrollbar beneath long lists.
+- Exhaustive CPF control projects one exact-normalized invoice number from selected FACTURE observations; internal repetitions/multiple observations remain ambiguous without settlement sums, and conformity needs proven dossier/learner, matching dates and two zero same-base comparisons. Why: a found invoice or a settlement equal to TTC alone must never imply verified conformity.
