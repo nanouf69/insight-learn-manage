@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
@@ -43,6 +44,7 @@ async function chargerDeja(): Promise<LigneDejaImportee[]> {
 }
 
 export function ImportPlanningCmaDialog({ file, onClose, onImported }: Props) {
+  const queryClient = useQueryClient();
   const [loading, setLoading] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [lignes, setLignes] = useState<LignePlanningPdf[]>([]);
@@ -121,6 +123,8 @@ export function ImportPlanningCmaDialog({ file, onClose, onImported }: Props) {
       setDeja(d);
       const confirmes = selection.filter(({ r }) => d.some((x) => x.apprenant_id === r.apprenantId && x.date_examen === r.ligne.date && x.heure === r.ligne.heure && x.filiere === r.ligne.filiere)).length;
       toast.success(`${confirmes} candidat(s) ajouté(s) ; ${enAttente.length} ligne(s) « À rapprocher » conservée(s) au planning (fiches inchangées)`);
+      // Le contrôle « entraînement sans examen » se recalcule avec le nouveau PDF.
+      queryClient.invalidateQueries({ queryKey: ["entrainement-sans-examen"] });
       onImported?.();
     } catch (e: any) {
       toast.error("Import refusé : " + (e?.message || "erreur"));

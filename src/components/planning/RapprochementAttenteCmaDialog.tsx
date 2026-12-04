@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
@@ -12,6 +13,7 @@ interface Fiche { id: string; prenom: string | null; nom: string | null; email: 
 export function RapprochementAttenteCmaDialog({ attente, date, heure, onClose, onDone }: {
   attente: AttenteCma | null; date?: string; heure?: string; onClose: () => void; onDone: () => void;
 }) {
+  const queryClient = useQueryClient();
   const [recherche, setRecherche] = useState("");
   const [fiches, setFiches] = useState<Fiche[]>([]);
   const [choix, setChoix] = useState<string>("");
@@ -48,6 +50,7 @@ export function RapprochementAttenteCmaDialog({ attente, date, heure, onClose, o
     setEnvoi(false);
     if (error) { toast.error("Rattachement refusé : " + error.message); return; }
     toast.success("Candidat rattaché au planning (fiche élève inchangée)");
+    queryClient.invalidateQueries({ queryKey: ["entrainement-sans-examen"] });
     onDone(); onClose();
   };
 
