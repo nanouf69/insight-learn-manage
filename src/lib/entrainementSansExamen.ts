@@ -1,21 +1,38 @@
 export interface ReservationLite { apprenant_id: string; date_choisie: string | null }
-export interface Anomalie { id: string; prenom: string; nom: string; dateEntrainement: string; dateExamen: string | null }
+export interface AttenteLite { date_examen: string; heure: string | null; candidats_ids: string[] | null; statut_rapprochement: string | null }
+export type CategorieAnomalie = "absent" | "anterieur" | "a_rapprocher";
+export interface Anomalie {
+  id: string; prenom: string; nom: string; dateEntrainement: string; dateExamen: string | null;
+  categorie: CategorieAnomalie;
+  /** Lignes du PDF CMA non rattachées dont cette fiche est candidate (jamais rattachées automatiquement). */
+  aRapprocher: { date: string; heure: string; statut: string; nbCandidats: number }[];
+}
+const jour = (d: unknown) => String(d ?? "").slice(0, 10);
+const valide = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
 
-/** L'entraînement pratique précède toujours l'examen : signale l'absence d'examen ou un examen antérieur. */
+/** L'entraînement pratique précède toujours l'examen : signale l'absence d'examen, un examen antérieur,
+ * ou un examen présent au PDF CMA mais en attente de rapprochement (identité non certaine). */
 export function anomaliesEntrainementExamen(
   reservations: ReservationLite[],
   apprenants: Array<{ id: string; prenom: string | null; nom: string | null; date_examen_pratique: string | null }>,
   cma: Array<{ apprenant_id: string; date_examen: string }>,
+  attente: AttenteLite[] = [],
 ): Anomalie[] {
   const out: Anomalie[] = [];
   for (const a of apprenants) {
-    const entr = reservations.filter((r) => r.apprenant_id === a.id && r.date_choisie).map((r) => r.date_choisie!.slice(0, 10)).sort();
+    const entr = reservations.filter((r) => r.apprenant_id === a.id && r.date_choisie).map((r) => jour(r.date_choisie)).sort();
     if (!entr.length) continue;
     const exams = [a.date_examen_pratique, ...cma.filter((c) => c.apprenant_id === a.id).map((c) => c.date_examen)]
-      .map((d) => String(d ?? "").slice(0, 10)).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+      .map(jour).filter(valide).sort();
     const premierEntr = entr[0];
     if (exams.some((d) => d >= premierEntr)) continue;
-    out.push({ id: a.id, prenom: a.prenom ?? "", nom: a.nom ?? "", dateEntrainement: premierEntr, dateExamen: exams.at(-1) ?? null });
+    const aRapprocher = attente
+      .filter((t) => (t.candidats_ids ?? []).includes(a.id) && valide(jour(t.date_examen)) && jour(t.date_examen) >= premierEntr)
+      .map((t) => ({ date: jour(t.date_examen), heure: t.heure ?? "", statut: t.statut_rapprochement ?? "", nbCandidats: (t.candidats_ids ?? []).length }))
+      .sort((x, y) => x.date.localeCompare(y.date) || x.heure.localeCompare(y.heure));
+    const dateExamen = exams.at(-1) ?? null;
+    out.push({ id: a.id, prenom: a.prenom ?? "", nom: a.nom ?? "", dateEntrainement: premierEntr, dateExamen,
+      categorie: aRapprocher.length ? "a_rapprocher" : dateExamen ? "anterieur" : "absent", aRapprocher });
   }
   return out.sort((x, y) => x.dateEntrainement.localeCompare(y.dateEntrainement) || x.nom.localeCompare(y.nom));
 }

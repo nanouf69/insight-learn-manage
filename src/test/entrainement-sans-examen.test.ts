@@ -15,3 +15,21 @@ describe("date d'examen non lisible", () => {
     expect(anomaliesEntrainementExamen([{ apprenant_id: "m", date_choisie: "2026-10-17" }], [{ id: "m", prenom: "c", nom: "M", date_examen_pratique: "Du 2 au 13 novembre 2026" }], []).map(a => a.id)).toEqual(["m"]);
   });
 });
+
+describe("examen CMA en attente de rapprochement", () => {
+  const app = [{ id: "a1", prenom: "Isam", nom: "Fictif", date_examen_pratique: null }];
+  const res = [{ apprenant_id: "a1", date_choisie: "2026-10-19" }];
+  it("ligne PDF ambiguë après l'entraînement = à rapprocher, pas « aucun examen »", () => {
+    const [x] = anomaliesEntrainementExamen(res, app, [], [{ date_examen: "2027-01-07", heure: "16:00", candidats_ids: ["a1", "a2"], statut_rapprochement: "ambigu" }]);
+    expect(x.categorie).toBe("a_rapprocher");
+    expect(x.aRapprocher[0]).toMatchObject({ date: "2027-01-07", nbCandidats: 2 });
+  });
+  it("ligne PDF antérieure à l'entraînement ou sans la fiche = reste absent", () => {
+    const [x] = anomaliesEntrainementExamen(res, app, [], [{ date_examen: "2026-10-01", heure: "9:00", candidats_ids: ["a1"], statut_rapprochement: "a_verifier" }, { date_examen: "2027-01-07", heure: "9:00", candidats_ids: ["a9"], statut_rapprochement: "ambigu" }]);
+    expect(x.categorie).toBe("absent");
+  });
+  it("examen confirmé antérieur = anterieur", () => {
+    const [x] = anomaliesEntrainementExamen(res, [{ ...app[0], date_examen_pratique: "2026-10-01" }], []);
+    expect(x.categorie).toBe("anterieur");
+  });
+});

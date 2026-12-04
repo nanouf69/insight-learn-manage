@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { anomaliesEntrainementExamen, type ReservationLite } from "@/lib/entrainementSansExamen";
 
+const fr = (d: string) => d.split("-").reverse().join("/");
+
 /** Affichage seul : élèves inscrits à un entraînement pratique sans examen pratique au planning CRM (ou examen avant l'entraînement). */
 export function EntrainementSansExamenAlerte({ reservations, debut = "planning", fin = "planning" }: { reservations?: ReservationLite[]; debut?: string; fin?: string }) {
   // Entraînements récents (60 j) et à venir, quelle que soit la période affichée.
@@ -26,14 +28,17 @@ export function EntrainementSansExamenAlerte({ reservations, debut = "planning",
   const { data, isError: erreurExamen } = useQuery({
     queryKey: ["entrainement-sans-examen", ids.sort().join(",")],
     enabled: ids.length > 0,
+    refetchOnWindowFocus: true,
     queryFn: async () => {
-      const [apps, cma] = await Promise.all([
+      const [apps, cma, attente] = await Promise.all([
         supabase.from("apprenants").select("id, prenom, nom, date_examen_pratique").in("id", ids),
         supabase.from("cma_planning_lignes").select("apprenant_id, date_examen").in("apprenant_id", ids),
+        supabase.from("cma_planning_attente").select("date_examen, heure, candidats_ids, statut_rapprochement").overlaps("candidats_ids", ids),
       ]);
       if (apps.error) throw apps.error;
       if (cma.error) throw cma.error;
-      return anomaliesEntrainementExamen(visibles, apps.data ?? [], cma.data ?? []);
+      if (attente.error) throw attente.error;
+      return anomaliesEntrainementExamen(visibles, apps.data ?? [], cma.data ?? [], (attente.data ?? []) as any);
     },
   });
   if (erreurReservations || erreurExamen) return <p role="alert" className="text-destructive font-semibold">Impossible de vérifier les inscrits à l’entraînement sans examen pratique.</p>;
@@ -47,7 +52,9 @@ export function EntrainementSansExamenAlerte({ reservations, debut = "planning",
         {data.map((a) => (
           <li key={a.id}>
             {a.prenom} {a.nom.toUpperCase()} — entraînement le {a.dateEntrainement.split("-").reverse().join("/")}
-            {a.dateExamen ? ` · examen le ${a.dateExamen.split("-").reverse().join("/")} (avant l'entraînement)` : " · aucun examen pratique"}
+            {a.categorie === "a_rapprocher"
+              ? ` · examen au planning CMA à rapprocher : ${a.aRapprocher.map((t) => `${fr(t.date)} ${t.heure.replace(":", "h")}${t.nbCandidats > 1 ? ` (${t.nbCandidats} fiches possibles)` : " (fiche à confirmer)"}`).join(", ")}`
+              : a.dateExamen ? ` · examen le ${fr(a.dateExamen)} (avant l'entraînement)` : " · aucun examen pratique"}
           </li>
         ))}
       </ul>
