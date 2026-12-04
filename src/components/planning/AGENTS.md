@@ -1,4 +1,5 @@
 # Planning pratique
+- CMA linked-line corrections use cma_corriger_rattachement (append-only journal, CAS, operation identity and exact readback); calendar, alerts and import read cma_planning_effectif through the shared reconciliation projection. Why: already linked candidates must remain manually reconcilable without rewriting originals or keeping obsolete alert links.
 
 - Manual CMA reconciliation searches both surname and given name, deduplicates only by fiche ID and requires explicit selection; read errors block reconciliation. Why: partial name matches suggest candidates but never prove identity.
 

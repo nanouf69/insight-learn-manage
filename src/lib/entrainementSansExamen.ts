@@ -1,13 +1,13 @@
 import { normaliser, rapprocher } from "@/lib/cmaPlanningImport";
 
 export interface ReservationLite { apprenant_id: string; date_choisie: string | null }
-export interface AttenteLite { date_examen: string; heure: string | null; candidats_ids: string[] | null; statut_rapprochement: string | null; prenom_pdf?: string | null; nom_pdf?: string | null; filiere?: string | null }
+export interface AttenteLite { id?: string; ligne_id?: string; apprenant_id?: string; revision?: number; date_examen: string; heure: string | null; candidats_ids: string[] | null; statut_rapprochement: string | null; prenom_pdf?: string | null; nom_pdf?: string | null; filiere?: string | null }
 export type CategorieAnomalie = "absent" | "anterieur" | "a_rapprocher";
 export interface Anomalie {
   id: string; prenom: string; nom: string; dateEntrainement: string; dateExamen: string | null;
   categorie: CategorieAnomalie;
   /** Lignes candidates ou de nom/prénom exacts : présence au PDF, jamais preuve de rattachement. */
-  aRapprocher: { date: string; heure: string; statut: string; nbCandidats: number }[];
+  aRapprocher: { date: string; heure: string; statut: string; nbCandidats: number; source: AttenteLite }[];
 }
 const jour = (d: unknown) => String(d ?? "").slice(0, 10);
 const valide = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
@@ -39,7 +39,7 @@ export function anomaliesEntrainementExamen(
         return ((t.candidats_ids ?? []).includes(a.id) || nomExact || nomProche)
           && valide(jour(t.date_examen)) && jour(t.date_examen) >= premierEntr;
       })
-      .map((t) => ({ date: jour(t.date_examen), heure: t.heure ?? "", statut: t.statut_rapprochement ?? "", nbCandidats: (t.candidats_ids ?? []).length }))
+      .map((t) => ({ date: jour(t.date_examen), heure: t.heure ?? "", statut: t.statut_rapprochement ?? "", nbCandidats: (t.candidats_ids ?? []).length, source: t }))
       .sort((x, y) => x.date.localeCompare(y.date) || x.heure.localeCompare(y.heure));
     const dateExamen = exams.at(-1) ?? null;
     out.push({ id: a.id, prenom: a.prenom ?? "", nom: a.nom ?? "", dateEntrainement: premierEntr, dateExamen,

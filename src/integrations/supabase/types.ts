@@ -3037,6 +3037,13 @@ export type Database = {
             foreignKeyName: "cma_planning_attente_rattachements_ligne_id_fkey"
             columns: ["ligne_id"]
             isOneToOne: false
+            referencedRelation: "cma_planning_effectif"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cma_planning_attente_rattachements_ligne_id_fkey"
+            columns: ["ligne_id"]
+            isOneToOne: false
             referencedRelation: "cma_planning_lignes"
             referencedColumns: ["id"]
           },
@@ -3090,6 +3097,69 @@ export type Database = {
           source_fichier?: string | null
         }
         Relationships: []
+      }
+      cma_rattachement_corrections: {
+        Row: {
+          ancien_apprenant_id: string
+          apprenant_id: string
+          created_at: string
+          created_by: string
+          id: string
+          ligne_id: string
+          operation_id: string
+          revision: number
+        }
+        ComputedFields: never
+        Insert: {
+          ancien_apprenant_id: string
+          apprenant_id: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          ligne_id: string
+          operation_id: string
+          revision: number
+        }
+        Update: {
+          ancien_apprenant_id?: string
+          apprenant_id?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          ligne_id?: string
+          operation_id?: string
+          revision?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cma_rattachement_corrections_ancien_apprenant_id_fkey"
+            columns: ["ancien_apprenant_id"]
+            isOneToOne: false
+            referencedRelation: "apprenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cma_rattachement_corrections_apprenant_id_fkey"
+            columns: ["apprenant_id"]
+            isOneToOne: false
+            referencedRelation: "apprenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cma_rattachement_corrections_ligne_id_fkey"
+            columns: ["ligne_id"]
+            isOneToOne: false
+            referencedRelation: "cma_planning_effectif"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cma_rattachement_corrections_ligne_id_fkey"
+            columns: ["ligne_id"]
+            isOneToOne: false
+            referencedRelation: "cma_planning_lignes"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       comptes_test_techniques: {
         Row: {
@@ -11886,6 +11956,27 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      cma_planning_effectif: {
+        Row: {
+          apprenant_id: string | null
+          apprenant_originel_id: string | null
+          created_at: string | null
+          created_by: string | null
+          date_examen: string | null
+          filiere: string | null
+          heure: string | null
+          id: string | null
+          jury: string | null
+          nom_pdf: string | null
+          numero: number | null
+          prenom_pdf: string | null
+          raison_rapprochement: string | null
+          revision: number | null
+          source_fichier: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
     }
     Functions: {
       activites_taxi_2026_protection_prete: {
@@ -12260,6 +12351,16 @@ export type Database = {
           ended_at: string
           reason: string
         }[]
+      }
+      cma_corriger_rattachement: {
+        Args: {
+          p_ancien: string
+          p_apprenant: string
+          p_ligne: string
+          p_operation: string
+          p_revision: number
+        }
+        Returns: string
       }
       confirmer_changement_mdp_effectue: {
         Args: Record<PropertyKey, never>

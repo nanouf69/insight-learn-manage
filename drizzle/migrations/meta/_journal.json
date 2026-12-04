@@ -2458,6 +2458,20 @@
       "when": 1796407537705,
       "tag": "0350_cpf_exports_originaux_immuables",
       "breakpoints": true
+    },
+    {
+      "idx": 351,
+      "version": "7",
+      "when": 1796409772774,
+      "tag": "0351_cma_rattachement_correction",
+      "breakpoints": true
+    },
+    {
+      "idx": 352,
+      "version": "7",
+      "when": 1796410012829,
+      "tag": "0352_cma_corrections_indexes",
+      "breakpoints": true
     }
   ]
 }

@@ -19,8 +19,9 @@ export const EXPORT_TABLES: [string, string][] = [
   ['bilan_future_submissions', 'receipt_id'],
   ['exam_content_versions', 'id'], ['exam_content_shares', 'id'],
   ['module_editor_state', 'module_id'], ['core_operations', 'operation_id'],
+  ['cma_rattachement_corrections', 'id'],
 ];
-export const EXPORT_VERSION = 3;
+export const EXPORT_VERSION = 4;
 export function exportManifest(comptes: Record<string, number>, erreurs: string[], tables = EXPORT_TABLES.map(([name]) => name)) {
   const missing = tables.filter(name => !Object.prototype.hasOwnProperty.call(comptes, name));
   return { version: EXPORT_VERSION, tables: tables.length, table_names: tables, comptes, erreurs: [...erreurs, ...missing.map(name => `${name}: compte absent`)] };

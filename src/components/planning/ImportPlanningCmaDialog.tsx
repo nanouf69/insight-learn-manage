@@ -34,7 +34,7 @@ async function chargerFiches(): Promise<FicheApprenant[]> {
 async function chargerDeja(): Promise<LigneDejaImportee[]> {
   const rows: LigneDejaImportee[] = [];
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabase.from("cma_planning_lignes")
+    const { data, error } = await supabase.from("cma_planning_effectif")
       .select("apprenant_id, date_examen, heure, filiere").order("id").range(from, from + 999);
     if (error) throw error;
     rows.push(...((data ?? []) as LigneDejaImportee[]));

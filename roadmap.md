@@ -1,4 +1,7 @@
 # Roadmap — chantiers ouverts (13/11/2026)
+## Correction manuelle des liens CMA — 04/12 18:39 UTC
+- [x] Journal append-only et projection effective partagée ; action sur lignes déjà liées et alertes, confirmation et readback ; sauvegarde future enrichie sans changer les anciens curseurs.
+- [x] SQL jetable PASS, 94 tests PASS, parcours fictif complet et consultation BENACHOUR réelle à 390/1280 PASS ; zéro correction réelle, date/heure/lien intacts. Site publié : 23 fichiers JS inspectés, nouveau circuit absent ; frontend à publier. Rapport docs/rapprochement-cma-2026-12-04.md.
 ## Paiements personnels et autres financements — 04/12 18:30 UTC
 - [x] Onglet principal lecture seule, preuves exactes et soldes hors CPF, filtres facturation/encaissement, détails et CSV. Mixte/avoirs sans allocation restent non quantifiés ; déclarations sans reçu non comptées.
 - [x] 128 tests PASS, parcours fictifs 320/390/768/1280 PASS ; rapport docs/paiements-personnels-2026-12-04.md. Aperçu non publié, session admin/pièces réelles non vérifiées ; aucune écriture financière.

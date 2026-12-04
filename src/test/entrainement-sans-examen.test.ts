@@ -3,6 +3,14 @@ import { anomaliesEntrainementExamen } from "@/lib/entrainementSansExamen";
 const r = [{ apprenant_id: "a", date_choisie: "2026-10-13" }, { apprenant_id: "b", date_choisie: "2026-10-13" }, { apprenant_id: "c", date_choisie: "2026-10-13" }];
 const apps = [{ id: "a", prenom: "A", nom: "x", date_examen_pratique: null }, { id: "b", prenom: "B", nom: "y", date_examen_pratique: "2026-11-02" }, { id: "c", prenom: "C", nom: "z", date_examen_pratique: "2026-10-01" }];
 describe("entraînement sans examen", () => {
+  it('le lien effectif corrigé retire seulement l’alerte de la fiche destination', () => {
+    const personnes = ['a', 'b'].map(id => ({ id, nom: 'DUPONT', prenom: 'Paul', date_examen_pratique: null }));
+    const res = personnes.map(a => ({ apprenant_id: a.id, date_choisie: '2026-10-22' }));
+    const ligne = { id: 'line', ligne_id: 'line', apprenant_id: 'b', revision: 1, date_examen: '2026-12-21', heure: '10:15', candidats_ids: [], statut_rapprochement: 'fiche_a_confirmer', nom_pdf: 'DUPONT', prenom_pdf: 'Paul' };
+    const out = anomaliesEntrainementExamen(res, personnes, [ligne], [ligne]);
+    expect(out.map(a => a.id)).toEqual(['a']);
+    expect(out[0].aRapprocher[0].source).toMatchObject({ ligne_id: 'line', apprenant_id: 'b', revision: 1 });
+  });
   it("signale sans examen et examen avant l'entraînement", () => {
     expect(anomaliesEntrainementExamen(r, apps, []).map(a => a.id)).toEqual(["a", "c"]);
   });

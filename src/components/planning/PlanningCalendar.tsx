@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, Download, RefreshCw, CalendarDays, Settings2
 import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
 import { RapprochementAttenteCmaDialog } from "./RapprochementAttenteCmaDialog";
+import { cibleCma, lireCmaEffectif, type AttenteCma } from './cmaReconciliation';
 import { PlanningForm } from "./PlanningForm";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -51,6 +52,7 @@ type ExamCandidate = {
   apprenantId?: string;
   /** Ligne du PDF CMA non rattachée (aucune fiche) : affichée « À rapprocher ». */
   attente?: { id: string; candidatsIds: string[]; raison: string | null; prenom: string; nom: string };
+  cma?: AttenteCma[];
   /** Heure différente entre fiche et PDF : à vérifier, rien n'est écrasé. */
   conflitHeure?: string;
   name: string;
@@ -159,6 +161,13 @@ export function PlanningCalendar({ onNavigateToApprenant }: { onNavigateToAppren
 
   // Le planning et ses compteurs suivent aussi les changements faits depuis
   // une autre page (réservation publique, Sessions ou fiche apprenant).
+  useEffect(() => {
+    const refresh = () => setRefreshKey(k => k + 1);
+    window.addEventListener('cma-rattachement-change', refresh);
+    window.addEventListener('focus', refresh);
+    return () => { window.removeEventListener('cma-rattachement-change', refresh); window.removeEventListener('focus', refresh); };
+  }, []);
+
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const refresh = () => {
@@ -382,25 +391,21 @@ export function PlanningCalendar({ onNavigateToApprenant }: { onNavigateToAppren
         }
       });
       // Lignes du planning CMA importées depuis le PDF (ajout seul, fiches inchangées).
-      const { data: cmaLignes } = await supabase
-        .from("cma_planning_lignes")
-        .select("apprenant_id, date_examen, heure, filiere")
-        .gte("date_examen", monthStart)
-        .lte("date_examen", monthEnd);
+      const cmaLignes = await lireCmaEffectif(monthStart, monthEnd);
       const appById = new Map(allApprenants.map((a: any) => [a.id, a]));
       (cmaLignes || []).forEach((l: any) => {
         const a: any = appById.get(l.apprenant_id);
-        if (!a) return;
         const list = examByDate[l.date_examen] || (examByDate[l.date_examen] = []);
-        const nom = `${a.prenom} ${a.nom}`;
+        const nom = a ? `${a.prenom} ${a.nom}` : `${l.prenom_pdf} ${l.nom_pdf}`;
         // Dédoublonnage par identifiant de fiche uniquement (jamais par nom : homonymes).
         const existant = list.find(c => c.apprenantId === l.apprenant_id);
         if (existant) {
+          existant.cma = [...(existant.cma ?? []), cibleCma(l)];
           if (!existant.heure || existant.heure === 'À définir') existant.heure = l.heure;
           else if (existant.heure.slice(0, 5) !== l.heure) existant.conflitHeure = `PDF CMA : ${l.heure} (fiche : ${existant.heure})`;
           return;
         }
-        list.push({ apprenantId: l.apprenant_id, name: nom, type: l.filiere === 'TAXI' ? 'TAXI' : 'VTC', heure: l.heure, telephone: a.telephone || '' });
+        list.push({ apprenantId: l.apprenant_id, cma: [cibleCma(l)], name: nom, type: l.filiere === 'TAXI' ? 'TAXI' : 'VTC', heure: l.heure, telephone: a?.telephone || '' });
       });
       // Lignes du PDF non rattachées : visibles « À rapprocher » tant qu'aucun rattachement admin n'existe.
       const [{ data: attentes }, { data: rattachements }] = await Promise.all([
@@ -471,7 +476,7 @@ export function PlanningCalendar({ onNavigateToApprenant }: { onNavigateToAppren
       setWeeks(builtWeeks);
       setLoading(false);
     }
-    fetchData();
+    fetchData().catch(() => { if (!cancelled) { setLoading(false); toast.error('Impossible de lire le planning CMA : aucun rapprochement effectué.'); } });
     return () => { cancelled = true; };
   }, [viewYear, viewMonth, refreshKey]);
 
@@ -589,7 +594,7 @@ td.tel { white-space: nowrap; font-variant-numeric: tabular-nums; }
         </div>
       </div>
 
-      <EntrainementSansExamenAlerte />
+      <EntrainementSansExamenAlerte onNavigateToApprenant={onNavigateToApprenant} />
 
       {!checkingCoherence && coherence && coherence.total > 0 && (
         <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 space-y-3">
@@ -694,9 +699,14 @@ td.tel { white-space: nowrap; font-variant-numeric: tabular-nums; }
                                 <span key={i} className={`text-xs leading-tight block ${c.type === 'TAXI' ? 'text-amber-600' : 'text-primary'}`}>
                                   {renderCandidateName(c)} <span className="text-[10px] font-medium">({c.type})</span>
                                   {c.attente && (
-                                    <button type="button" className="ml-1 text-[10px] font-bold text-destructive underline"
-                                      onClick={(e) => { e.stopPropagation(); setRapprochement(c); }}>À rapprocher</button>
+                                    <Button variant="link" className="h-auto p-0 text-[10px] font-bold text-destructive whitespace-normal"
+                                      onClick={(e) => { e.stopPropagation(); setRapprochement(c); }}>À rapprocher</Button>
                                   )}
+                                  {c.cma?.map(t => <Button key={t.id} variant="link"
+                                    className="block h-auto p-0 text-left text-[10px] font-bold text-destructive whitespace-normal"
+                                    onClick={() => setRapprochement({ ...c, attente: t })}>
+                                    Rapprocher / vérifier la fiche{c.cma && c.cma.length > 1 ? ` · ${t.heure}` : ''}
+                                  </Button>)}
                                   {c.conflitHeure && <span className="block text-[10px] font-bold text-destructive">À vérifier — {c.conflitHeure}</span>}
                                   {c.telephone && (
                                     <span className="block text-[10px] text-muted-foreground font-medium">☎ {c.telephone}</span>
@@ -885,7 +895,8 @@ td.tel { white-space: nowrap; font-variant-numeric: tabular-nums; }
           onSaved={() => setRefreshKey(k => k + 1)}
         />
       )}
-      <RapprochementAttenteCmaDialog attente={rapprochement?.attente ?? null} heure={rapprochement?.heure}
+      <RapprochementAttenteCmaDialog attente={rapprochement?.attente ?? null}
+        onNavigateToApprenant={onNavigateToApprenant}
         onClose={() => setRapprochement(null)} onDone={() => setRefreshKey(k => k + 1)} />
     </div>
   );

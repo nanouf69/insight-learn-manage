@@ -1,11 +1,22 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { RapprochementAttenteCmaDialog } from '@/components/planning/RapprochementAttenteCmaDialog';
+import { lireCmaEffectif, type AttenteCma } from '@/components/planning/cmaReconciliation';
 import { supabase } from "@/integrations/supabase/client";
 import { anomaliesEntrainementExamen, type AttenteLite, type ReservationLite } from "@/lib/entrainementSansExamen";
 
 const fr = (d: string) => d.split("-").reverse().join("/");
 
 /** Affichage seul : élèves inscrits à un entraînement pratique sans examen pratique au planning CRM (ou examen avant l'entraînement). */
-export function EntrainementSansExamenAlerte({ reservations, debut = "planning", fin = "planning" }: { reservations?: ReservationLite[]; debut?: string; fin?: string }) {
+export function EntrainementSansExamenAlerte({ reservations, debut = "planning", fin = "planning", onNavigateToApprenant }: { reservations?: ReservationLite[]; debut?: string; fin?: string; onNavigateToApprenant?: (id: string) => void }) {
+  const queryClient = useQueryClient();
+  const [cible, setCible] = useState<AttenteCma | null>(null);
+  useEffect(() => {
+    const refresh = () => { queryClient.invalidateQueries({ queryKey: ['entrainement-sans-examen'] }); };
+    window.addEventListener('cma-rattachement-change', refresh);
+    return () => window.removeEventListener('cma-rattachement-change', refresh);
+  }, [queryClient]);
   // Entraînements récents (60 j) et à venir, quelle que soit la période affichée.
   const depuis = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10);
   const { data: reservationsPlanning, isError: erreurReservations } = useQuery({
@@ -36,19 +47,8 @@ export function EntrainementSansExamenAlerte({ reservations, debut = "planning",
         if (!premierEntrainement) return rows;
         for (let offset = 0; ; offset += 500) {
           const result = await supabase.from("cma_planning_attente")
-            .select("date_examen, heure, candidats_ids, statut_rapprochement, prenom_pdf, nom_pdf, filiere")
+            .select("id, date_examen, heure, candidats_ids, statut_rapprochement, prenom_pdf, nom_pdf, filiere")
             .gte("date_examen", premierEntrainement).order("id").range(offset, offset + 499);
-          if (result.error) throw result.error;
-          rows.push(...(result.data ?? []));
-          if ((result.data?.length ?? 0) < 500) return rows;
-        }
-      };
-      const lireLignes = async () => {
-        const rows: Array<{ apprenant_id: string; date_examen: string; heure: string; filiere: string; prenom_pdf: string; nom_pdf: string }> = [];
-        for (let offset = 0; ; offset += 500) {
-          const result = await supabase.from("cma_planning_lignes")
-            .select("apprenant_id, date_examen, heure, filiere, prenom_pdf, nom_pdf")
-            .order("id").range(offset, offset + 499);
           if (result.error) throw result.error;
           rows.push(...(result.data ?? []));
           if ((result.data?.length ?? 0) < 500) return rows;
@@ -56,12 +56,12 @@ export function EntrainementSansExamenAlerte({ reservations, debut = "planning",
       };
       const [apps, cma, attente] = await Promise.all([
         supabase.from("apprenants").select("id, prenom, nom, date_examen_pratique").in("id", ids),
-        lireLignes(),
+        lireCmaEffectif(),
         lireAttentes(),
       ]);
       if (apps.error) throw apps.error;
       return anomaliesEntrainementExamen(visibles, apps.data ?? [], cma, [...attente,
-        ...cma.map((l) => ({ ...l, candidats_ids: [], statut_rapprochement: "fiche_a_confirmer" })),
+        ...cma.map((l) => ({ ...l, ligne_id: l.id, candidats_ids: [], statut_rapprochement: "fiche_a_confirmer" })),
       ]);
     },
   });
@@ -79,9 +79,17 @@ export function EntrainementSansExamenAlerte({ reservations, debut = "planning",
             {a.categorie === "a_rapprocher"
               ? ` · examen au planning CMA à rapprocher : ${a.aRapprocher.map((t) => `${fr(t.date)} ${t.heure.replace(":", "h")}${t.nbCandidats > 1 ? ` (${t.nbCandidats} fiches possibles)` : " (fiche à confirmer)"}`).join(", ")}`
               : a.dateExamen ? ` · examen le ${fr(a.dateExamen)} (avant l'entraînement)` : " · aucun examen pratique"}
+            {a.aRapprocher.map(t => t.source.id && <Button key={`${t.source.ligne_id ?? 'attente'}:${t.source.id}`} variant="link"
+              className="h-auto px-1 py-0 text-destructive whitespace-normal text-left"
+              onClick={() => setCible({ id: t.source.id ?? '', ligneId: t.source.ligne_id,
+                actuelId: t.source.apprenant_id, revision: t.source.revision, candidatsIds: [...new Set([a.id, ...(t.source.candidats_ids ?? []), ...(t.source.apprenant_id ? [t.source.apprenant_id] : [])])],
+                prenom: t.source.prenom_pdf ?? '', nom: t.source.nom_pdf ?? '', raison: 'Vérifier les fiches candidates ; aucune identité déduite du nom seul.', date: t.date, heure: t.heure })}>
+              Rapprocher / vérifier la fiche · {fr(t.date)} {t.heure}
+            </Button>)}
           </li>
         ))}
       </ul>
+      <RapprochementAttenteCmaDialog attente={cible} onClose={() => setCible(null)} onDone={() => undefined} onNavigateToApprenant={onNavigateToApprenant} />
     </div>
   );
 }

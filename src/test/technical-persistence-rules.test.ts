@@ -31,8 +31,9 @@ describe('Technical boundaries without learner writes', () => {
     expect(await verifyOnboardingDocumentToken('synthetic-A', 'broken', secret, 1000)).toBe(false);
   });
   it('preserves legacy export indices and appends 3 CMA primary keys', () => {
-    // Manifest grew append-only to 39 tables (real evolution): legacy indices must stay put.
-    expect(EXPORT_TABLES).toHaveLength(39);
+    // Les nouvelles corrections sont ajoutées à la fin ; aucun curseur historique ne bouge.
+    expect(EXPORT_TABLES).toHaveLength(40);
+    expect(EXPORT_TABLES[39]).toEqual(['cma_rattachement_corrections', 'id']);
     expect(EXPORT_TABLES[16]).toEqual(['exam_attempts_v2', 'attempt_id']);
     expect(EXPORT_TABLES[22]).toEqual(['donnees_eleves_suppressions', 'id']);
     expect(EXPORT_TABLES.slice(23, 26)).toEqual([['cma_planning_lignes', 'id'], ['cma_planning_attente', 'id'], ['cma_planning_attente_rattachements', 'id']]);
