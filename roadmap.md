@@ -1,4 +1,7 @@
 # Roadmap — chantiers ouverts (13/11/2026)
+## Rapprochement par nom ou prénom — 04/12 17:53 UTC
+- [x] Proposer les fiches de même nom ou prénom et permettre une recherche sur les deux champs, sans choix ni rattachement automatique ; erreurs de lecture bloquantes.
+- [x] 23 tests ciblés PASS ; recherche, choix et confirmation sur fiches fictives à 390/1280 px PASS ; aucun débordement ni écriture réelle. Compilation automatique OK ; aperçu uniquement, sans publication.
 ## Planning pratique responsive — 04/12
 - [x] Carte pleine largeur et navigation par date sur mobile/tablette ; grille desktop et fonctionnalités inchangées.
 - [x] Tests isolés PASS à 320, 375, 390, 430, 768 et 1280 px ; navigation/champs/émargement/ajout fictifs et grille 7 colonnes vérifiés, 58 tests ciblés PASS, aucune donnée réelle modifiée.

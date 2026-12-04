@@ -18,33 +18,46 @@ export function RapprochementAttenteCmaDialog({ attente, date, heure, onClose, o
   const [fiches, setFiches] = useState<Fiche[]>([]);
   const [choix, setChoix] = useState<string>("");
   const [envoi, setEnvoi] = useState(false);
+  const [chargement, setChargement] = useState(false);
+  const [erreurLecture, setErreurLecture] = useState(false);
   const cols = "id, prenom, nom, email, type_apprenant, created_at";
 
   useEffect(() => {
     if (!attente) return;
-    setRecherche(attente.nom); setChoix("");
+    setRecherche(""); setChoix(""); setFiches([]);
   }, [attente]);
 
   useEffect(() => {
     if (!attente) return;
     let annule = false;
+    setChoix(""); setChargement(true); setErreurLecture(false);
     (async () => {
-      const [{ data: proposes }, { data: trouves }] = await Promise.all([
-        attente.candidatsIds.length ? supabase.from("apprenants").select(cols).in("id", attente.candidatsIds) : Promise.resolve({ data: [] as Fiche[] }),
-        recherche.trim().length >= 2
-          ? supabase.from("apprenants").select(cols).is("deleted_at", null).ilike("nom", `%${recherche.trim()}%`).limit(30)
-          : Promise.resolve({ data: [] as Fiche[] }),
-      ]);
-      if (annule) return;
-      const m = new Map<string, Fiche>();
-      [...((proposes as Fiche[]) || []), ...((trouves as Fiche[]) || [])].forEach((f) => m.set(f.id, f));
-      setFiches([...m.values()]);
+      try {
+        const terme = recherche.trim();
+        const chercher = (colonne: "nom" | "prenom", valeur: string) => valeur.trim().length >= 2
+          ? supabase.from("apprenants").select(cols).is("deleted_at", null).ilike(colonne, `%${valeur.trim().replace(/[%_\\]/g, "\\$&")}%`).limit(30)
+          : Promise.resolve({ data: [] as Fiche[], error: null });
+        const resultats = await Promise.all([
+          attente.candidatsIds.length ? supabase.from("apprenants").select(cols).is("deleted_at", null).in("id", attente.candidatsIds) : Promise.resolve({ data: [] as Fiche[], error: null }),
+          chercher("nom", terme || attente.nom),
+          chercher("prenom", terme || attente.prenom),
+        ]);
+        if (annule) return;
+        if (resultats.some((r) => r.error)) throw new Error("Lecture impossible");
+        const m = new Map<string, Fiche>();
+        resultats.forEach((r) => ((r.data as Fiche[]) || []).forEach((f) => m.set(f.id, f)));
+        setFiches([...m.values()]);
+      } catch {
+        if (!annule) { setFiches([]); setErreurLecture(true); }
+      } finally {
+        if (!annule) setChargement(false);
+      }
     })();
     return () => { annule = true; };
   }, [attente, recherche]);
 
   const valider = async () => {
-    if (!attente || !choix) return;
+    if (!attente || !choix || envoi || chargement || erreurLecture) return;
     setEnvoi(true);
     const { error } = await supabase.rpc("rattacher_attente_cma", { p_attente: attente.id, p_apprenant: choix });
     setEnvoi(false);
@@ -63,13 +76,16 @@ export function RapprochementAttenteCmaDialog({ attente, date, heure, onClose, o
             {date} {heure} — {attente?.raison || "Aucune fiche identifiée."} Choisissez une fiche existante ; aucune n'est sélectionnée par défaut.
           </DialogDescription>
         </DialogHeader>
-        <Input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher par nom" />
+        <Input value={recherche} onChange={(e) => { setChoix(""); setRecherche(e.target.value); }} aria-label="Rechercher par nom ou prénom" placeholder="Rechercher par nom ou prénom" />
+        <p className="text-sm text-muted-foreground">Un nom ou prénom commun ne suffit pas à confirmer l’identité : vérifiez la fiche avant de rattacher.</p>
         <div className="flex flex-col gap-1 max-h-72 overflow-y-auto">
-          {fiches.length === 0 && <p className="text-sm text-muted-foreground">Aucune fiche trouvée : la ligne reste en attente.</p>}
-          {fiches.map((f) => (
+          {chargement && <p role="status" className="text-sm text-muted-foreground">Recherche en cours…</p>}
+          {erreurLecture && <p role="alert" className="text-sm text-destructive">Impossible de lire les fiches. Fermez puis réouvrez pour réessayer ; aucun rapprochement effectué.</p>}
+          {!chargement && !erreurLecture && fiches.length === 0 && <p className="text-sm text-muted-foreground">Aucune fiche trouvée : la ligne reste en attente.</p>}
+          {!chargement && !erreurLecture && fiches.map((f) => (
             <label key={f.id} className="flex items-start gap-2 text-sm border rounded p-2 cursor-pointer">
               <input type="radio" name="fiche" checked={choix === f.id} onChange={() => setChoix(f.id)} />
-              <span>
+              <span className="min-w-0 break-words">
                 <b>{f.prenom} {f.nom}</b> · {f.type_apprenant || "?"} · {f.email || "sans mail"}
                 <span className="block text-xs text-muted-foreground">Fiche créée le {f.created_at?.slice(0, 10)} · {f.id.slice(0, 8)}</span>
               </span>
@@ -78,7 +94,7 @@ export function RapprochementAttenteCmaDialog({ attente, date, heure, onClose, o
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Laisser en attente</Button>
-          <Button disabled={!choix || envoi} onClick={valider}>Rattacher à cette fiche</Button>
+          <Button disabled={!choix || envoi || chargement || erreurLecture} onClick={valider}>Rattacher à cette fiche</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
