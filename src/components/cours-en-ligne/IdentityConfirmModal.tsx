@@ -423,7 +423,13 @@ function IdentityConfirmation({
                   </Button>
                 )}
                 {photoAbsente && !photoSaved && (
-                <Button variant="outline" onClick={openCamera} disabled={cameraPending || savingPhoto || loggingOut}>
+                <Button
+                  variant="outline"
+                  onClick={openCamera}
+                  disabled={cameraPending || savingPhoto || loggingOut}
+                  // Cadre « faire une photo » : bordure et libellé en rouge, lisibles sur mobile et tablette.
+                  className="border-2 border-red-600 text-red-700 font-bold text-base hover:bg-red-50 hover:text-red-800 dark:border-red-400 dark:text-red-300 dark:hover:bg-red-950/40 dark:hover:text-red-200"
+                >
                   {livePhotoFile ? <RotateCcw className="mr-2 h-4 w-4" /> : <Camera className="mr-2 h-4 w-4" />}
                   {cameraPending
                     ? "Ouverture de la caméra…"
