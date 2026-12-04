@@ -315,7 +315,7 @@ interface ApprenantWithSession {
   session_date_fin: string | null;
 }
 
-export function RapprochementBancaire({ comptableToken }: { comptableToken?: string } = {}) {
+export function RapprochementBancaire({ comptableToken, transactionCibleId }: { comptableToken?: string; transactionCibleId?: string | null } = {}) {
   const isComptableMode = !!comptableToken;
 
   // Helper : invoque l'edge function comptable-rapprochement avec le token
@@ -342,6 +342,7 @@ export function RapprochementBancaire({ comptableToken }: { comptableToken?: str
   const [filterAnnee, setFilterAnnee] = useState("tous"); // tous ou "2025", "2026"...
   const [filterCategorie, setFilterCategorie] = useState("tous"); // tous, sans, ou value de CATEGORIES
   const [search, setSearch] = useState("");
+  const [cibleActive, setCibleActive] = useState(true);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<Transaction>>({});
   const [linkDialogId, setLinkDialogId] = useState<string | null>(null);
@@ -1000,6 +1001,7 @@ export function RapprochementBancaire({ comptableToken }: { comptableToken?: str
 
   const justifParId = new Map(justificatifs.map(j => [j.id, j]));
   const filtered = transactions.filter(tx => {
+    if (transactionCibleId && cibleActive) return tx.id === transactionCibleId;
     const eff = effectiveStatut(tx);
     const matchStatut =
       filterStatut === "tous" ||
@@ -1308,7 +1310,8 @@ export function RapprochementBancaire({ comptableToken }: { comptableToken?: str
       <div className="flex flex-wrap gap-3 items-center">
         <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input placeholder="Rechercher un libellé, fournisseur..." value={search} onChange={e => setSearch(e.target.value)} className="pl-10" />
+          <Input placeholder="Rechercher un libellé, fournisseur..." value={search} onChange={e => { setCibleActive(false); setSearch(e.target.value); }} className="pl-10" />
+          {transactionCibleId && cibleActive && <Button variant="outline" className="mt-2" onClick={() => setCibleActive(false)}>Afficher toutes les transactions</Button>}
         </div>
         <div className="flex gap-2 flex-wrap">
           {STATUTS.map(s => (

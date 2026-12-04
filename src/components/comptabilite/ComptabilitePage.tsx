@@ -6,6 +6,7 @@ import { RapprochementBancaire } from "./RapprochementBancaire";
 import { FacturationElectroniqueTab } from "./FacturationElectroniqueTab";
 import { PrelevementsTab } from "./PrelevementsTab";
 import { ControleExportCpf } from "./ControleExportCpf";
+import { PaiementsPersonnelsTab } from "./PaiementsPersonnelsTab";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -156,7 +157,7 @@ export function ComptabilitePage() {
   const [filterAnnee, setFilterAnnee] = useState<string>("all");
   const [filterTypeFlux, setFilterTypeFlux] = useState<"all" | "ventes" | "achats">("all");
   const [filterDoublons, setFilterDoublons] = useState(false);
-  const [activeTab, setActiveTab] = useState(factureCibleId ? "factures" : "overview");
+  const [activeTab, setActiveTab] = useState(factureCibleId ? "factures" : ["paiements-personnels", "rapprochement", "justificatifs"].includes(searchParams.get("onglet") ?? "") ? searchParams.get("onglet") ?? "overview" : "overview");
   useEffect(() => {
     if (!factureCibleId) return;
     setActiveTab("factures");
@@ -1306,6 +1307,9 @@ export function ComptabilitePage() {
           </TabsTrigger>
           <TabsTrigger value="factures" className="gap-2">
             <Receipt className="h-4 w-4" /> Toutes les factures
+          </TabsTrigger>
+          <TabsTrigger value="paiements-personnels" className="gap-2 whitespace-normal text-left">
+            <Banknote className="h-4 w-4 shrink-0" /> Paiements personnels et autres financements
           </TabsTrigger>
           <TabsTrigger value="categories" className="gap-2">
             <Filter className="h-4 w-4" /> Par catégorie
@@ -2521,8 +2525,11 @@ export function ComptabilitePage() {
         </TabsContent>
 
         {/* === RAPPROCHEMENT BANCAIRE === */}
+        <TabsContent value="paiements-personnels" className="min-w-0 space-y-6">
+          <PaiementsPersonnelsTab />
+        </TabsContent>
         <TabsContent value="rapprochement" className="space-y-6">
-          <RapprochementBancaire />
+          <RapprochementBancaire transactionCibleId={searchParams.get("transaction")} />
         </TabsContent>
 
         <TabsContent value="prelevements" className="space-y-6">

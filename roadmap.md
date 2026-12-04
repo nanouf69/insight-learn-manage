@@ -1,4 +1,7 @@
 # Roadmap — chantiers ouverts (13/11/2026)
+## Paiements personnels et autres financements — 04/12 18:30 UTC
+- [x] Onglet principal lecture seule, preuves exactes et soldes hors CPF, filtres facturation/encaissement, détails et CSV. Mixte/avoirs sans allocation restent non quantifiés ; déclarations sans reçu non comptées.
+- [x] 128 tests PASS, parcours fictifs 320/390/768/1280 PASS ; rapport docs/paiements-personnels-2026-12-04.md. Aperçu non publié, session admin/pièces réelles non vérifiées ; aucune écriture financière.
 ## Périmètre CPF client facturé — 04/12 18:25 UTC
 - [x] Client Caisse des Dépôts partagé par les trois onglets, trois variantes réelles vérifiées ; 132 lignes classées professionnel précédemment omises. Aucun identifiant client fiable ni dossier CPF dédié trouvé ; ambiguïtés explicites, identité non inventée, aucune écriture financière.
 - [x] 90 tests PASS et navigateur fictif 320/390/768/1280 PASS ; rapport docs/perimetre-cpf-caisse-depots-2026-12-04.md. Aperçu non publié, fichier et session admin réels non vérifiés.
