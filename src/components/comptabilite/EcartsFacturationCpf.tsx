@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Download, ExternalLink } from "lucide-react";
 import { exporterDetailsFacturationCpf, type detaillerFacturationCpf } from "@/lib/comptabilite/ecartsFacturationCpf";
+import { CpfTableViewport } from "./CpfTableViewport";
 
 const euro = (v: number | null) => v === null ? "Non disponible" : new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(v);
 export function EcartsFacturationCpf({ resultat, erreur, telecharger }: {
@@ -17,7 +18,7 @@ export function EcartsFacturationCpf({ resultat, erreur, telecharger }: {
       <h4 className="font-semibold">{t.base === "FACTURATION" ? "Facturé CRM − facturé CPF" : "Réglé CRM − réglé CPF"} · {t.nombre} comparaisons</h4>
       {t.nombre ? <dl className="grid grid-cols-2 gap-1"><dt>Écarts positifs</dt><dd>{euro(t.positifs)}</dd><dt>Écarts négatifs</dt><dd>{euro(t.negatifs)}</dd><dt>Écart net</dt><dd>{euro(t.net)}</dd><dt>Écarts absolus</dt><dd>{euro(t.absolus)}</dd></dl> : <p className="text-muted-foreground">Non quantifié : aucune base comparable prouvée.</p>}
     </div>)}</div>
-    {!resultat.details.length ? <p className="text-muted-foreground">Aucune observation dans la période couverte.</p> : <div className="max-w-full overflow-x-auto"><Table>
+    {!resultat.details.length ? <p className="text-muted-foreground">Aucune observation dans la période couverte.</p> : <CpfTableViewport><Table className="min-w-[3000px]">
       <TableHeader><TableRow>{["Destinataire", "Nom/prénom apprenant", "Dossier CPF enregistré CRM", "Numéro dossier CPF export", "Numéro de facture CRM", "Numéro de facture CPF", "Dates d’émission CRM / CPF", "Type / statut règlement", "Facturé CRM", "Facturé CPF", "Réglé CRM", "Réglé CPF", "Écart signé / absolu", "Motif / contrôle", "CRM"].map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
       <TableBody>{resultat.details.map((d, i) => <TableRow key={`${d.factureId}-${d.numeroCpf}-${i}`}>
         <TableCell className="min-w-48 max-w-64 whitespace-pre-wrap break-words">{d.destinataire || "Non renseigné"}{!d.destinataire && <span className="block text-xs text-muted-foreground">Périmètre CPF : Caisse des Dépôts ; client non fourni par l’export.</span>}</TableCell>
@@ -34,6 +35,6 @@ export function EcartsFacturationCpf({ resultat, erreur, telecharger }: {
         <TableCell>{(d.apprenantCrmId || d.apprenantId) && <Button variant="ghost" size="icon" title="Ouvrir la fiche CRM" asChild><a href={`/?section=crm&apprenant=${encodeURIComponent(d.apprenantCrmId || d.apprenantId || "")}`} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" /></a></Button>}
           {d.factureId && <Button variant="ghost" size="icon" title="Ouvrir la facture CRM" asChild><a href={`/?section=comptabilite&onglet=factures&facture=${encodeURIComponent(d.factureId)}`} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" /></a></Button>}</TableCell>
       </TableRow>)}</TableBody>
-    </Table></div>}
+    </Table></CpfTableViewport>}
   </div>;
 }

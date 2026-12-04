@@ -70,6 +70,44 @@ async def main():
    await page.get_by_label('Je confirme que les factures CRM',exact=False).check()
    await page.get_by_role('tab',name='Factures CRM absentes du CPF (1)').wait_for()
    await page.get_by_role('tab',name='Factures CPF absentes du CRM (335)').wait_for()
+   dialog=page.get_by_role('dialog')
+   normal=await dialog.bounding_box()
+   assert normal and abs(normal['width']-width*.98)<2
+   await page.get_by_role('button',name='Plein écran',exact=True).click()
+   await page.wait_for_function("Math.abs(document.querySelector('[role=dialog]').getBoundingClientRect().width-innerWidth)<2")
+   full=await dialog.bounding_box()
+   assert full and abs(full['width']-width)<2
+   await page.get_by_role('button',name='Restaurer la fenêtre',exact=True).click()
+   await page.wait_for_function("Math.abs(document.querySelector('[role=dialog]').getBoundingClientRect().width-innerWidth*.98)<2")
+   for tabname in ['Factures CRM absentes du CPF (1)','Factures CPF absentes du CRM (335)','Écarts et erreurs de facturation CRM / CPF (387)']:
+    await page.get_by_role('tab',name=tabname,exact=True).click()
+    panel=page.get_by_role('tabpanel')
+    viewport=panel.get_by_role('region',name='Tableau de contrôle CPF',exact=True)
+    top=panel.get_by_role('region',name='Défilement horizontal des colonnes',exact=True)
+    await viewport.scroll_into_view_if_needed()
+    await expect(top).to_be_visible()
+    headers=panel.get_by_role('columnheader')
+    for index in range(await headers.count()):
+     header=headers.nth(index)
+     await header.scroll_into_view_if_needed()
+     rect=await header.bounding_box(); frame=await viewport.bounding_box()
+     assert rect and frame and rect['x']>=frame['x']-1 and rect['x']+rect['width']<=frame['x']+frame['width']+1,(width,index,rect,frame)
+    await top.evaluate('(e)=>e.scrollLeft=e.scrollWidth')
+    await asyncio.sleep(.05)
+    assert abs(await top.evaluate('(e)=>e.scrollLeft')-await viewport.evaluate('(e)=>e.scrollLeft'))<=1
+    await viewport.evaluate('(e)=>e.scrollTop=e.scrollHeight')
+    await asyncio.sleep(.05)
+    headbox=await headers.last.bounding_box(); frame=await viewport.bounding_box()
+    assert headbox and frame and abs(headbox['y']-frame['y'])<3,(headbox,frame)
+    await expect(panel.get_by_role('button',name='Colonnes précédentes')).to_be_enabled()
+    await panel.get_by_role('button',name='Colonnes précédentes').click()
+    await asyncio.sleep(.05)
+    assert abs(await top.evaluate('(e)=>e.scrollLeft')-await viewport.evaluate('(e)=>e.scrollLeft'))<=1
+    await top.evaluate('(e)=>e.scrollLeft=e.scrollWidth')
+    await asyncio.sleep(.05)
+    await viewport.screenshot(path=str(OUT/f'last-column-{width}-{tabname[:3]}.png'))
+    await viewport.evaluate('(e)=>{e.scrollLeft=0;e.scrollTop=0}')
+   await page.get_by_role('tab',name='Factures CRM absentes du CPF (1)',exact=True).click()
    async with page.expect_download() as original_download:
     await page.get_by_role('button',name='Télécharger l’export original').click()
    original=await original_download.value; original_path=OUT/f'original-{width}.csv'

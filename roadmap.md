@@ -1,4 +1,7 @@
 # Roadmap — chantiers ouverts (13/11/2026)
+## Fenêtre comparateur CPF — 04/12 19:19 UTC
+- [x] Fenêtre 98vw/95vh, plein écran/restaurer, défilement haut synchronisé avec flèches, en-têtes fixes et toutes colonnes accessibles ; affichage seul.
+- [x] Trois onglets et chaque colonne jusqu’à CRM testés à 320/390/768/1280 px, plein écran/restaurer et en-têtes au bas des longues listes PASS ; 91 tests PASS, build OK. Contrôle sécurité actualisé : aucun critique, deux avertissements préexistants sur supports de cours ; publication demandée après tests.
 ## Identités et numéros CPF / CRM — 04/12 19:12 UTC
 - [x] Colonnes destinataire/apprenant et numéros CRM/CPF/dossier séparées, originaux et CSV intacts ; rapprochement exact seulement.
 - [x] Audit réel lecture seule : compteurs 79/54/465 reproduits, absences inchangées, aucune paire de format expliquant les absences ; 132 tests PASS et navigateur fictif 320/390/768/1280 PASS. Rapport docs/cpf-identites-numeros-2026-12-04.md ; consultation UI réelle refusée, frontend non publié.

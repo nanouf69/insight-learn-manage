@@ -7,7 +7,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Table, TableHeader, TableHead, TableBody, TableRow, TableCell } from "@/components/ui/table";
-import { Download, RefreshCw, Upload, ExternalLink } from "lucide-react";
+import { Download, RefreshCw, Upload, ExternalLink, Maximize, Minimize } from "lucide-react";
+import { CpfTableViewport } from "./CpfTableViewport";
 import { toast } from "sonner";
 import { SIRET_CRM, comparerCpf, exporterEcartsCpf, preparerArchiveCpf, type ArchiveCpf, type EcartCpf, type FactureControleCpf } from "@/lib/comptabilite/controleCpf";
 import { suppressionsActives, type TraceCorbeilleFacture } from "@/lib/comptabilite/corbeilleFactures";
@@ -23,7 +24,7 @@ function telecharger(contenu: string, nom: string) {
 }
 function ListeEcarts({ lignes }: { lignes: EcartCpf[] }) {
   if (!lignes.length) return <p className="py-4 text-sm text-muted-foreground">Aucun écart dans le périmètre contrôlé.</p>;
-  return <div className="max-w-full overflow-x-auto"><Table>
+  return <CpfTableViewport><Table className="min-w-[2200px]">
     <TableHeader><TableRow><TableHead>Numéro de facture CRM</TableHead><TableHead>Numéro de facture CPF</TableHead><TableHead>Numéro dossier CPF</TableHead><TableHead>Destinataire</TableHead><TableHead>Nom/prénom apprenant</TableHead><TableHead>Émission</TableHead><TableHead>TTC facturé CRM</TableHead><TableHead>Règlement CPF</TableHead><TableHead>Statut / contrôle</TableHead><TableHead>Motif</TableHead><TableHead>CRM</TableHead></TableRow></TableHeader>
     <TableBody>{lignes.map((l, n) => <TableRow key={`${l.numero}-${l.dossier}-${n}`}>
       <TableCell className="whitespace-pre font-medium">{l.numeroCrm || "Non renseigné"}</TableCell>
@@ -38,9 +39,10 @@ function ListeEcarts({ lignes }: { lignes: EcartCpf[] }) {
         {l.factureId && <Button variant="ghost" size="icon" title="Ouvrir la facture CRM" asChild><a href={`/?section=comptabilite&onglet=factures&facture=${encodeURIComponent(l.factureId)}`} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" /></a></Button>}
       </TableCell>
     </TableRow>)}</TableBody>
-  </Table></div>;
+  </Table></CpfTableViewport>;
 }
 export function ControleExportCpf({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  const [pleinEcran, setPleinEcran] = useState(false);
   const [annee, setAnnee] = useState(2026);
   const [siret, setSiret] = useState(SIRET_CRM);
   const [societe, setSociete] = useState("SERVICES PRO / FTRANSPORT");
@@ -146,8 +148,9 @@ export function ControleExportCpf({ open, onOpenChange }: { open: boolean; onOpe
     return detaillerFacturationCpf(factures.map((f) => ({ ...f, siretEmetteur: SIRET_CRM })), archives.filter((a) => !exclus.has(a.id)), annee, siret);
   }, [r, factures, archives, exclus, annee, siret]);
   const clientsIncertain = r ? factures.filter((f) => perimetreClientCpf(f) === "a_verifier" && r.periodes.some((p) => !!f.date_emission && f.date_emission >= p.debut && f.date_emission <= p.fin) && !["brouillon", "annulee"].includes(f.statut ?? "")) : [];
-  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="w-[calc(100%_-_1rem)] min-w-0 max-w-7xl max-h-[92dvh] overflow-x-hidden overflow-y-auto">
-    <DialogHeader><DialogTitle>Rapprocher l’export CPF (CSV)</DialogTitle><DialogDescription>Contrôle des numéros de facture — facturation CRM et règlements CPF séparés.</DialogDescription></DialogHeader>
+  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className={`flex min-w-0 max-w-none flex-col overflow-hidden p-3 sm:p-5 ${pleinEcran ? "h-[100dvh] w-screen rounded-none sm:rounded-none" : "h-[95dvh] w-[98vw]"}`}>
+    <DialogHeader className="relative min-w-0 shrink-0 pr-20 text-left"><DialogTitle>Rapprocher l’export CPF (CSV)</DialogTitle><DialogDescription>Contrôle des numéros de facture — facturation CRM et règlements CPF séparés.</DialogDescription><Button variant="outline" size="icon" className="absolute right-8 top-0" title={pleinEcran ? "Restaurer la fenêtre" : "Plein écran"} aria-label={pleinEcran ? "Restaurer la fenêtre" : "Plein écran"} onClick={() => setPleinEcran((v) => !v)}>{pleinEcran ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}</Button></DialogHeader>
+    <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden pr-1" data-cpf-dialog-body>
     <section className="min-w-0 space-y-3 border-b pb-4">
       <div className="grid gap-3 sm:grid-cols-3">
         <div><Label htmlFor="cpf-annee">Année civile</Label><Input id="cpf-annee" type="number" min={2000} max={2100} value={annee} onChange={(e) => { const n = Number(e.target.value); setAnnee(n); setDebut(`${n}-01-01`); setFin(`${n}-12-31`); }} /></div>
@@ -192,5 +195,6 @@ export function ControleExportCpf({ open, onOpenChange }: { open: boolean; onOpe
       <details className="border-t pt-3"><summary className="cursor-pointer font-semibold">AVANCE — hors factures ({r.avances.length} · {euros(r.totalAvances)} réglés)</summary><ListeEcarts lignes={r.avances} /></details>
       <p className="text-sm text-muted-foreground">L’apprenant affiché provient de la fiche liée à la facture CRM, jamais du client facturé ou du montant. Sans lien fiable : « Non identifié ». La référence CPF dédiée reste nécessaire pour prouver la concordance du dossier, indépendamment de ce nom. Les numéros retrouvés sans dossier/identité vérifiables restent dans les écarts, pas dans les absences.</p>
     </section>}
+    </div>
   </DialogContent></Dialog>;
 }
