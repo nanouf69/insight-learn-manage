@@ -1,4 +1,7 @@
 # Roadmap — chantiers ouverts (13/11/2026)
+## Complément écarts CPF / CRM — 04/12 18:18 UTC
+- [x] Troisième onglet détaillé, comparaisons de même nature au centime, catégories et export ; aucune écriture financière. Dossier CPF dédié absent = différence non quantifiée, jamais inventée.
+- [x] 73 tests PASS, parcours fictifs 320/390/768/1280 PASS, deux listes préservées ; rapport docs/ecarts-facturation-cpf-2026-12-04.md. Aperçu non publié ; fichier et session admin réels non fournis.
 ## Contrôle factures CPF par export de règlements — 04/12 18:00 UTC
 - [x] Import UTF-8 « ; », périodes explicites et originaux immuables administrateur/SIRET ; migrations 0349/0350 appliquées et relues, zéro export réel ; doublons/chevauchements non destructifs.
 - [x] Deux listes, année/date émission, avances/écarts distincts et export CSV ; aucune facture/paiement modifié. Identité reste Non identifié sans référence CPF CRM dédiée ; autre SIRET non comparé sans périmètre prouvé.

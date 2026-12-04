@@ -48,6 +48,8 @@ async def main():
      await route.fulfill(json=result);return
     if path.endswith('/rest/v1/factures') and req.method=='GET': await route.fulfill(json=FACTURES);return
     if path.endswith('/rest/v1/factures_supprimees') and req.method=='GET': await route.fulfill(json=[]);return
+    if path.endswith('/rest/v1/apprenants') and req.method=='GET': await route.fulfill(json=[{'id':'fake-student','nom':'TEST','prenom':'Alice'}]);return
+    if path.endswith('/rest/v1/facture_paiements') and req.method=='GET': await route.fulfill(json=[{'id':'p','facture_id':'f-match','montant':80,'date_paiement':'2026-05-16'}]);return
     # Aucun auth, courrier ou autre appel réel n’est permis par ce test.
     await route.abort()
    await context.route('**/*',transport)
@@ -89,6 +91,23 @@ async def main():
    download=await d.value; dest=OUT/f'ecarts-{width}.csv'; await download.save_as(str(dest))
    content=dest.read_text(encoding='utf-8-sig')
    assert '"000001"' in content and '"MONTANT_REGLEMENT_CPF"' in content
+   await page.get_by_role('tab',name='Écarts et erreurs de facturation CRM / CPF',exact=False).click()
+   await page.get_by_role('tabpanel').get_by_text('Alice',exact=True).wait_for()
+   await page.get_by_role('tabpanel').get_by_text('Numéro dossier CPF CRM absent',exact=False).wait_for()
+   assert await page.get_by_role('tabpanel').get_by_text('Non comparable',exact=True).count()==387
+   assert await page.get_by_role('tabpanel').get_by_text('Facturé CRM − facturé CPF · 0 comparaisons',exact=True).count()==1
+   assert await page.get_by_role('tabpanel').get_by_text('Réglé CRM − réglé CPF · 0 comparaisons',exact=True).count()==1
+   await page.get_by_role('tabpanel').get_by_role('table').get_by_role('row').nth(1).screenshot(path=str(OUT/f'details-row-{width}.png'))
+   await page.get_by_role('tablist').scroll_into_view_if_needed()
+   await page.screenshot(path=str(OUT/f'details-viewport-{width}.png'))
+   assert await page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+   assert await page.get_by_role('dialog').evaluate('(e)=>e.scrollWidth <= e.clientWidth + 1')
+   async with page.expect_download() as detailed_download:
+    await page.get_by_role('button',name='Exporter le détail CSV').click()
+   detailed=await detailed_download.value; detailed_path=OUT/f'detailed-{width}.csv'; await detailed.save_as(str(detailed_path))
+   detailed_text=detailed_path.read_text(encoding='utf-8-sig')
+   assert '"Alice"' in detailed_text and '"NON_COMPARABLE"' in detailed_text and '"80.00"' in detailed_text
+   await page.get_by_role('tab',name='Factures CPF absentes du CRM (335)').click()
    await page.get_by_text('Ambiguïtés et écarts séparés (1)',exact=True).click()
    await page.get_by_text('Dossier CPF CRM non renseigné : identité non vérifiable',exact=False).wait_for()
    await page.get_by_text('AVANCE — hors factures',exact=False).click()
@@ -120,7 +139,7 @@ async def main():
    await page.get_by_text('Exports conservables séparément',exact=False).wait_for()
    assert await page.get_by_role('tab').count()==0
    assert not errors,errors
-   print(f'PASS {width}px : refus hors période, import/archive relue 386=336+50, deux onglets, CSV, doublon/chevauchement, erreur de lecture bloquante, année/SIRET, aucune écriture facture/paiement et aucun débordement global/modal.')
+   print(f'PASS {width}px : refus hors période, import/archive relue 386=336+50, trois onglets, identité CRM et règlement lu, absence de comparaison non prouvée, deux CSV, doublon/chevauchement, erreur bloquante, année/SIRET, aucune écriture financière ni débordement global/modal.')
    await context.close()
   await browser.close()
 

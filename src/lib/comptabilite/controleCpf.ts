@@ -3,8 +3,9 @@ import Papa from "papaparse";
 export const SIRET_CRM = "82346156100016";
 export const COLONNES_CPF = ["NUMERO_DOSSIER", "NUMERO_FACTURE", "TYPE FACTURE", "DATE_EMISSION_FACTURE", "MONTANT_REGLEMENT", "STATUT_REGLEMENT", "DATE_REGLEMENT", "DOSSIER EN CONTROLE O/N"];
 export interface LigneReglementCpf {
-  dossier: string; numero: string; type: "FACTURE" | "AVANCE"; date: string;
+  dossier: string; numero: string; type: "FACTURE" | "AVANCE" | "AVOIR"; date: string;
   montantReglement: number; statut: string; dateReglement: string | null; controle: string;
+  montantFacture?: number;
 }
 export interface ArchiveCpf {
   id: string; societe: string; siret: string; periode_debut: string; periode_fin: string;
@@ -16,6 +17,9 @@ export interface FactureControleCpf {
   // Exclusivement une référence explicitement identifiée comme CPF. Jamais CMA/convention par supposition.
   dossierCpf?: string | null;
   siretEmetteur?: string | null;
+  nom?: string | null; prenom?: string | null;
+  montantRegle?: number | null;
+  dateReglementCrm?: string | null;
 }
 export interface IdentiteDossierCpf { dossier: string; apprenantId: string; nom: string; prenom: string; siret: string }
 export interface EcartCpf {
@@ -53,7 +57,7 @@ export function lireReglementsCpf(csv: string): LigneReglementCpf[] {
     if (r.length !== header.length) fail("nombre de colonnes incorrect");
     const get = (c: string) => (r[header.indexOf(c)] ?? "").trim();
     const type = get("TYPE FACTURE").toUpperCase();
-    if (type !== "FACTURE" && type !== "AVANCE") fail("type différent de FACTURE ou AVANCE");
+    if (type !== "FACTURE" && type !== "AVANCE" && type !== "AVOIR") fail("type différent de FACTURE, AVANCE ou AVOIR");
     const date = dateCpf(get("DATE_EMISSION_FACTURE"));
     if (!date) return fail("date d’émission invalide");
     const montant = get("MONTANT_REGLEMENT").replace(/[\s\u00a0\u202f]/g, "").replace(",", ".");
@@ -65,8 +69,11 @@ export function lireReglementsCpf(csv: string): LigneReglementCpf[] {
     if (dr && !dateReglement) fail("date de règlement invalide");
     const controle = get("DOSSIER EN CONTROLE O/N").toUpperCase();
     if (controle && controle !== "O" && controle !== "N") fail("contrôle attendu O ou N");
-    return { dossier, numero, type: type as "FACTURE" | "AVANCE", date, montantReglement: Number(montant),
-      statut: get("STATUT_REGLEMENT"), dateReglement, controle };
+    const factureBrute = header.includes("MONTANT_FACTURE") ? get("MONTANT_FACTURE").replace(/[\s\u00a0\u202f]/g, "").replace(",", ".") : "";
+    if (factureBrute && !/^-?\d+(\.\d{1,2})?$/.test(factureBrute)) fail("montant facturé invalide");
+    return { dossier, numero, type: type as LigneReglementCpf["type"], date, montantReglement: Number(montant),
+      statut: get("STATUT_REGLEMENT"), dateReglement, controle,
+      ...(factureBrute ? { montantFacture: Number(factureBrute) } : {}) };
   });
 }
 export function preparerArchiveCpf(csv: string, debut: string, fin: string, annee: number) {
@@ -76,7 +83,7 @@ export function preparerArchiveCpf(csv: string, debut: string, fin: string, anne
     throw new Error("Des dates d’émission sont hors de la période déclarée : corrigez la période avant de conserver cet export.");
   return lignes;
 }
-const cleLigne = (l: LigneReglementCpf) => JSON.stringify([normaliserNumeroCpf(l.numero), normaliserNumeroCpf(l.dossier), l.type, l.date, l.montantReglement, l.statut, l.dateReglement, l.controle]);
+export const cleLigneCpf = (l: LigneReglementCpf) => JSON.stringify([normaliserNumeroCpf(l.numero), normaliserNumeroCpf(l.dossier), l.type, l.date, l.montantReglement, l.statut, l.dateReglement, l.controle, l.montantFacture ?? null]);
 
 export function comparerCpf(factures: FactureControleCpf[], archives: ArchiveCpf[], annee: number, siret: string,
   identites: IdentiteDossierCpf[] = []) {
@@ -86,7 +93,7 @@ export function comparerCpf(factures: FactureControleCpf[], archives: ArchiveCpf
   for (const a of retenues) {
     const dansExport = new Map<string, LigneReglementCpf[]>();
     for (const l of preparerArchiveCpf(a.csv_original, a.periode_debut, a.periode_fin, annee)) {
-      const k = cleLigne(l); dansExport.set(k, [...(dansExport.get(k) ?? []), l]);
+      const k = cleLigneCpf(l); dansExport.set(k, [...(dansExport.get(k) ?? []), l]);
     }
     for (const [k, ls] of dansExport) {
       const precedentes = occurrences.get(k) ?? [];
