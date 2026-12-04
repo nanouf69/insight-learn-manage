@@ -19,6 +19,7 @@ interface LibreDoc {
   nom_fichier: string | null;
   url: string | null;
   created_at: string | null;
+  type_document?: string | null;
 }
 
 export function DossierDocumentsLibres({ apprenantId }: Props) {
@@ -44,6 +45,49 @@ export function DossierDocumentsLibres({ apprenantId }: Props) {
   useEffect(() => {
     load();
   }, [load]);
+
+  const arretRef = useRef<HTMLInputElement>(null);
+  const [arretOuvert, setArretOuvert] = useState(false);
+  const [arretDebut, setArretDebut] = useState("");
+  const [arretFin, setArretFin] = useState("");
+
+  const fr = (d: string) => d.split("-").reverse().join("/");
+
+  const handleArret = async (files: FileList | null) => {
+    const file = files?.[0];
+    if (arretRef.current) arretRef.current.value = "";
+    if (!file) return;
+    if (!arretDebut || !arretFin || arretFin < arretDebut) {
+      toast.error("Indiquez une date de début et une date de fin valides");
+      return;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      toast.error(`${file.name} : fichier trop volumineux (max 4 Mo)`);
+      return;
+    }
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("apprenant_id", apprenantId);
+      formData.append("titre", `Arrêt maladie du ${fr(arretDebut)} au ${fr(arretFin)}`);
+      formData.append(
+        "type_document",
+        `libre_arret_maladie_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      );
+      const data = await uploadInscriptionDocument(formData);
+      if (!(data as any)?.success) throw new Error((data as any)?.error || "Upload échoué");
+      toast.success("Arrêt maladie ajouté au dossier");
+      setArretOuvert(false);
+      setArretDebut("");
+      setArretFin("");
+      load();
+    } catch (e: any) {
+      toast.error(`Arrêt maladie : ${e?.message || "erreur d'upload"}`);
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const handleFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -153,7 +197,17 @@ export function DossierDocumentsLibres({ apprenantId }: Props) {
             Documents ajoutés au dossier
             <Badge variant="secondary">{docs.length}</Badge>
           </CardTitle>
-          <div>
+          <div className="flex flex-wrap gap-2 justify-end">
+            <Button
+              size="sm"
+              variant="outline"
+              className="gap-2"
+              disabled={uploading}
+              onClick={() => setArretOuvert((v) => !v)}
+            >
+              <FileText className="w-4 h-4" />
+              Arrêt maladie
+            </Button>
             <input
               ref={inputRef}
               type="file"
@@ -175,6 +229,27 @@ export function DossierDocumentsLibres({ apprenantId }: Props) {
         </div>
       </CardHeader>
       <CardContent className="space-y-2">
+        {arretOuvert && (
+          <div className="border rounded-lg p-3 space-y-3 bg-muted/30">
+            <p className="text-sm font-medium">Déposer un arrêt maladie (certificat médical)</p>
+            <div className="flex flex-col sm:flex-row gap-3">
+              <label className="text-sm flex flex-col gap-1">
+                Du
+                <input type="date" className="border rounded px-2 py-1 bg-background" value={arretDebut} onChange={(e) => setArretDebut(e.target.value)} />
+              </label>
+              <label className="text-sm flex flex-col gap-1">
+                Au
+                <input type="date" className="border rounded px-2 py-1 bg-background" value={arretFin} onChange={(e) => setArretFin(e.target.value)} />
+              </label>
+            </div>
+            <input ref={arretRef} type="file" accept=".pdf,image/*" className="hidden" onChange={(e) => handleArret(e.target.files)} />
+            <Button size="sm" className="gap-2" disabled={uploading || !arretDebut || !arretFin} onClick={() => arretRef.current?.click()}>
+              {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+              Choisir le certificat
+            </Button>
+            <p className="text-xs text-muted-foreground">Le justificatif est conservé dans le dossier ; il ne modifie ni les signatures, ni les présences, ni les accès.</p>
+          </div>
+        )}
         {loading ? (
           <p className="text-sm text-muted-foreground">Chargement…</p>
         ) : docs.length === 0 ? (
@@ -200,14 +275,16 @@ export function DossierDocumentsLibres({ apprenantId }: Props) {
                 <Button size="sm" variant="ghost" onClick={() => handleRename(doc)} title="Renommer">
                   <Pencil className="w-4 h-4" />
                 </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="text-destructive"
-                  onClick={() => handleDelete(doc)}
-                >
-                  <Trash2 className="w-4 h-4" />
-                </Button>
+                {!(doc as any).type_document?.startsWith("libre_arret_maladie_") && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-destructive"
+                    onClick={() => handleDelete(doc)}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                )}
               </div>
             </div>
           ))
