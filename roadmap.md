@@ -1,4 +1,7 @@
 # Roadmap — chantiers ouverts (13/11/2026)
+## Identités et numéros CPF / CRM — 04/12 19:12 UTC
+- [x] Colonnes destinataire/apprenant et numéros CRM/CPF/dossier séparées, originaux et CSV intacts ; rapprochement exact seulement.
+- [x] Audit réel lecture seule : compteurs 79/54/465 reproduits, absences inchangées, aucune paire de format expliquant les absences ; 132 tests PASS et navigateur fictif 320/390/768/1280 PASS. Rapport docs/cpf-identites-numeros-2026-12-04.md ; consultation UI réelle refusée, frontend non publié.
 ## Vidéos MP4 dans les cours — 04/12 18:54 UTC
 - [x] Dépôt MP4 privé, support additionnel dans fichiers et lecture intégrée admin/apprenant ; lecture sans preuve de progression, original vidéo conservé si retiré du cours, supports existants inchangés.
 - [x] Format/limite 50 Mo, 23 tests PASS, dépôt/sauvegarde/lecture T3P fictifs à 390/1280 PASS ; aucun cours réel modifié. Consultation admin réelle non prouvée (session reçue redirigée vers accès cours expiré) ; frontend à publier. Rapport docs/videos-mp4-cours-2026-12-04.md.

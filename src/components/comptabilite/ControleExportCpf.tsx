@@ -24,13 +24,17 @@ function telecharger(contenu: string, nom: string) {
 function ListeEcarts({ lignes }: { lignes: EcartCpf[] }) {
   if (!lignes.length) return <p className="py-4 text-sm text-muted-foreground">Aucun écart dans le périmètre contrôlé.</p>;
   return <div className="max-w-full overflow-x-auto"><Table>
-    <TableHeader><TableRow><TableHead>Facture / dossier CPF</TableHead><TableHead>Émission</TableHead><TableHead>Identité</TableHead><TableHead>TTC facturé CRM</TableHead><TableHead>Règlement CPF</TableHead><TableHead>Statut / contrôle</TableHead><TableHead>Motif</TableHead><TableHead>CRM</TableHead></TableRow></TableHeader>
+    <TableHeader><TableRow><TableHead>Numéro de facture CRM</TableHead><TableHead>Numéro de facture CPF</TableHead><TableHead>Numéro dossier CPF</TableHead><TableHead>Destinataire</TableHead><TableHead>Nom/prénom apprenant</TableHead><TableHead>Émission</TableHead><TableHead>TTC facturé CRM</TableHead><TableHead>Règlement CPF</TableHead><TableHead>Statut / contrôle</TableHead><TableHead>Motif</TableHead><TableHead>CRM</TableHead></TableRow></TableHeader>
     <TableBody>{lignes.map((l, n) => <TableRow key={`${l.numero}-${l.dossier}-${n}`}>
-      <TableCell className="whitespace-nowrap font-medium">{l.numero}<span className="block text-xs text-muted-foreground">{l.dossier || "Dossier non renseigné"}</span></TableCell>
-      <TableCell className="whitespace-nowrap">{l.date || "—"}</TableCell><TableCell>{l.identite}</TableCell>
+      <TableCell className="whitespace-pre font-medium">{l.numeroCrm || "Non renseigné"}</TableCell>
+      <TableCell className="whitespace-pre font-medium">{l.numeroCpf || "Non renseigné"}</TableCell>
+      <TableCell className="whitespace-pre">{l.dossier || "Non renseigné"}</TableCell>
+      <TableCell className="min-w-48 max-w-64 whitespace-pre-wrap break-words">{l.destinataire || "Non renseigné"}{!l.destinataire && <span className="block text-xs text-muted-foreground">Périmètre CPF : Caisse des Dépôts ; client non fourni par l’export.</span>}</TableCell>
+      <TableCell className="min-w-40">{l.nomApprenant || l.prenomApprenant ? `${l.prenomApprenant} ${l.nomApprenant}`.trim() : l.identite}<span className="block text-xs text-muted-foreground">{l.apprenantCrmId ? "Fiche liée à la facture CRM ; dossier CPF à vérifier séparément." : "Aucun lien CRM identifié."}</span></TableCell>
+      <TableCell className="whitespace-nowrap">{l.date || "—"}</TableCell>
       <TableCell className="whitespace-nowrap">{euros(l.montantFacture)}</TableCell><TableCell className="whitespace-nowrap">{euros(l.montantReglement)}<span className="block text-xs text-muted-foreground">{l.dateReglement || "Date non fournie"}</span></TableCell><TableCell>{l.statut || "—"}<span className="block text-xs text-muted-foreground">Contrôle : {l.controle || "—"}</span></TableCell>
       <TableCell className="min-w-56 text-sm">{l.motif}</TableCell><TableCell>
-        {l.apprenantId ? <Button variant="ghost" size="icon" title="Ouvrir la fiche CRM" asChild><a href={`/?section=crm&apprenant=${encodeURIComponent(l.apprenantId)}`} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" /></a></Button> : "—"}
+        {(l.apprenantCrmId || l.apprenantId) ? <Button variant="ghost" size="icon" title="Ouvrir la fiche CRM" asChild><a href={`/?section=crm&apprenant=${encodeURIComponent(l.apprenantCrmId || l.apprenantId || "")}`} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" /></a></Button> : "—"}
         {l.factureId && <Button variant="ghost" size="icon" title="Ouvrir la facture CRM" asChild><a href={`/?section=comptabilite&onglet=factures&facture=${encodeURIComponent(l.factureId)}`} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" /></a></Button>}
       </TableCell>
     </TableRow>)}</TableBody>
@@ -186,7 +190,7 @@ export function ControleExportCpf({ open, onOpenChange }: { open: boolean; onOpe
       </Tabs>
       <details className="border-t pt-3"><summary className="cursor-pointer font-semibold">Ambiguïtés et écarts séparés ({r.anomalies.length})</summary><ListeEcarts lignes={r.anomalies} /></details>
       <details className="border-t pt-3"><summary className="cursor-pointer font-semibold">AVANCE — hors factures ({r.avances.length} · {euros(r.totalAvances)} réglés)</summary><ListeEcarts lignes={r.avances} /></details>
-      <p className="text-sm text-muted-foreground">Référence CPF dédiée absente du CRM actuel : apprenant « Non identifié », jamais déduit du client Caisse des Dépôts, du dossier CMA ou du montant. Lien facture/fiche seul sans dossier CPF prouvé insuffisant. Les numéros retrouvés sans dossier/identité vérifiables restent dans les écarts, pas dans les absences.</p>
+      <p className="text-sm text-muted-foreground">L’apprenant affiché provient de la fiche liée à la facture CRM, jamais du client facturé ou du montant. Sans lien fiable : « Non identifié ». La référence CPF dédiée reste nécessaire pour prouver la concordance du dossier, indépendamment de ce nom. Les numéros retrouvés sans dossier/identité vérifiables restent dans les écarts, pas dans les absences.</p>
     </section>}
   </DialogContent></Dialog>;
 }

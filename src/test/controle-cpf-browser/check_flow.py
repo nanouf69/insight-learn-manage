@@ -82,8 +82,8 @@ async def main():
    await page.get_by_role('tablist').screenshot(path=str(OUT/f'tabs-{width}.png'))
    await page.get_by_role('tab',name='Factures CPF absentes du CRM (335)').click()
    await page.get_by_role('cell').filter(has_text='000001').first.wait_for()
-   await page.get_by_role('tabpanel').get_by_role('cell',name='Non identifié',exact=True).last.wait_for()
-   assert await page.get_by_role('tabpanel').get_by_role('cell',name='Non identifié',exact=True).count()==335
+   await page.get_by_role('tabpanel').get_by_role('cell',name='Non identifié',exact=False).last.wait_for()
+   assert await page.get_by_role('tabpanel').get_by_role('cell',name='Non identifié',exact=False).count()==335
    assert await page.evaluate('document.documentElement.scrollWidth <= innerWidth')
    assert await page.get_by_role('dialog').evaluate('(e)=>e.scrollWidth <= e.clientWidth + 1')
    await page.get_by_role('dialog').screenshot(path=str(OUT/f'dialog-{width}.png'))
@@ -92,14 +92,18 @@ async def main():
    download=await d.value; dest=OUT/f'ecarts-{width}.csv'; await download.save_as(str(dest))
    content=dest.read_text(encoding='utf-8-sig')
    assert '"000001"' in content and '"MONTANT_REGLEMENT_CPF"' in content
+   assert '"NUMERO_FACTURE_CRM"' in content and '"NUMERO_FACTURE_CPF"' in content and '"DESTINATAIRE"' in content
    await page.get_by_role('tab',name='Écarts et erreurs de facturation CRM / CPF',exact=False).click()
-   assert await page.get_by_role('tabpanel').get_by_text('Alice',exact=True).count()==0
+   await expect(page.get_by_role('tabpanel').get_by_role('cell',name='Alice TEST',exact=False)).to_be_visible()
    await page.get_by_text('Client facturé à vérifier — hors comparaison (1)',exact=True).click()
    await page.get_by_text('AMBIGU · 2026-02-01 · CDC',exact=False).wait_for()
    await page.get_by_role('tabpanel').get_by_text('Numéro dossier CPF CRM absent',exact=False).wait_for()
    assert await page.get_by_role('tabpanel').get_by_text('Non comparable',exact=True).count()==387
    assert await page.get_by_role('tabpanel').get_by_text('Facturé CRM − facturé CPF · 0 comparaisons',exact=True).count()==1
    assert await page.get_by_role('tabpanel').get_by_text('Réglé CRM − réglé CPF · 0 comparaisons',exact=True).count()==1
+   await expect(page.get_by_role('tabpanel').get_by_role('columnheader',name='Destinataire',exact=True)).to_be_visible()
+   await expect(page.get_by_role('tabpanel').get_by_role('columnheader',name='Numéro de facture CRM',exact=True)).to_be_visible()
+   await expect(page.get_by_role('tabpanel').get_by_role('columnheader',name='Numéro de facture CPF',exact=True)).to_be_visible()
    await page.get_by_role('tabpanel').get_by_role('table').get_by_role('row').nth(1).screenshot(path=str(OUT/f'details-row-{width}.png'))
    await page.get_by_role('tablist').scroll_into_view_if_needed()
    await page.screenshot(path=str(OUT/f'details-viewport-{width}.png'))
@@ -109,7 +113,7 @@ async def main():
     await page.get_by_role('button',name='Exporter le détail CSV').click()
    detailed=await detailed_download.value; detailed_path=OUT/f'detailed-{width}.csv'; await detailed.save_as(str(detailed_path))
    detailed_text=detailed_path.read_text(encoding='utf-8-sig')
-   assert '"Alice"' not in detailed_text and '"NON_COMPARABLE"' in detailed_text and '"80.00"' in detailed_text and 'HORS-CPF' not in detailed_text and 'AMBIGU' not in detailed_text
+   assert '"Alice"' in detailed_text and '"NON_COMPARABLE"' in detailed_text and '"80.00"' in detailed_text and 'HORS-CPF' not in detailed_text and 'AMBIGU' not in detailed_text
    await page.get_by_role('tab',name='Factures CPF absentes du CRM (335)').click()
    await page.get_by_text('Ambiguïtés et écarts séparés (1)',exact=True).click()
    await page.get_by_text('Dossier CPF CRM non renseigné : identité non vérifiable',exact=False).wait_for()

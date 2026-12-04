@@ -3,6 +3,7 @@ import { perimetreClientCpf } from "./clientFactureCpf";
 
 export type BaseEcartCpf = "FACTURATION" | "REGLEMENTS";
 export interface DetailFacturationCpf {
+  destinataire: string | null; nomApprenant: string; prenomApprenant: string; apprenantCrmId: string | null;
   nom: string; prenom: string; apprenantId: string | null; factureId: string | null;
   dossierCrm: string; dossierCpf: string; numeroCrm: string; numeroCpf: string;
   dateCrm: string; dateCpf: string; dateReglementCpf: string; dateReglementCrm: string; type: string;
@@ -34,6 +35,7 @@ export function detaillerFacturationCpf(factures: FactureControleCpf[], archives
   const ajouter = (f: FactureControleCpf | null, l: LigneReglementCpf | null, ambigu: boolean, motifInitial?: string) => {
     const identiteProuvee = !ambigu && !!f?.apprenant_id && !!f.dossierCpf && (!l || normaliserNumeroCpf(f.dossierCpf) === normaliserNumeroCpf(l.dossier));
     const d: DetailFacturationCpf = {
+      destinataire: f?.client_nom || null, nomApprenant: f?.apprenant_id ? f.nom ?? "" : "", prenomApprenant: f?.apprenant_id ? f.prenom ?? "" : "", apprenantCrmId: f?.apprenant_id && (f.nom || f.prenom) ? f.apprenant_id : null,
       nom: identiteProuvee ? f?.nom ?? "" : "", prenom: identiteProuvee ? f?.prenom ?? "" : "", apprenantId: identiteProuvee ? f?.apprenant_id ?? null : null, factureId: f?.id ?? null,
       dossierCrm: f?.dossierCpf ?? "", dossierCpf: l?.dossier ?? "", numeroCrm: f?.numero ?? "", numeroCpf: l?.numero ?? "",
       dateCrm: f?.date_emission ?? "", dateCpf: l?.date ?? "", dateReglementCpf: l?.dateReglement ?? "", dateReglementCrm: f?.dateReglementCrm ?? "",
@@ -48,6 +50,7 @@ export function detaillerFacturationCpf(factures: FactureControleCpf[], archives
     if (l?.dateReglement && l.dateReglement < l.date) d.motifs.push("Date de règlement CPF antérieure à la date d’émission");
     if (!d.nom && !d.prenom) d.motifs.push("Identité non identifiée : aucun nom déduit du numéro ou du montant");
     if (f && l) {
+      if (f.numero !== l.numero) d.motifs.push("Format du numéro différent : égalité après normalisation casse/espaces uniquement ; originaux conservés");
       if (f.date_emission !== l.date) d.motifs.push("Dates d’émission CRM / CPF différentes");
       if (!f.dossierCpf) d.motifs.push("Numéro dossier CPF CRM absent : correspondance dossier non vérifiable");
       else if (normaliserNumeroCpf(f.dossierCpf) !== normaliserNumeroCpf(l.dossier)) d.motifs.push("Numéros dossier CRM / CPF différents");
@@ -94,9 +97,9 @@ export function exporterDetailsFacturationCpf(details: DetailFacturationCpf[]) {
   const cellule = (v: unknown) => { const s = String(v ?? ""); return `"${(/^[=+\-@\t\r]/.test(s) && !/^-?\d+\.\d{2}$/.test(s) ? "'" + s : s).replace(/"/g, '""')}"`; };
   const euros = (v: number | null | undefined) => v == null ? "" : v.toFixed(2);
   return "\uFEFF" + [
-    ["NOM_CRM", "PRENOM_CRM", "DOSSIER_CRM", "DOSSIER_CPF", "FACTURE_CRM", "FACTURE_CPF", "DATE_CRM", "DATE_CPF", "TYPE", "FACTURE_MONTANT_CRM", "FACTURE_MONTANT_CPF", "REGLEMENT_CRM", "REGLEMENT_CPF", "DATE_REGLEMENT_CPF", "DATE_REGLEMENT_CRM", "STATUT_REGLEMENT", "BASE_COMPARABLE", "ECART_CRM_MOINS_CPF", "ECART_ABSOLU", "MOTIF", "STATUT_CONTROLE", "FICHE_CRM", "ID_FACTURE_CRM"].map(cellule).join(";"),
-    ...details.flatMap((d) => (d.comparaisons.length ? d.comparaisons : [null]).map((c) => [d.nom, d.prenom, d.dossierCrm, d.dossierCpf, d.numeroCrm, d.numeroCpf, d.dateCrm, d.dateCpf, d.type,
+    ["NOM_CRM", "PRENOM_CRM", "DOSSIER_CRM", "DOSSIER_CPF", "FACTURE_CRM", "FACTURE_CPF", "DATE_CRM", "DATE_CPF", "TYPE", "FACTURE_MONTANT_CRM", "FACTURE_MONTANT_CPF", "REGLEMENT_CRM", "REGLEMENT_CPF", "DATE_REGLEMENT_CPF", "DATE_REGLEMENT_CRM", "STATUT_REGLEMENT", "BASE_COMPARABLE", "ECART_CRM_MOINS_CPF", "ECART_ABSOLU", "MOTIF", "STATUT_CONTROLE", "FICHE_CRM", "ID_FACTURE_CRM", "DESTINATAIRE", "NOM_APPRENANT_CRM", "PRENOM_APPRENANT_CRM", "ID_APPRENANT_LIE_CRM"].map(cellule).join(";"),
+    ...details.flatMap((d) => (d.comparaisons.length ? d.comparaisons : [null]).map((c) => [d.nom, d.prenom, d.dossierCrm, d.dossierCpf, d.numeroCrm || "Non renseigné", d.numeroCpf || "Non renseigné", d.dateCrm, d.dateCpf, d.type,
       euros(d.factureCrm), euros(d.factureCpf), euros(d.reglementCrm), euros(d.reglementCpf), d.dateReglementCpf, d.dateReglementCrm, d.statutReglement,
-      c?.base ?? "NON_COMPARABLE", euros(c?.signe), euros(c?.absolu), d.motifs.join(" · "), d.statut, d.apprenantId, d.factureId].map(cellule).join(";"))),
+      c?.base ?? "NON_COMPARABLE", euros(c?.signe), euros(c?.absolu), d.motifs.join(" · "), d.statut, d.apprenantId, d.factureId, d.destinataire || "Non renseigné", d.nomApprenant || "Non renseigné", d.prenomApprenant || "Non renseigné", d.apprenantCrmId].map(cellule).join(";"))),
   ].join("\r\n");
 }

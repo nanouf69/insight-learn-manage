@@ -18,17 +18,20 @@ export function EcartsFacturationCpf({ resultat, erreur, telecharger }: {
       {t.nombre ? <dl className="grid grid-cols-2 gap-1"><dt>Écarts positifs</dt><dd>{euro(t.positifs)}</dd><dt>Écarts négatifs</dt><dd>{euro(t.negatifs)}</dd><dt>Écart net</dt><dd>{euro(t.net)}</dd><dt>Écarts absolus</dt><dd>{euro(t.absolus)}</dd></dl> : <p className="text-muted-foreground">Non quantifié : aucune base comparable prouvée.</p>}
     </div>)}</div>
     {!resultat.details.length ? <p className="text-muted-foreground">Aucune observation dans la période couverte.</p> : <div className="max-w-full overflow-x-auto"><Table>
-      <TableHeader><TableRow>{["Nom / prénom CRM", "Dossiers CRM / CPF", "Factures CRM / CPF", "Dates d’émission CRM / CPF", "Type / statut règlement", "Facturé CRM", "Facturé CPF", "Réglé CRM", "Réglé CPF", "Écart signé / absolu", "Motif / contrôle", "CRM"].map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
+      <TableHeader><TableRow>{["Destinataire", "Nom/prénom apprenant", "Dossier CPF enregistré CRM", "Numéro dossier CPF export", "Numéro de facture CRM", "Numéro de facture CPF", "Dates d’émission CRM / CPF", "Type / statut règlement", "Facturé CRM", "Facturé CPF", "Réglé CRM", "Réglé CPF", "Écart signé / absolu", "Motif / contrôle", "CRM"].map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
       <TableBody>{resultat.details.map((d, i) => <TableRow key={`${d.factureId}-${d.numeroCpf}-${i}`}>
-        <TableCell className="min-w-40">{d.nom || d.prenom ? <>{d.nom}<span className="block">{d.prenom}</span></> : "Non identifié"}</TableCell>
-        <TableCell className="whitespace-nowrap">CRM : {d.dossierCrm || "Non renseigné"}<span className="block">CPF : {d.dossierCpf || "Non renseigné"}</span></TableCell>
-        <TableCell className="whitespace-nowrap">CRM : {d.numeroCrm || "—"}<span className="block">CPF : {d.numeroCpf || "—"}</span></TableCell>
+        <TableCell className="min-w-48 max-w-64 whitespace-pre-wrap break-words">{d.destinataire || "Non renseigné"}{!d.destinataire && <span className="block text-xs text-muted-foreground">Périmètre CPF : Caisse des Dépôts ; client non fourni par l’export.</span>}</TableCell>
+        <TableCell className="min-w-40">{d.nomApprenant || d.prenomApprenant ? `${d.prenomApprenant} ${d.nomApprenant}`.trim() : "Non identifié"}{d.apprenantCrmId && <span className="block text-xs text-muted-foreground">Fiche liée à la facture CRM ; dossier CPF à vérifier séparément.</span>}</TableCell>
+        <TableCell className="whitespace-pre">{d.dossierCrm || "Non renseigné"}</TableCell>
+        <TableCell className="whitespace-pre">{d.dossierCpf || "Non renseigné"}</TableCell>
+        <TableCell className="whitespace-pre">{d.numeroCrm || "Non renseigné"}</TableCell>
+        <TableCell className="whitespace-pre">{d.numeroCpf || "Non renseigné"}</TableCell>
         <TableCell className="whitespace-nowrap">CRM : {d.dateCrm || "—"}<span className="block">CPF : {d.dateCpf || "—"}</span><span className="block text-xs text-muted-foreground">Réglé CRM : {d.dateReglementCrm || "Non disponible / multiple"}</span><span className="block text-xs text-muted-foreground">Réglé CPF : {d.dateReglementCpf || "—"}</span></TableCell>
         <TableCell>{d.type}<span className="block">{d.statutReglement || "—"}</span></TableCell>
         {[d.factureCrm, d.factureCpf, d.reglementCrm, d.reglementCpf].map((v, n) => <TableCell key={n} className="whitespace-nowrap">{euro(v)}</TableCell>)}
         <TableCell className="min-w-48">{d.comparaisons.length ? d.comparaisons.map((c) => <div key={c.base}>{c.base === "FACTURATION" ? "Facturation" : "Règlements"} : {c.signe > 0 ? "+" : ""}{euro(c.signe)}<span className="block">Absolu : {euro(c.absolu)}</span></div>) : "Non comparable"}</TableCell>
         <TableCell className="min-w-80"><ul className="list-disc space-y-1 pl-4">{d.motifs.map((m) => <li key={m}>{m}</li>)}</ul><span className="mt-2 block font-semibold">{d.statut}</span></TableCell>
-        <TableCell>{d.apprenantId && <Button variant="ghost" size="icon" title="Ouvrir la fiche CRM" asChild><a href={`/?section=crm&apprenant=${encodeURIComponent(d.apprenantId)}`} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" /></a></Button>}
+        <TableCell>{(d.apprenantCrmId || d.apprenantId) && <Button variant="ghost" size="icon" title="Ouvrir la fiche CRM" asChild><a href={`/?section=crm&apprenant=${encodeURIComponent(d.apprenantCrmId || d.apprenantId || "")}`} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" /></a></Button>}
           {d.factureId && <Button variant="ghost" size="icon" title="Ouvrir la facture CRM" asChild><a href={`/?section=comptabilite&onglet=factures&facture=${encodeURIComponent(d.factureId)}`} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" /></a></Button>}</TableCell>
       </TableRow>)}</TableBody>
     </Table></div>}

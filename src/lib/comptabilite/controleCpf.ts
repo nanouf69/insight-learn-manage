@@ -28,6 +28,7 @@ export interface EcartCpf {
   numero: string; dossier: string; date: string; montantFacture: number | null; montantReglement: number | null;
   statut: string; identite: string; apprenantId: string | null; factureId: string | null; motif: string;
   controle: string; dateReglement: string | null;
+  numeroCrm: string; numeroCpf: string; destinataire: string | null; nomApprenant: string; prenomApprenant: string; apprenantCrmId: string | null;
 }
 export const normaliserNumeroCpf = (s: string) => s.normalize("NFKC").trim().toUpperCase().replace(/\s+/g, "");
 
@@ -64,8 +65,8 @@ export function lireReglementsCpf(csv: string): LigneReglementCpf[] {
     if (!date) return fail("date d’émission invalide");
     const montant = get("MONTANT_REGLEMENT").replace(/[\s\u00a0\u202f]/g, "").replace(",", ".");
     if (!/^-?\d+(\.\d{1,2})?$/.test(montant)) fail("montant de règlement invalide");
-    const numero = get("NUMERO_FACTURE"), dossier = get("NUMERO_DOSSIER");
-    if (!numero || !dossier) fail("numéro facture ou dossier absent");
+    const numero = r[header.indexOf("NUMERO_FACTURE")] ?? "", dossier = r[header.indexOf("NUMERO_DOSSIER")] ?? "";
+    if (!numero.trim() || !dossier.trim()) fail("numéro facture ou dossier absent");
     const dr = get("DATE_REGLEMENT");
     const dateReglement = dr ? dateCpf(dr) : null;
     if (dr && !dateReglement) fail("date de règlement invalide");
@@ -120,6 +121,8 @@ export function comparerCpf(factures: FactureControleCpf[], archives: ArchiveCpf
     return { identite: i ? `${i.prenom} ${i.nom}`.trim() : "Non identifié", apprenantId: i?.apprenantId ?? null };
   };
   const row = (f: FactureControleCpf | null, l: LigneReglementCpf | null, motif: string): EcartCpf => ({
+    numeroCrm: f?.numero ?? "", numeroCpf: l?.numero ?? "", destinataire: f?.client_nom || null,
+    nomApprenant: f?.apprenant_id ? f.nom ?? "" : "", prenomApprenant: f?.apprenant_id ? f.prenom ?? "" : "", apprenantCrmId: f?.apprenant_id && (f.nom || f.prenom) ? f.apprenant_id : null,
     numero: l?.numero ?? f?.numero ?? "", dossier: l?.dossier ?? f?.dossierCpf ?? "", date: l?.date ?? f?.date_emission ?? "",
     montantFacture: f ? Number(f.montant_ttc) : null, montantReglement: l?.montantReglement ?? null,
     statut: l?.statut ?? f?.statut ?? "", ...identite(l?.dossier ?? f?.dossierCpf ?? ""), factureId: f?.id ?? null, motif,
@@ -142,6 +145,7 @@ export function comparerCpf(factures: FactureControleCpf[], archives: ArchiveCpf
     }
     const f = fs[0], l = ls[0];
     const motifs: string[] = [];
+    if (f.numero !== l.numero) motifs.push("Format du numéro différent : égalité après normalisation casse/espaces uniquement ; originaux conservés");
     if (f.date_emission !== l.date) motifs.push("Dates d’émission différentes");
     if (!f.dossierCpf) motifs.push("Dossier CPF CRM non renseigné : identité non vérifiable");
     else if (normaliserNumeroCpf(f.dossierCpf) !== normaliserNumeroCpf(l.dossier)) motifs.push("Numéros de dossier CPF différents");
@@ -167,8 +171,8 @@ export function exporterEcartsCpf(listes: { categorie: string; lignes: EcartCpf[
   // Neutralise les formules tableur, sans convertir les numéros en nombres ni supprimer les zéros.
   const texte = (s: string) => /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
   return "\uFEFF" + [
-    ["CATEGORIE", "NUMERO_FACTURE", "NUMERO_DOSSIER", "DATE_EMISSION", "MONTANT_FACTURE_CRM", "MONTANT_REGLEMENT_CPF", "STATUT", "DATE_REGLEMENT", "CONTROLE", "IDENTITE", "FICHE_CRM", "MOTIF"].map(e).join(";"),
-    ...listes.flatMap(({ categorie, lignes }) => lignes.map((l) => [categorie, texte(l.numero), texte(l.dossier), l.date,
+    ["CATEGORIE", "NUMERO_FACTURE_CRM", "NUMERO_FACTURE_CPF", "NUMERO_DOSSIER_CPF", "DESTINATAIRE", "NOM_APPRENANT_CRM", "PRENOM_APPRENANT_CRM", "DATE_EMISSION", "MONTANT_FACTURE_CRM", "MONTANT_REGLEMENT_CPF", "STATUT", "DATE_REGLEMENT", "CONTROLE", "IDENTITE", "FICHE_CRM", "MOTIF"].map(e).join(";"),
+    ...listes.flatMap(({ categorie, lignes }) => lignes.map((l) => [categorie, texte(l.numeroCrm || "Non renseigné"), texte(l.numeroCpf || "Non renseigné"), texte(l.dossier || "Non renseigné"), texte(l.destinataire || "Non renseigné"), texte(l.nomApprenant || "Non renseigné"), texte(l.prenomApprenant || "Non renseigné"), l.date,
       l.montantFacture?.toFixed(2), l.montantReglement?.toFixed(2), texte(l.statut), l.dateReglement, l.controle, texte(l.identite), l.apprenantId ?? "", texte(l.motif)].map(e).join(";"))),
   ].join("\r\n");
 }
