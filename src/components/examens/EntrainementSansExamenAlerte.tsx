@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { anomaliesEntrainementExamen, type ReservationLite } from "@/lib/entrainementSansExamen";
+import { anomaliesEntrainementExamen, type AttenteLite, type ReservationLite } from "@/lib/entrainementSansExamen";
 
 const fr = (d: string) => d.split("-").reverse().join("/");
 
@@ -26,19 +26,31 @@ export function EntrainementSansExamenAlerte({ reservations, debut = "planning",
   const visibles = (reservations ?? reservationsPlanning ?? []).filter((r) => r.date_choisie && r.date_choisie >= depuis && !!debut && !!fin);
   const ids = [...new Set(visibles.map((r) => r.apprenant_id))];
   const { data, isError: erreurExamen } = useQuery({
-    queryKey: ["entrainement-sans-examen", ids.sort().join(",")],
+    queryKey: ["entrainement-sans-examen", ids.sort().join(","), visibles.map((r) => `${r.apprenant_id}:${r.date_choisie}`).sort().join(","), "noms-pdf"],
     enabled: ids.length > 0,
     refetchOnWindowFocus: true,
     queryFn: async () => {
+      const lireAttentes = async (): Promise<AttenteLite[]> => {
+        const rows: AttenteLite[] = [];
+        const premierEntrainement = visibles.map((r) => r.date_choisie ?? "").sort()[0];
+        if (!premierEntrainement) return rows;
+        for (let offset = 0; ; offset += 500) {
+          const result = await supabase.from("cma_planning_attente")
+            .select("date_examen, heure, candidats_ids, statut_rapprochement, prenom_pdf, nom_pdf, filiere")
+            .gte("date_examen", premierEntrainement).order("id").range(offset, offset + 499);
+          if (result.error) throw result.error;
+          rows.push(...(result.data ?? []));
+          if ((result.data?.length ?? 0) < 500) return rows;
+        }
+      };
       const [apps, cma, attente] = await Promise.all([
         supabase.from("apprenants").select("id, prenom, nom, date_examen_pratique").in("id", ids),
         supabase.from("cma_planning_lignes").select("apprenant_id, date_examen").in("apprenant_id", ids),
-        supabase.from("cma_planning_attente").select("date_examen, heure, candidats_ids, statut_rapprochement").overlaps("candidats_ids", ids),
+        lireAttentes(),
       ]);
       if (apps.error) throw apps.error;
       if (cma.error) throw cma.error;
-      if (attente.error) throw attente.error;
-      return anomaliesEntrainementExamen(visibles, apps.data ?? [], cma.data ?? [], (attente.data ?? []) as any);
+      return anomaliesEntrainementExamen(visibles, apps.data ?? [], cma.data ?? [], attente);
     },
   });
   if (erreurReservations || erreurExamen) return <p role="alert" className="text-destructive font-semibold">Impossible de vérifier les inscrits à l’entraînement sans examen pratique.</p>;
@@ -46,7 +58,7 @@ export function EntrainementSansExamenAlerte({ reservations, debut = "planning",
   return (
     <div className="rounded-md border border-destructive bg-destructive/5 p-3 mb-3">
       <p className="text-sm font-bold text-destructive mb-1">
-        Inscrits à l'entraînement pratique sans examen pratique au planning ({data.length})
+        Contrôle entraînement / examen pratique — absents, antérieurs ou à rapprocher ({data.length})
       </p>
       <ul className="text-sm text-destructive font-semibold space-y-0.5">
         {data.map((a) => (

@@ -17,6 +17,34 @@ describe("date d'examen non lisible", () => {
 });
 
 describe("examen CMA en attente de rapprochement", () => {
+  it("nom et prénom exacts au PDF sans candidats enregistrés = examen à rapprocher", () => {
+    const result = anomaliesEntrainementExamen(
+      [{ apprenant_id: "leila", date_choisie: "2026-10-22" }],
+      [{ id: "leila", prenom: "leila", nom: "BENACHOUR", date_examen_pratique: null }], [],
+      [{ date_examen: "2026-12-17", heure: "10:15", candidats_ids: [], statut_rapprochement: "inconnu", prenom_pdf: "Leyla", nom_pdf: "BENACHOUR", filiere: "TAXI" }],
+    );
+    expect(result[0].categorie).toBe("a_rapprocher");
+    const exact = anomaliesEntrainementExamen(
+      [{ apprenant_id: "leila", date_choisie: "2026-10-22" }],
+      [{ id: "leila", prenom: "Leyla", nom: "BENACHOUR", date_examen_pratique: null }], [],
+      [{ date_examen: "2026-12-17", heure: "10:15", candidats_ids: [], statut_rapprochement: "inconnu", prenom_pdf: " leyla ", nom_pdf: "Benachour" }],
+    );
+    expect(exact[0].categorie).toBe("a_rapprocher");
+    expect(exact[0].aRapprocher[0]).toMatchObject({ date: "2026-12-17", heure: "10:15", nbCandidats: 0 });
+  });
+  it("nom seul avec prénom différent ne supprime pas l'absence", () => {
+    const result = anomaliesEntrainementExamen(
+      [{ apprenant_id: "a", date_choisie: "2026-10-22" }],
+      [{ id: "a", prenom: "Nadia", nom: "BENACHOUR", date_examen_pratique: null }], [],
+      [{ date_examen: "2026-12-17", heure: "10:15", candidats_ids: [], statut_rapprochement: "inconnu", prenom_pdf: "Leyla", nom_pdf: "BENACHOUR", filiere: "TAXI" }]);
+    expect(result[0].categorie).toBe("absent");
+  });
+  it("homonymes restent à rapprocher sans choisir une fiche", () => {
+    const apps = ["a", "b"].map((id) => ({ id, prenom: "José", nom: "Fictif", date_examen_pratique: null }));
+    const result = anomaliesEntrainementExamen(apps.map((a) => ({ apprenant_id: a.id, date_choisie: "2026-10-22" })), apps, [],
+      [{ date_examen: "2026-12-17", heure: "10:15", candidats_ids: [], statut_rapprochement: "inconnu", prenom_pdf: "Jose", nom_pdf: "FICTIF" }]);
+    expect(result.map((a) => [a.id, a.categorie])).toEqual([["a", "a_rapprocher"], ["b", "a_rapprocher"]]);
+  });
   const app = [{ id: "a1", prenom: "Isam", nom: "Fictif", date_examen_pratique: null }];
   const res = [{ apprenant_id: "a1", date_choisie: "2026-10-19" }];
   it("ligne PDF ambiguë après l'entraînement = à rapprocher, pas « aucun examen »", () => {
