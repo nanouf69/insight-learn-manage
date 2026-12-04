@@ -7,7 +7,7 @@ import { useState, useEffect, useCallback, memo, useRef, useMemo } from "react";
 import { useNavigate, Navigate, useLocation } from "react-router-dom";
 import MonDossierFormation from "@/components/cours-en-ligne/MonDossierFormation";
 import PrerequisAdministratifs from "@/components/cours-en-ligne/PrerequisAdministratifs";
-import { lireEtatPrerequis, coursVerrouilles, masquerFormulairesIntroduction, EVENEMENT_PREREQUIS } from "@/lib/prerequisAdministratifs";
+import { lireEtatPrerequis, coursVerrouilles, masquerFormulairesIntroduction, EVENEMENT_PREREQUIS, verifierSignaturesPrerequis } from "@/lib/prerequisAdministratifs";
 import { ChangementMotDePasseObligatoire } from "@/components/cours-en-ligne/ChangementMotDePasseObligatoire";
 import { isElearningType } from "@/lib/dossierFormation";
 import { chargerDernierModulePedagogique, contourModulePedagogique } from '@/lib/dernierModulePedagogique';
@@ -1034,7 +1034,7 @@ const CoursPublic = ({ embedded, apprenantOverride }: CoursPublicProps) => {
   const prerequisQuery = useQuery({
     queryKey: ["prerequis-administratifs", apprenant?.id],
     enabled: !!apprenant?.id && !!parcoursVersion,
-    queryFn: () => lireEtatPrerequis(apprenant!.id),
+    queryFn: async () => { await verifierSignaturesPrerequis(); return lireEtatPrerequis(apprenant!.id); },
     refetchOnWindowFocus: true,
   });
   useEffect(() => {

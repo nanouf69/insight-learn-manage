@@ -7843,6 +7843,40 @@ export type Database = {
           },
         ]
       }
+      prerequis_signatures_verifiees: {
+        Row: {
+          apprenant_id: string
+          document_id: string
+          empreinte: string
+          hauteur: number
+          id: string
+          largeur: number
+          type_document: string
+          verifie_le: string
+        }
+        ComputedFields: never
+        Insert: {
+          apprenant_id: string
+          document_id: string
+          empreinte: string
+          hauteur: number
+          id?: string
+          largeur: number
+          type_document: string
+          verifie_le?: string
+        }
+        Update: {
+          apprenant_id?: string
+          document_id?: string
+          empreinte?: string
+          hauteur?: number
+          id?: string
+          largeur?: number
+          type_document?: string
+          verifie_le?: string
+        }
+        Relationships: []
+      }
       presentiel_heures_validees: {
         Row: {
           apprenant_id: string
@@ -12668,6 +12702,14 @@ export type Database = {
         Args: { d: Json; p_type: string }
         Returns: boolean
       }
+      document_prerequis_rempli: {
+        Args: { d: Json; p_type: string }
+        Returns: boolean
+      }
+      document_prerequis_signe: {
+        Args: { d: Json; p_doc: string; p_type: string }
+        Returns: boolean
+      }
       eb_notes_actualiser: {
         Args: {
           p_attempt_id: string
@@ -13263,6 +13305,38 @@ export type Database = {
       }
       prerequis_administratifs_etat: {
         Args: { p_apprenant: string }
+        Returns: Json
+      }
+      prerequis_attester_signature: {
+        Args: {
+          p_doc: string
+          p_hauteur: number
+          p_largeur: number
+          p_signature: string
+        }
+        Returns: boolean
+      }
+      prerequis_documents_candidats: {
+        Args: { p_apprenant: string }
+        Returns: {
+          apprenant_id: string
+          document_id: string
+          propre: boolean
+          rempli: boolean
+          signature: string
+          signe: boolean
+          type_document: string
+          updated_at: string
+        }[]
+      }
+      prerequis_signer_document: {
+        Args: {
+          p_apprenant: string
+          p_hauteur: number
+          p_largeur: number
+          p_signature: string
+          p_type: string
+        }
         Returns: Json
       }
       presentiel_bilan_jour: {
@@ -13966,6 +14040,8 @@ export type Database = {
         }
         Returns: Json
       }
+      signature_document_extraite: { Args: { d: Json }; Returns: string }
+      signature_empreinte: { Args: { s: string }; Returns: string }
       soundex: { Args: { "": string }; Returns: string }
       start_apprenant_connexion:
         | {

@@ -7,7 +7,7 @@ export interface EtatPrerequis {
   modalite: "elearning" | "presentiel" | "fc" | "inconnue";
   concerne: boolean;
   debloque: boolean;
-  documents: { type: TypePrerequis; complet: boolean; source_apprenant_id: string | null; autre_fiche: boolean }[];
+  documents: { type: TypePrerequis; complet: boolean; rempli?: boolean; a_signer?: boolean; source_apprenant_id: string | null; autre_fiche: boolean }[];
 }
 export const LIBELLES_PREREQUIS: Record<TypePrerequis, string> = {
   "test-competences": "Test de compétences avant formation",
@@ -33,3 +33,20 @@ export function coursVerrouilles(parcoursVersion: string | null | undefined, eta
 /** Hide the 4 admin forms from the Introduction only for concerned new-version accounts. */
 export const masquerFormulairesIntroduction = (parcoursVersion: string | null | undefined, etat: EtatPrerequis | undefined) =>
   !!parcoursVersion && etat?.concerne === true;
+
+/** Only the 4 admin forms can be signed alone; the welcome dossier is signed inside its own form (its snapshot holds the signature). */
+export const signatureSeulePossible = (d: { type: TypePrerequis; a_signer?: boolean }) => !!d.a_signer && d.type !== "dossier-bienvenue";
+
+/** Asks the server to decode existing signatures (real ink) before reading the state; never unlocks by itself. */
+export async function verifierSignaturesPrerequis(): Promise<void> {
+  const { error } = await supabase.functions.invoke("prerequis-signature", { body: { action: "verifier" } });
+  if (error) throw error;
+}
+export async function signerDocumentPrerequis(type: TypePrerequis, signature: string): Promise<void> {
+  const { error } = await supabase.functions.invoke("prerequis-signature", { body: { action: "signer", type_document: type, signature } });
+  if (error) {
+    const ctx = (error as any).context;
+    const detail = ctx && typeof ctx.json === "function" ? await ctx.json().catch(() => null) : null;
+    throw new Error(detail?.error || "La signature n'a pas pu être enregistrée.");
+  }
+}

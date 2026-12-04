@@ -50,6 +50,8 @@ import { SatisfactionReponsesDetails } from '@/components/satisfaction/Satisfact
 import { QuestionnaireSatisfactionEnAttente } from '@/components/satisfaction/QuestionnaireSatisfactionEnAttente';
 import { estInstantaneBienvenue, lignesInstantaneBienvenue } from '@/lib/bienvenueInstantane';
 
+const PREREQUIS_SANS_EMPRUNT = new Set(['cgv-ri-acceptation', 'dossier-bienvenue']);
+
 interface Props {
   apprenant: any;
   onOuvrirRelanceSignatures?: () => void;
@@ -292,7 +294,9 @@ export function DocumentsCompletes({ apprenant, onOuvrirRelanceSignatures, onOuv
       const signatureApprenantNom = findSharedStagiaireSignatureName(rawDocs);
 
       const baseDocs = rawDocs.map((d) => {
-        const donnees = DOCUMENT_SIGNATURE_TYPES.has(d.type_document) && !TYPES_PEDAGOGIQUES.has(d.type_document)
+        // Nouveau parcours : un document prérequis n'emprunte jamais la signature d'un autre document (aucun « signé » apparent sans signature propre).
+        const sansEmprunt = !!(apprenant as any)?.parcours_version && PREREQUIS_SANS_EMPRUNT.has(d.type_document);
+        const donnees = DOCUMENT_SIGNATURE_TYPES.has(d.type_document) && !TYPES_PEDAGOGIQUES.has(d.type_document) && !sansEmprunt
           ? ensureDocumentSignatures(d.donnees, signatureApprenant, signatureApprenantNom)
           : { ...(d.donnees || {}) };
         return {
