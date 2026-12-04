@@ -5,6 +5,7 @@ import { NotesFraisTab } from "./NotesFraisTab";
 import { RapprochementBancaire } from "./RapprochementBancaire";
 import { FacturationElectroniqueTab } from "./FacturationElectroniqueTab";
 import { PrelevementsTab } from "./PrelevementsTab";
+import { ControleExportCpf } from "./ControleExportCpf";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -31,7 +32,6 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { cn } from "@/lib/utils";
-import { parseExportCpf, rapprocher, estVente2026, beneficiaireDepuisReference, cleNom, STATUT_VALIDE, estCpf, type LigneExportCpf } from "@/lib/rapprochementExportCpf";
 import { dateEmissionFactureFournisseur } from "@/lib/comptabilite/factureFournisseur";
 import { lignesFactureCommune } from "@/lib/comptabilite/factureCommune";
 import { apprenantsRattachesFacture, type RattachementFacture } from "@/lib/comptabilite/rattachementsFacture";
@@ -142,6 +142,7 @@ const moyensPaiement = ["Virement", "Chèque", "Espèces", "Carte bancaire", "Pr
 const GC_REQUISITION_KEY = "ftransport_gc_requisition";
 
 export function ComptabilitePage() {
+  const [controleCpfOpen, setControleCpfOpen] = useState(false);
   const [searchParams] = useSearchParams();
   const factureCibleId = searchParams.get("facture");
   const factureCibleRef = useRef<HTMLTableRowElement>(null);
@@ -155,10 +156,6 @@ export function ComptabilitePage() {
   const [filterAnnee, setFilterAnnee] = useState<string>("all");
   const [filterTypeFlux, setFilterTypeFlux] = useState<"all" | "ventes" | "achats">("all");
   const [filterDoublons, setFilterDoublons] = useState(false);
-  // Export CPF : lu dans le navigateur uniquement, jamais enregistré ni envoyé.
-  const [exportCpf, setExportCpf] = useState<{ nom: string; lignes: LigneExportCpf[] } | null>(null);
-  const [filterRapprochement, setFilterRapprochement] = useState<"all" | "vert" | "rouge" | "csv_seul" | "cpf_absent" | "hors_cpf" | "autres_org" | "particulier">("all");
-  const exportCpfInputRef = useRef<HTMLInputElement>(null);
   const [activeTab, setActiveTab] = useState(factureCibleId ? "factures" : "overview");
   useEffect(() => {
     if (!factureCibleId) return;
@@ -169,7 +166,6 @@ export function ComptabilitePage() {
     setFilterAnnee("all");
     setFilterTypeFlux("all");
     setFilterDoublons(false);
-    setFilterRapprochement("all");
   }, [factureCibleId]);
   const [draftPreview, setDraftPreview] = useState<Facture | null>(null);
   const [validatingDraft, setValidatingDraft] = useState(false);
@@ -1178,85 +1174,6 @@ export function ComptabilitePage() {
     return map;
   }, [allFactures]);
 
-  const rapprochement = useMemo(() => {
-    if (!exportCpf) return null;
-    return rapprocher(
-      factures.map((f) => ({
-        id: f.id,
-        numero: f.numero,
-        date_emission: f.date_emission,
-        type_financement: f.type_financement,
-        montant_ttc: Number(f.montant_ttc),
-        statut: f.statut,
-        client_nom: f.client_nom,
-        beneficiaire:
-          (f.apprenant_id && apprenantNames[f.apprenant_id]) ||
-          beneficiaireDepuisReference((f as any).numero_convention) ||
-          (/caisse des d/i.test(f.client_nom || "") ? "" : f.client_nom),
-        cleIdentite: f.apprenant_id ? `a:${f.apprenant_id}` : undefined, // sans élève lié : pas de doublon déduit du seul client
-      })),
-      exportCpf.lignes,
-    );
-  }, [exportCpf, factures, apprenantNames]);
-
-  const categorieSynthese = (f: Facture): "cpf_absent" | "hors_cpf" | null => {
-    const r = rapprochement?.get(f.id);
-    if (!r || f.statut === "annulee" || f.statut === "brouillon") return null;
-    if (!estCpf(f)) return "hors_cpf";
-    return r.couleur === "rouge" ? "cpf_absent" : null;
-  };
-
-  const matchCategorieRappr = (f: Facture, k: "vert" | "cpf_absent" | "hors_cpf" | "autres_org" | "particulier"): boolean => {
-    const r = rapprochement?.get(f.id);
-    if (!r || f.statut === "annulee" || f.statut === "brouillon") return false;
-    if (k === "vert") return r.couleur === "vert";
-    if (k === "cpf_absent" || k === "hors_cpf") return categorieSynthese(f) === k;
-    if (estCpf(f)) return false;
-    if (k === "particulier") return f.type_financement === "particulier";
-    return f.type_financement !== "particulier";
-  };
-
-  const rapprochementStats = useMemo(() => {
-    if (!rapprochement || !exportCpf) return null;
-    let vert = 0, rouge = 0, totalVert = 0, totalRouge = 0, doublons = 0, hors = 0;
-    let cpfAbsent = 0, totalCpfAbsent = 0, horsCpf = 0, totalHorsCpf = 0;
-    const ventes2026 = factures.filter((f) => f.statut !== "brouillon" && estVente2026({ ...f, montant_ttc: Number(f.montant_ttc) }));
-    const dossiersUtilises = new Set<string>();
-    const nomsFactures = new Set<string>();
-    for (const f of ventes2026) {
-      const r = rapprochement.get(f.id);
-      if (!r) continue;
-      if (r.couleur === "vert") { vert++; totalVert += Number(f.montant_ttc); r.dossiers.forEach((d) => dossiersUtilises.add(d.numeroDossier)); }
-      else { rouge++; totalRouge += Number(f.montant_ttc); }
-      if (r.motif.startsWith("Doublon")) doublons++;
-      if (r.motif.startsWith("Hors périmètre")) hors++;
-      if (estCpf(f) && f.statut !== "annulee") {
-        const nom = (f.apprenant_id && apprenantNames[f.apprenant_id]) || beneficiaireDepuisReference((f as any).numero_convention);
-        if (nom) nomsFactures.add(cleNom(nom));
-      }
-      const c = categorieSynthese(f);
-      if (c === "cpf_absent") { cpfAbsent++; totalCpfAbsent += Number(f.montant_ttc); }
-      if (c === "hors_cpf") { horsCpf++; totalHorsCpf += Number(f.montant_ttc); }
-    }
-    // Dossiers validés de session 2026 sans aucune facture CPF au nom du bénéficiaire (ni facture verte liée).
-    const csvSeuls = exportCpf.lignes.filter((l) =>
-      l.statut === STATUT_VALIDE && /2026/.test(`${l.dateDebut} ${l.dateFin}`) &&
-      !dossiersUtilises.has(l.numeroDossier) && !nomsFactures.has(cleNom(`${l.nom} ${l.prenom}`)),
-    );
-    const totalCsvSeuls = csvSeuls.reduce((s, l) => s + (l.montantFacturable ?? 0), 0);
-    return { total: ventes2026.length, vert, rouge, totalVert, totalRouge, doublons, hors, cpfAbsent, totalCpfAbsent, horsCpf, totalHorsCpf, csvSeuls, totalCsvSeuls };
-  }, [rapprochement, factures, exportCpf, apprenantNames]);
-
-  const handleExportCpfFile = async (file: File) => {
-    try {
-      const lignes = parseExportCpf(await file.text());
-      setExportCpf({ nom: file.name, lignes });
-      toast.success(`${lignes.length} dossiers lus (non enregistrés)`);
-    } catch (e: any) {
-      toast.error(e?.message || "Fichier illisible");
-    }
-  };
-
   const filteredFactures = useMemo(() => {
     return allFactures.filter((f) => {
       if (facturesMasquees.has(f.id)) return false;
@@ -1275,13 +1192,9 @@ export function ComptabilitePage() {
         (filterTypeFlux === "ventes" && !isAchat);
       const matchAnnee = filterAnnee === "all" || (f.date_emission ?? "").slice(0, 4) === filterAnnee;
       const matchDoublon = !filterDoublons || doublonsParId.has(f.id);
-      const matchRappr = !rapprochement || filterRapprochement === "all" ||
-        (filterRapprochement === "csv_seul" ? false
-          : filterRapprochement !== "vert" && filterRapprochement !== "rouge" ? matchCategorieRappr(f, filterRapprochement)
-          : rapprochement.get(f.id)?.couleur === filterRapprochement);
-      return matchSearch && matchStatut && matchFinancement && matchTypeFlux && matchAnnee && matchDoublon && matchRappr;
+      return matchSearch && matchStatut && matchFinancement && matchTypeFlux && matchAnnee && matchDoublon;
     });
-  }, [allFactures, facturesMasquees, search, filterStatut, filterFinancement, filterTypeFlux, filterAnnee, apprenantNames, filterDoublons, doublonsParId, rapprochement, filterRapprochement]);
+  }, [allFactures, facturesMasquees, search, filterStatut, filterFinancement, filterTypeFlux, filterAnnee, apprenantNames, filterDoublons, doublonsParId]);
 
   useEffect(() => {
     if (loading || activeTab !== "factures" || !factureCibleId) return;
@@ -1809,79 +1722,12 @@ export function ComptabilitePage() {
             >
               Doublons ({doublonsParId.size})
             </Button>
-            <input
-              ref={exportCpfInputRef}
-              type="file"
-              accept=".csv,text/csv"
-              className="hidden"
-              onChange={(e) => { const file = e.target.files?.[0]; if (file) handleExportCpfFile(file); e.target.value = ""; }}
-            />
-            <Button variant="outline" onClick={() => exportCpfInputRef.current?.click()}>
+            <Button variant="outline" onClick={() => setControleCpfOpen(true)}>
               Rapprocher l'export CPF (CSV)
             </Button>
+            <ControleExportCpf open={controleCpfOpen} onOpenChange={setControleCpfOpen} />
 
           </div>
-
-          {exportCpf && rapprochementStats && (
-            <Card>
-              <CardContent className="p-4 space-y-2 text-sm">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold">Rapprochement export CPF — ventes émises en 2026</span>
-                  <span className="text-muted-foreground">({exportCpf.nom}, {exportCpf.lignes.length} dossiers, lu localement, non enregistré)</span>
-                  <Button size="sm" variant="ghost" onClick={() => { setExportCpf(null); setFilterRapprochement("all"); }}>Retirer</Button>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button size="sm" variant={filterRapprochement === "all" ? "default" : "outline"} onClick={() => setFilterRapprochement("all")}>
-                    Toutes ({rapprochementStats.total})
-                  </Button>
-                  <Button size="sm" variant="outline" className={cn("border-2 border-success", filterRapprochement === "vert" && "bg-success/10")} onClick={() => setFilterRapprochement("vert")}>
-                    Concordantes : {rapprochementStats.vert} · {formatMontant(rapprochementStats.totalVert)}
-                  </Button>
-                  <Button size="sm" variant="outline" className={cn("border-2 border-destructive", filterRapprochement === "rouge" && "bg-destructive/10")} onClick={() => setFilterRapprochement("rouge")}>
-                    Écarts / non retrouvées : {rapprochementStats.rouge} · {formatMontant(rapprochementStats.totalRouge)}
-                  </Button>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {([
-                    ["vert", "Présentes dans EDOF"],
-                    ["cpf_absent", "Facturées Caisse des Dépôts, non présentes dans EDOF"],
-                    ["autres_org", "Autres organismes"],
-                    ["particulier", "Particuliers"],
-                    ["hors_cpf", "Toutes hors Caisse des Dépôts"],
-                  ] as const).map(([k, label]) => {
-                    const list = factures.filter((f) => matchCategorieRappr(f, k));
-                    return (
-                      <Button key={k} size="sm" variant={filterRapprochement === k ? "default" : "outline"} onClick={() => setFilterRapprochement(filterRapprochement === k ? "all" : k)}>
-                        {label} : {list.length} · {formatMontant(list.reduce((s, f) => s + Number(f.montant_ttc), 0))}
-                      </Button>
-                    );
-                  })}
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Vert : concordance avec l'export (bénéficiaire + montant facturable d'un dossier « Service fait validé », un dossier pour une seule facture) — ce n'est pas une validation comptable certifiée.
-                  Brouillons non émis exclus.
-                  Rouge : écart, non retrouvée, ambiguë, doublon potentiel ({rapprochementStats.doublons}) ou hors périmètre de l'export ({rapprochementStats.hors}).
-                  Les factures n'ont pas de numéro de dossier CPF : la concordance repose sur le nom et le montant.
-                </p>
-              </CardContent>
-            </Card>
-          )}
-
-          {exportCpf && rapprochementStats && filterRapprochement === "csv_seul" && (
-            <Card>
-              <CardContent className="p-4 text-sm space-y-1">
-                <div className="flex justify-between items-center">
-                  <span className="font-semibold">Dossiers de l'export Caisse des Dépôts sans facture dans l'application ({rapprochementStats.csvSeuls.length} · {formatMontant(rapprochementStats.totalCsvSeuls)})</span>
-                  <Button size="sm" variant="ghost" onClick={() => setFilterRapprochement("all")}>Fermer</Button>
-                </div>
-                {rapprochementStats.csvSeuls.map((d, i) => (
-                  <div key={`${d.numeroDossier}-${i}`} className="border-l-2 border-destructive pl-2">
-                    {d.numeroDossier} · {d.nom} {d.prenom} · {d.intitule} · {d.dateDebut}–{d.dateFin} · facturable {d.montantFacturable?.toFixed(2) ?? "—"} €
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          )}
 
           <Card>
             <CardContent className="p-0">
@@ -1906,7 +1752,6 @@ export function ComptabilitePage() {
                     const isAvoir = Number(f.montant_ttc) < 0;
                     const isDbFacture = !String(f.id).startsWith("draft-");
                     const rowClickable = isDraft || isDbFacture;
-                    const rappr = rapprochement?.get(f.id);
                     return (
                       <TableRow
                         key={f.id}
@@ -1914,9 +1759,6 @@ export function ComptabilitePage() {
                         data-facture-id={f.id}
                         className={cn(
                           rowClickable ? (isDraft ? "cursor-pointer hover:bg-amber-50" : "cursor-pointer hover:bg-muted/50") : "",
-                          rappr && "outline outline-2 -outline-offset-2",
-                          rappr?.couleur === "vert" && "outline-success",
-                          rappr?.couleur === "rouge" && "outline-destructive",
                           f.id === factureCibleId && "bg-primary/10 outline outline-2 -outline-offset-2 outline-primary",
                         )}
                         onClick={
@@ -1960,26 +1802,11 @@ export function ComptabilitePage() {
                               </Button>
                             )}
                           </div>
-                          {rappr?.couleur === "vert" && rappr.dossiers[0] && (
-                            <div className="text-xs font-semibold text-success mt-0.5">
-                              Présent dans EDOF · {rappr.dossiers[0].numeroDossier}
-                            </div>
-                          )}
                         </TableCell>
                         <TableCell>
                           <div>{f.client_nom}</div>
                           {lignesFactureCommune(f).map(l => <div key={l.apprenant_id} className="text-xs text-muted-foreground mt-0.5">{l.stagiaire} — {formatMontant(Number(l.montant_ht))}</div>)}
                           {(f.rattachements ?? []).map(l => <div key={l.apprenant_id} className="text-xs text-muted-foreground mt-0.5">👤 {l.nom_apprenant}</div>)}
-                          {rappr && (
-                            <div className={cn("text-xs mt-0.5 font-medium", rappr.couleur === "vert" ? "text-success" : "text-destructive")}>
-                              {rappr.motif}
-                              {rappr.dossiers.slice(0, 3).map((d) => (
-                                <div key={d.numeroDossier} className="font-normal text-muted-foreground">
-                                  CSV {d.numeroDossier} · {d.nom} {d.prenom} · {d.statut} · facturable {d.montantFacturable?.toFixed(2) ?? "—"} € · {d.dateDebut}–{d.dateFin}
-                                </div>
-                              ))}
-                            </div>
-                          )}
                           {f.apprenant_id && apprenantNames[f.apprenant_id] && (
                             <div className="text-xs text-muted-foreground mt-0.5">
                               👤 {apprenantNames[f.apprenant_id]}
@@ -2162,28 +1989,6 @@ export function ComptabilitePage() {
             {filteredFactures.length} facture{filteredFactures.length > 1 ? "s" : ""} — Total: {formatMontant(filteredFactures.reduce((s, f) => s + Number(f.montant_ttc), 0))}
           </div>
 
-          {exportCpf && rapprochementStats && (
-            <Card>
-              <CardContent className="p-0 text-sm">
-                <div className="px-4 py-2 font-semibold border-b">Synthèse CPF (Caisse des Dépôts) — ventes 2026 · cliquez sur une ligne pour voir les factures</div>
-                {([
-                  ["csv_seul", `Dossiers CPF « ${STATUT_VALIDE} » (session 2026) présents dans l'export Caisse des Dépôts mais sans facture dans l'application`, rapprochementStats.csvSeuls.length, rapprochementStats.totalCsvSeuls],
-                  ["cpf_absent", "Factures CPF (Caisse des Dépôts) non retrouvées / en écart dans l'export Excel", rapprochementStats.cpfAbsent, rapprochementStats.totalCpfAbsent],
-                  ["hors_cpf", "Factures hors CPF (autres financements que la Caisse des Dépôts)", rapprochementStats.horsCpf, rapprochementStats.totalHorsCpf],
-                ] as const).map(([key, label, nb, total]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => { const v = filterRapprochement === key ? "all" : key; setFilterRapprochement(v); if (v !== "all") window.scrollTo({ top: 0, behavior: "smooth" }); }}
-                    className={cn("w-full flex flex-wrap justify-between gap-2 px-4 py-3 border-b last:border-b-0 text-left hover:bg-muted/50", filterRapprochement === key && "bg-muted")}
-                  >
-                    <span>{label}</span>
-                    <span className="font-semibold whitespace-nowrap">{nb} · {formatMontant(total)}</span>
-                  </button>
-                ))}
-              </CardContent>
-            </Card>
-          )}
         </TabsContent>
 
         {/* === PAR CATÉGORIE === */}

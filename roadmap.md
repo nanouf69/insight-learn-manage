@@ -1,4 +1,8 @@
 # Roadmap — chantiers ouverts (13/11/2026)
+## Contrôle factures CPF par export de règlements — 04/12 18:00 UTC
+- [x] Import UTF-8 « ; », périodes explicites et originaux immuables administrateur/SIRET ; migrations 0349/0350 appliquées et relues, zéro export réel ; doublons/chevauchements non destructifs.
+- [x] Deux listes, année/date émission, avances/écarts distincts et export CSV ; aucune facture/paiement modifié. Identité reste Non identifié sans référence CPF CRM dédiée ; autre SIRET non comparé sans périmètre prouvé.
+- [x] 72 tests ciblés, 17 contrôles PostgreSQL jetable, parcours fictifs 320/390/768/1280 et entrée page 390/1280 PASS ; originaux CSV identiques octet pour octet, compilation OK. Rapport docs/controle-factures-cpf-2026-12-04.md ; frontend non publié, fichier/session admin réels non vérifiés.
 ## Rapprochement par nom ou prénom — 04/12 17:53 UTC
 - [x] Proposer les fiches de même nom ou prénom et permettre une recherche sur les deux champs, sans choix ni rattachement automatique ; erreurs de lecture bloquantes.
 - [x] 23 tests ciblés PASS ; recherche, choix et confirmation sur fiches fictives à 390/1280 px PASS ; aucun débordement ni écriture réelle. Compilation automatique OK ; aperçu uniquement, sans publication.

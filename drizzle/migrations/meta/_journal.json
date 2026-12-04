@@ -2444,6 +2444,20 @@
       "when": 1796405406034,
       "tag": "0348_prerequis_attester_signature_nulle",
       "breakpoints": true
+    },
+    {
+      "idx": 349,
+      "version": "7",
+      "when": 1796407312806,
+      "tag": "0349_cpf_exports_controle_lecture_seule",
+      "breakpoints": true
+    },
+    {
+      "idx": 350,
+      "version": "7",
+      "when": 1796407537705,
+      "tag": "0350_cpf_exports_originaux_immuables",
+      "breakpoints": true
     }
   ]
 }

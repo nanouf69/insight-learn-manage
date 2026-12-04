@@ -3606,6 +3606,46 @@ export type Database = {
           },
         ]
       }
+      cpf_exports: {
+        Row: {
+          created_at: string
+          created_by: string
+          csv_original: string
+          empreinte: string | null
+          id: string
+          nom_fichier: string
+          periode_debut: string
+          periode_fin: string
+          siret: string
+          societe: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string
+          csv_original: string
+          empreinte?: never
+          id?: string
+          nom_fichier: string
+          periode_debut: string
+          periode_fin: string
+          siret: string
+          societe: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          csv_original?: string
+          empreinte?: never
+          id?: string
+          nom_fichier?: string
+          periode_debut?: string
+          periode_fin?: string
+          siret?: string
+          societe?: string
+        }
+        Relationships: []
+      }
       creneaux_rdv: {
         Row: {
           apprenant_id: string | null

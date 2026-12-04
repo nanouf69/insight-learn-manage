@@ -1,0 +1,127 @@
+"""Parcours navigateur sur transports fictifs ; toutes les sorties externes sont bloquées."""
+import asyncio
+import hashlib
+import json
+from pathlib import Path
+from urllib.parse import urlparse, parse_qs
+from playwright.async_api import async_playwright, expect
+
+OUT = Path('/tmp/browser/controle-cpf')
+OUT.mkdir(parents=True, exist_ok=True)
+HEADER = 'NUMERO_DOSSIER;NUMERO_FACTURE;TYPE FACTURE;DATE_EMISSION_FACTURE;MONTANT_REGLEMENT;STATUT_REGLEMENT;DATE_REGLEMENT;DOSSIER EN CONTROLE O/N'
+CSV = '\ufeff'+HEADER+'\r\n'+'\r\n'.join(f'00{i:04d};00{i:04d};{"FACTURE" if i<336 else "AVANCE"};15/05/2026;100,00;Versé;16/05/2026;N' for i in range(386))
+SOURCE = OUT/'reglements-format-communique.csv'
+SOURCE.write_text(CSV, encoding='utf-8')
+FACTURES = [
+ {'id':'f-match','numero':'000000','date_emission':'2026-05-15','montant_ttc':100,'type_financement':'cpf','statut':'payee','apprenant_id':'fake-student'},
+ {'id':'f-absent','numero':'CRM-ABSENT','date_emission':'2026-02-01','montant_ttc':900,'type_financement':'cpf','statut':'payee','apprenant_id':None},
+ {'id':'f-hors','numero':'HORS-CPF','date_emission':'2026-02-01','montant_ttc':100,'type_financement':'professionnel','statut':'payee','apprenant_id':None},
+ {'id':'f-dec','numero':'DECEMBRE','date_emission':'2026-12-01','montant_ttc':100,'type_financement':'cpf','statut':'payee','apprenant_id':None},
+]
+
+async def main():
+ async with async_playwright() as p:
+  browser=await p.chromium.launch(headless=True)
+  for width in [320,390,768,1280]:
+   context=await browser.new_context(viewport={'width':width,'height':844 if width<768 else 1800}, accept_downloads=True)
+   archives=[]; writes=[]; errors=[]; state={'fail':False}
+   async def transport(route):
+    req=route.request; url=urlparse(req.url); query=parse_qs(url.query)
+    if url.hostname in ['localhost','127.0.0.1']:
+     await route.continue_(); return
+    path=url.path
+    if path.endswith('/rest/v1/cpf_exports'):
+     if state['fail']:
+      await route.fulfill(status=500,json={'message':'Lecture fictive refusée'});return
+     if req.method=='POST':
+      payload=req.post_data_json
+      assert isinstance(payload,dict),payload
+      writes.append(('cpf_exports',payload))
+      fingerprint=(payload['siret'],payload['periode_debut'],payload['periode_fin'],hashlib.md5(payload['csv_original'].encode()).hexdigest())
+      if any(a['_fingerprint']==fingerprint for a in archives):
+       await route.fulfill(status=409,json={'code':'23505','message':'duplicate key'});return
+      a={**payload,'id':f'archive-{len(archives)+1}','created_at':'2026-12-04T18:00:00Z','_fingerprint':fingerprint}
+      archives.append(a); await route.fulfill(json={'id':a['id']});return
+     result=archives
+     if 'id' in query:
+      result=next(a for a in archives if 'eq.'+a['id']==query['id'][0])
+     await route.fulfill(json=result);return
+    if path.endswith('/rest/v1/factures') and req.method=='GET': await route.fulfill(json=FACTURES);return
+    if path.endswith('/rest/v1/factures_supprimees') and req.method=='GET': await route.fulfill(json=[]);return
+    # Aucun auth, courrier ou autre appel réel n’est permis par ce test.
+    await route.abort()
+   await context.route('**/*',transport)
+   page=await context.new_page()
+   page.on('pageerror',lambda e:errors.append(str(e)))
+   await page.goto('http://localhost:8080/src/test/controle-cpf-browser/harness.html',wait_until='domcontentloaded')
+   await page.get_by_text('Aucun export conservé pour cette année et ce SIRET.').wait_for()
+   await page.get_by_label('Période export — début inclus').fill('2026-06-01')
+   await page.get_by_label('Export CPF UTF-8, séparateur « ; » (4 Mo maximum)').set_input_files(str(SOURCE))
+   await page.get_by_role('button',name='Importer et conserver').click()
+   await page.get_by_text('Des dates d’émission sont hors de la période déclarée',exact=False).wait_for()
+   assert not writes
+   await page.get_by_label('Période export — début inclus').fill('2026-01-01')
+   await page.get_by_role('button',name='Importer et conserver').click()
+   await page.get_by_text('386 lignes conservées (336 FACTURE / 50 AVANCE)',exact=False).wait_for()
+   assert archives[0]['csv_original'].encode('utf-8')==SOURCE.read_bytes()
+   await page.get_by_label('Je confirme que les factures CRM',exact=False).check()
+   await page.get_by_role('tab',name='Factures CRM absentes du CPF (1)').wait_for()
+   await page.get_by_role('tab',name='Factures CPF absentes du CRM (335)').wait_for()
+   async with page.expect_download() as original_download:
+    await page.get_by_role('button',name='Télécharger l’export original').click()
+   original=await original_download.value; original_path=OUT/f'original-{width}.csv'
+   await original.save_as(str(original_path))
+   assert original_path.read_bytes()==SOURCE.read_bytes()
+   await page.get_by_role('cell').filter(has_text='CRM-ABSENT').wait_for()
+   assert await page.get_by_role('cell').filter(has_text='CRM-ABSENT').count()==1
+   assert not await page.get_by_text('HORS-CPF',exact=True).count()
+   assert not await page.get_by_text('DECEMBRE',exact=True).count()
+   await page.get_by_role('tablist').screenshot(path=str(OUT/f'tabs-{width}.png'))
+   await page.get_by_role('tab',name='Factures CPF absentes du CRM (335)').click()
+   await page.get_by_role('cell').filter(has_text='000001').first.wait_for()
+   await page.get_by_role('tabpanel').get_by_role('cell',name='Non identifié',exact=True).last.wait_for()
+   assert await page.get_by_role('tabpanel').get_by_role('cell',name='Non identifié',exact=True).count()==335
+   assert await page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+   assert await page.get_by_role('dialog').evaluate('(e)=>e.scrollWidth <= e.clientWidth + 1')
+   await page.get_by_role('dialog').screenshot(path=str(OUT/f'dialog-{width}.png'))
+   async with page.expect_download() as d:
+    await page.get_by_role('button',name='Exporter les écarts CSV').click()
+   download=await d.value; dest=OUT/f'ecarts-{width}.csv'; await download.save_as(str(dest))
+   content=dest.read_text(encoding='utf-8-sig')
+   assert '"000001"' in content and '"MONTANT_REGLEMENT_CPF"' in content
+   await page.get_by_text('Ambiguïtés et écarts séparés (1)',exact=True).click()
+   await page.get_by_text('Dossier CPF CRM non renseigné : identité non vérifiable',exact=False).wait_for()
+   await page.get_by_text('AVANCE — hors factures',exact=False).click()
+   assert await page.get_by_text('AVANCE : hors comparaison des factures ; aucun paiement CRM créé',exact=True).count()==50
+   # Réimport exact => archive unique et avertissement, aucune facture écrite.
+   upload=page.get_by_label('Export CPF UTF-8, séparateur « ; » (4 Mo maximum)')
+   await upload.set_input_files([]); await upload.set_input_files(str(SOURCE))
+   await page.get_by_role('button',name='Importer et conserver').click()
+   await page.get_by_text('Cet export est déjà conservé pour cette société et cette période.',exact=True).wait_for()
+   assert len(archives)==1 and all(t=='cpf_exports' for t,_ in writes)
+   await expect(page.get_by_role('button',name='Actualiser')).to_be_enabled()
+   # Une seconde période chevauchante conserve l’original sans doubler les lignes.
+   await page.get_by_label('Période export — début inclus').fill('2026-05-01')
+   await upload.set_input_files([]); await upload.set_input_files(str(SOURCE))
+   await page.get_by_role('button',name='Importer et conserver').click()
+   await page.get_by_text('386 répétitions d’import écartées du calcul',exact=False).wait_for()
+   assert len(archives)==2
+   state['fail']=True
+   await page.get_by_role('button',name='Actualiser').click()
+   await page.get_by_role('alert').filter(has_text='Lecture incomplète').wait_for()
+   assert await page.get_by_role('tab').count()==0
+   state['fail']=False
+   await page.get_by_role('button',name='Actualiser').click()
+   await page.get_by_role('tab',name='Factures CRM absentes du CPF (1)').wait_for()
+   await page.get_by_label('Année civile').fill('2025')
+   await page.get_by_text('Aucun export conservé pour cette année et ce SIRET.').wait_for()
+   assert await page.get_by_role('tab').count()==0
+   await page.get_by_label('SIRET émetteur',exact=True).fill('11111111111111')
+   await page.get_by_text('Exports conservables séparément',exact=False).wait_for()
+   assert await page.get_by_role('tab').count()==0
+   assert not errors,errors
+   print(f'PASS {width}px : refus hors période, import/archive relue 386=336+50, deux onglets, CSV, doublon/chevauchement, erreur de lecture bloquante, année/SIRET, aucune écriture facture/paiement et aucun débordement global/modal.')
+   await context.close()
+  await browser.close()
+
+asyncio.run(main())
