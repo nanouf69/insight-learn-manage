@@ -6,12 +6,12 @@ export function PratiqueApprenantLink({ apprenant, onOuvrir }: {
   onOuvrir?: (id: string) => void;
 }) {
   const nom = `${apprenant.nom?.toUpperCase() ?? ""} ${apprenant.prenom ?? ""}`.trim();
-  if (!onOuvrir || !apprenant.id) return <span className="flex-1 min-w-0 font-semibold leading-tight break-words">{nom}</span>;
+  if (!onOuvrir || !apprenant.id) return <span className="min-w-0 flex-1 break-words text-sm font-semibold leading-tight lg:text-[11px]">{nom}</span>;
   return (
     <Button type="button" variant="link" title="Ouvrir la fiche CRM"
       aria-label={`Ouvrir la fiche CRM de ${nom}`}
       onClick={() => onOuvrir(apprenant.id)}
-      className="flex-1 min-w-0 h-auto p-0 block text-left text-[11px] font-semibold leading-tight whitespace-normal break-words">
+      className="block h-auto min-w-0 flex-1 whitespace-normal break-words p-0 text-left text-sm font-semibold leading-tight lg:text-[11px]">
       {nom}
     </Button>
   );

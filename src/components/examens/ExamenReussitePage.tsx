@@ -1069,6 +1069,7 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
   const [maxPerDay, setMaxPerDay] = useState(3);
   const [maxPerDayMap, setMaxPerDayMap] = useState<Record<string, number>>({});
   const [dayTimeSlots, setDayTimeSlots] = useState<Record<string, { matin?: string; apresmidi?: string; type?: 'vtc' | 'taxi' | 'libre' } | string>>({});
+  const [planningCompactDayKey, setPlanningCompactDayKey] = useState("");
   // Note générale de la lettre CMA (distincte des notes par candidat), enregistrée par session/période.
   const [noteLettreCMA, setNoteLettreCMA] = useState("");
   const [lettreExclusIds, setLettreExclusIds] = useState<string[]>([]);
@@ -2316,7 +2317,7 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
   const fsPdf = sectionFullscreen('pdf-resultats');
 
   return (
-    <div className={fullscreen ? "fixed inset-0 z-40 bg-background overflow-auto p-6 space-y-6 animate-fade-in" : "space-y-6 animate-fade-in"} style={{ zoom }}>
+    <div className={fullscreen ? "fixed inset-0 z-40 min-w-0 space-y-6 overflow-auto bg-background p-6 animate-fade-in" : "min-w-0 space-y-6 overflow-x-clip animate-fade-in"} style={{ zoom }}>
       <ImportPlanningCmaDialog file={cmaPlanningFile} onClose={() => setCmaPlanningFile(null)} onImported={() => { queryClient.invalidateQueries({ queryKey: ['apprenants'] }); }} />
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-4">
@@ -2324,8 +2325,8 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
           <h1 className="text-2xl font-bold">Examen et Réussite</h1>
           <p className="text-sm text-muted-foreground">Suivi des examens théoriques</p>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1 bg-muted/50 border rounded-md px-1.5 py-0.5">
+        <div className="flex w-full min-w-0 flex-col items-stretch gap-3 lg:w-auto lg:flex-row lg:items-center">
+          <div className="flex items-center gap-1 self-start rounded-md border bg-muted/50 px-1.5 py-0.5">
             <Button variant="ghost" size="icon" className="h-7 w-7" onClick={zoomOut} title="Dézoomer">
               <ZoomOut className="w-3.5 h-3.5" />
             </Button>
@@ -2349,7 +2350,7 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
             {fullscreen ? "Réduire" : "Plein écran"}
           </Button>
           <Select value={selectedExamDate} onValueChange={handleExamDateChange}>
-            <SelectTrigger className="w-96 max-w-full">
+            <SelectTrigger className="w-full min-w-0 max-w-full lg:w-96">
               <SelectValue placeholder="Date d'examen" />
             </SelectTrigger>
             <SelectContent>
@@ -2361,7 +2362,7 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
               ))}
             </SelectContent>
           </Select>
-          <div className="relative w-60">
+          <div className="relative w-full min-w-0 lg:w-60">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Rechercher..."
@@ -2374,8 +2375,8 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
       </div>
 
       {/* Quick navigation tabs */}
-      <div className="sticky top-0 z-30 -mx-2 px-2 py-2 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 border-b">
-        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-thin">
+      <div className="sticky top-0 z-30 -mx-2 min-w-0 max-w-[calc(100%+1rem)] border-b bg-background/95 px-2 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+        <div className="flex w-full min-w-0 max-w-full items-center gap-1.5 overflow-x-auto scrollbar-thin">
           {[
             { id: "anchor-recap", label: "Récapitulatif" },
             { id: "anchor-lettre-cma", label: "Lettre CMA" },
@@ -4906,13 +4907,21 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
         };
 
         const fsPlanning = sectionFullscreen('planning');
+        const compactDayKey = weekdays.some(day => toKey(day) === planningCompactDayKey)
+          ? planningCompactDayKey
+          : (weekdays[0] ? toKey(weekdays[0]) : "");
+        const compactDayIndex = Math.max(0, weekdays.findIndex(day => toKey(day) === compactDayKey));
+        const selectCompactDay = (index: number) => {
+          const day = weekdays[index];
+          if (day) setPlanningCompactDayKey(toKey(day));
+        };
 
         return (
-          <Card className={fsPlanning.className("border-l-4 border-l-emerald-500")}>
-            <CardHeader>
-              <CardTitle className="flex items-center justify-between">
-                <span className="flex items-center gap-2">
-                  <Calendar className="h-5 w-5 text-emerald-600" />
+          <Card data-planning-section className={fsPlanning.className("min-w-0 border-l-4 border-l-emerald-500")}>
+            <CardHeader className="p-4 sm:p-6">
+              <CardTitle className="flex items-start justify-between gap-3 lg:items-center">
+                <span className="flex min-w-0 items-center gap-2 text-lg leading-tight sm:text-2xl lg:leading-none">
+                  <Calendar className="h-5 w-5 shrink-0 text-emerald-600" />
                   Planning formation pratique
                 </span>
                 {fsPlanning.button}
@@ -4933,40 +4942,40 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                 </p>
               )}
             </CardHeader>
-            <CardContent className="space-y-6">
+            <CardContent className="min-w-0 space-y-6 p-4 pt-0 sm:p-6 sm:pt-0">
               {/* Date range controls */}
-              <div className="p-4 bg-muted/30 rounded-lg space-y-3">
+              <div className="min-w-0 rounded-lg bg-muted/30 p-3 space-y-3 sm:p-4">
                 <CapacitePratiqueSelect id="capacite-planning-formation" value={maxPerDay} disabled={loadedPlanningKey !== `${selectedExamDate}::${selectedDatePratique}`} onChange={handleCapacityChange} />
                 <p className="text-sm font-semibold flex items-center gap-2">
                   <Calendar className="h-4 w-4" />
                   Configuration des dates de formation
                 </p>
-                <div className="flex items-center gap-3 flex-wrap">
-                  <div className="flex items-center gap-2">
+                <div className="flex min-w-0 flex-col items-stretch gap-3 lg:flex-row lg:items-center lg:flex-wrap">
+                  <div className="flex min-w-0 flex-col items-stretch gap-1.5 lg:flex-row lg:items-center lg:gap-2">
                     <Label className="text-xs whitespace-nowrap">Du</Label>
                     <Input 
                       type="date" 
                       value={planningStartDate} 
                       disabled={!planningDatesUnlocked}
                       onChange={(e) => { planningBoundsEditedRef.current = true; setPlanningStartDate(e.target.value); }}
-                      className="h-8 text-sm w-40"
+                      className="h-10 w-full min-w-0 text-sm lg:h-8 lg:w-40"
                     />
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex min-w-0 flex-col items-stretch gap-1.5 lg:flex-row lg:items-center lg:gap-2">
                     <Label className="text-xs whitespace-nowrap">Au</Label>
                     <Input 
                       type="date" 
                       value={planningEndDate} 
                       disabled={!planningDatesUnlocked}
                       onChange={(e) => { planningBoundsEditedRef.current = true; setPlanningEndDate(e.target.value); }}
-                      className="h-8 text-sm w-40"
+                      className="h-10 w-full min-w-0 text-sm lg:h-8 lg:w-40"
                     />
                   </div>
                   <Button
                     type="button"
                     size="sm"
                     variant={planningDatesUnlocked ? "default" : "outline"}
-                    className="h-8"
+                    className="h-10 w-full lg:h-8 lg:w-auto"
                     onClick={() => setPlanningDatesUnlocked((v) => !v)}
                   >
                     {planningDatesUnlocked ? "🔓 Figer les dates" : "🔒 Dates figées — Modifier"}
@@ -4976,18 +4985,18 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                       Dates non enregistrées : la date « Du » doit être avant la date « Au ».
                     </span>
                   )}
-                  <div className="flex items-center gap-2">
+                  <div className="flex min-w-0 flex-col items-stretch gap-1.5 lg:flex-row lg:items-center lg:gap-2">
                     <Label className="text-xs whitespace-nowrap">Ajouter un jour :</Label>
                     <Input 
                       type="date" 
                       value={newExtraDay} 
                       onChange={(e) => setNewExtraDay(e.target.value)}
-                      className="h-8 text-sm w-40"
+                      className="h-10 w-full min-w-0 text-sm lg:h-8 lg:w-40"
                     />
                     <Button 
                       size="sm" 
                       variant="outline" 
-                      className="h-8 text-xs gap-1"
+                      className="h-10 w-full gap-1 text-sm lg:h-8 lg:w-auto lg:text-xs"
                       disabled={!newExtraDay}
                       onClick={() => {
                         if (newExtraDay && !extraDays.includes(newExtraDay)) {
@@ -5057,12 +5066,60 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
               </div>
 
               <EntrainementSansExamenAlerte reservations={reservationsPratique as any} debut={planningStartDate} fin={planningEndDate} />
+
+              {weekdays.length > 0 && (
+                <nav aria-label="Navigation entre les journées du planning" className="min-w-0 space-y-3 rounded-lg border bg-muted/20 p-3 lg:hidden">
+                  <div className="min-w-0 space-y-1.5">
+                    <Label htmlFor="planning-compact-day">Journée affichée</Label>
+                    <select
+                      id="planning-compact-day"
+                      aria-label="Choisir une journée du planning"
+                      value={compactDayKey}
+                      onChange={(event) => setPlanningCompactDayKey(event.target.value)}
+                      className="h-11 w-full min-w-0 rounded-md border bg-background px-3 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-ring"
+                    >
+                      {weekdays.map((day, index) => {
+                        const key = toKey(day);
+                        return (
+                          <option key={key} value={key}>
+                            {index + 1}/{weekdays.length} — {new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(day)}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-11 min-w-0 px-2 text-sm"
+                      disabled={compactDayIndex === 0}
+                      onClick={() => selectCompactDay(compactDayIndex - 1)}
+                    >
+                      ← Précédente
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-11 min-w-0 px-2 text-sm"
+                      disabled={compactDayIndex >= weekdays.length - 1}
+                      onClick={() => selectCompactDay(compactDayIndex + 1)}
+                    >
+                      Suivante →
+                    </Button>
+                  </div>
+                  <p aria-live="polite" className="text-center text-xs text-muted-foreground">
+                    Journée {compactDayIndex + 1} sur {weekdays.length}
+                  </p>
+                </nav>
+              )}
+
               {weeks.map((week, wi) => (
-                <div key={wi}>
-                  <h4 className="text-sm font-semibold mb-2 text-muted-foreground">Semaine {wi + 1}</h4>
-                  <div className="grid grid-cols-7 gap-2">
+                <div key={wi} className={week.some(day => toKey(day) === compactDayKey) ? "min-w-0 lg:block" : "hidden min-w-0 lg:block"}>
+                  <h4 className="mb-2 hidden text-sm font-semibold text-muted-foreground lg:block">Semaine {wi + 1}</h4>
+                  <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-7 lg:gap-2">
                     {Array.from({ length: ((week[0].getDay() + 6) % 7) }).map((_, i) => (
-                      <div key={`empty-start-${i}`} className="bg-muted/20 rounded-lg" />
+                      <div key={`empty-start-${i}`} className="hidden rounded-lg bg-muted/20 lg:block" />
                     ))}
                     {week.map(day => {
                       const key = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
@@ -5106,22 +5163,23 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                       };
 
                       return (
-                        <div key={key} className={`border rounded-lg p-2 min-h-[120px] relative group/day ${(hasReservations || expectedType !== 'libre') ? 'bg-background' : 'bg-muted/30'} ${(vtcOverbooked || taxiOverbooked) ? 'border-destructive bg-destructive/5' : ''}`}>
-                          <div className="text-xs font-bold text-center mb-1 pb-1 border-b flex items-center justify-center gap-1">
+                        <div data-planning-day={key} key={key} className={`group/day relative min-h-[120px] w-full min-w-0 rounded-lg border p-4 lg:p-2 ${key === compactDayKey ? "block" : "hidden"} lg:block ${(hasReservations || expectedType !== 'libre') ? 'bg-background' : 'bg-muted/30'} ${(vtcOverbooked || taxiOverbooked) ? 'border-destructive bg-destructive/5' : ''}`}>
+                          <div className="mb-2 flex items-center justify-center gap-2 border-b pb-2 text-center text-sm font-bold lg:mb-1 lg:gap-1 lg:pb-1 lg:text-xs">
                             <span className="min-w-0">{new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).format(day)}</span>
                             <button 
                               onClick={() => {
                                 setExcludedDays(prev => [...prev, key]);
                                 toast.success(`Jour supprimé : ${dayNames[day.getDay()]} ${day.getDate()} ${monthNames[day.getMonth()]}`);
                               }}
-                              className="opacity-0 group-hover/day:opacity-100 text-red-400 hover:text-red-600 transition-opacity"
+                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-destructive transition-opacity hover:bg-destructive/10 lg:h-4 lg:w-4 lg:rounded-none lg:text-red-400 lg:opacity-0 lg:hover:bg-transparent lg:hover:text-red-600 lg:group-hover/day:opacity-100"
                               title="Supprimer ce jour"
+                              aria-label={`Supprimer la journée du ${formatDateLabel(key)}`}
                             >
-                              <X className="h-3 w-3" />
+                              <X className="h-4 w-4 lg:h-3 lg:w-3" />
                             </button>
                           </div>
 
-                          <div className="text-xs font-semibold text-center mb-2 text-foreground">
+                          <div className="mb-3 text-center text-sm font-semibold text-foreground lg:mb-2 lg:text-xs">
                             {expectedType === 'libre' ? 'Jour libre' : `${numerosJours[key] === 1 ? '1er' : `${numerosJours[key]}e`} jour ${expectedType.toUpperCase()}`}
                           </div>
 
@@ -5135,8 +5193,8 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                             const pct = Math.min(100, Math.round((total / Math.max(1, dayMax)) * 100));
                             const full = total >= dayMax;
                             return (
-                              <div className="mb-1.5 rounded-md border bg-muted/40 px-1.5 py-1 space-y-1">
-                                <div className="flex items-center justify-between text-[9px] font-semibold">
+                              <div className="mb-3 space-y-2 rounded-md border bg-muted/40 px-3 py-2 lg:mb-1.5 lg:space-y-1 lg:px-1.5 lg:py-1">
+                                <div className="flex items-center justify-between gap-2 text-xs font-semibold lg:text-[9px]">
                                   <span className="text-muted-foreground">{total}/{dayMax} inscrits</span>
                                   <span className={total > dayMax ? "text-destructive" : full ? "text-orange-600" : "text-emerald-600"}>
                                     {total > dayMax ? "Surbooké" : full ? "Complet" : `${restantes} place${restantes > 1 ? "s" : ""}`}
@@ -5148,7 +5206,7 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                                     style={{ width: `${pct}%` }}
                                   />
                                 </div>
-                                <div className="flex items-center justify-between text-[9px] text-muted-foreground">
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground lg:text-[9px]">
                                   {horairesFeuille.matin && <span>☀️ {horairesFeuille.matin} · {nbMatin}</span>}
                                   {horairesFeuille.apresmidi && <span>🌙 {horairesFeuille.apresmidi} · {nbPm}</span>}
                                 </div>
@@ -5158,9 +5216,9 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
 
 
                           {/* Per-day max + formation type + time slot */}
-                          <div className="flex items-center justify-center gap-2 mb-1 flex-wrap">
-                            <div className="flex items-center gap-1">
-                              <span className="text-[9px] text-muted-foreground">Max:</span>
+                          <div className="mb-4 flex w-full min-w-0 flex-col items-stretch gap-3 lg:mb-1 lg:flex-row lg:items-center lg:justify-center lg:gap-2 lg:flex-wrap">
+                            <div className="flex w-full min-w-0 flex-col items-stretch gap-1.5 lg:w-auto lg:flex-row lg:items-center lg:gap-1">
+                              <Label className="text-xs text-muted-foreground lg:text-[9px]"><span className="lg:hidden">Capacité maximale</span><span className="hidden lg:inline">Max:</span></Label>
                               <input
                                 type="number"
                                 min={1}
@@ -5170,11 +5228,12 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                                   const val = Math.max(1, parseInt(e.target.value) || 1);
                                   setMaxPerDayMap(prev => ({ ...prev, [key]: val }));
                                 }}
-                                className="w-10 h-5 text-[10px] text-center border rounded bg-muted/50 focus:outline-none focus:ring-1 focus:ring-primary"
+                                aria-label={`Capacité maximale du ${formatDateLabel(key)}`}
+                                className="h-10 w-full min-w-0 rounded border bg-muted/50 px-3 text-left text-sm focus:outline-none focus:ring-1 focus:ring-primary lg:h-5 lg:w-10 lg:px-0 lg:text-center lg:text-[10px]"
                               />
                             </div>
-                            <div className="flex gap-1 items-center">
-                              <span className="text-[8px] font-semibold text-foreground">Formation:</span>
+                            <div className="flex w-full min-w-0 flex-col items-stretch gap-1.5 lg:w-auto lg:flex-row lg:items-center lg:gap-1">
+                              <Label className="text-xs font-semibold text-foreground lg:text-[8px]"><span className="lg:hidden">Formation</span><span className="hidden lg:inline">Formation:</span></Label>
                               <select
                                 value={(typeof dayTimeSlots[key] === 'object' ? (dayTimeSlots[key] as any)?.type : '') || ''}
                                 onChange={(e) => setDayTimeSlots(prev => {
@@ -5185,8 +5244,9 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                                   void saveDayTimeSlotsNow(next);
                                   return next;
                                 })}
-                                className="h-5 min-w-[72px] text-[9px] font-semibold border rounded bg-background focus:outline-none focus:ring-1 focus:ring-primary px-1"
+                                className="h-10 w-full min-w-0 rounded border bg-background px-3 text-sm font-semibold focus:outline-none focus:ring-1 focus:ring-primary lg:h-5 lg:min-w-[72px] lg:px-1 lg:text-[9px]"
                                 title="Choisir la formation de ce jour"
+                                aria-label={`Formation du ${formatDateLabel(key)}`}
                               >
                                 <option value="">Auto</option>
                                 <option value="vtc">VTC</option>
@@ -5194,8 +5254,8 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                                 <option value="libre">Libre</option>
                               </select>
                             </div>
-                            <div className="flex gap-1 items-center w-full">
-                              <span className="text-[8px] text-muted-foreground">Horaires:</span>
+                            <div className="flex w-full min-w-0 flex-col items-stretch gap-1.5 lg:flex-row lg:items-center lg:gap-1">
+                              <Label className="text-xs text-muted-foreground lg:text-[8px]"><span className="lg:hidden">Horaires</span><span className="hidden lg:inline">Horaires:</span></Label>
                               <select
                                 value={dayScheduleMode}
                                 onChange={(e) => setDayTimeSlots(prev => {
@@ -5208,15 +5268,16 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                                   void saveDayTimeSlotsNow(next);
                                   return next;
                                 })}
-                                className="h-6 text-[9px] border rounded bg-background focus:outline-none focus:ring-1 focus:ring-primary px-1 flex-1 min-w-0"
+                                className="h-10 w-full min-w-0 rounded border bg-background px-3 text-sm focus:outline-none focus:ring-1 focus:ring-primary lg:h-6 lg:flex-1 lg:px-1 lg:text-[9px]"
                                 title="Choisir les horaires de cette journée"
+                                aria-label={`Horaires du ${formatDateLabel(key)}`}
                               >
                                 <option value="9-12_13-16">9h–12h / 13h–16h</option>
                                 <option value="custom">Horaires personnalisés</option>
                               </select>
                             </div>
                             {dayScheduleMode === 'custom' && (
-                              <div className="grid grid-cols-2 gap-1 w-full">
+                              <div className="grid w-full min-w-0 grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-1">
                                 <input
                                   type="text"
                                   aria-label={`Horaire du matin ${key}`}
@@ -5231,7 +5292,7 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                                       return next;
                                     });
                                   }}
-                                  className="h-6 text-[9px] border rounded bg-muted/50 focus:outline-none focus:ring-1 focus:ring-primary px-1 min-w-0"
+                                  className="h-10 min-w-0 rounded border bg-muted/50 px-3 text-sm focus:outline-none focus:ring-1 focus:ring-primary lg:h-6 lg:px-1 lg:text-[9px]"
                                 />
                                 <input
                                   type="text"
@@ -5247,14 +5308,14 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                                       return next;
                                     });
                                   }}
-                                  className="h-6 text-[9px] border rounded bg-muted/50 focus:outline-none focus:ring-1 focus:ring-primary px-1 min-w-0"
+                                  className="h-10 min-w-0 rounded border bg-muted/50 px-3 text-sm focus:outline-none focus:ring-1 focus:ring-primary lg:h-6 lg:px-1 lg:text-[9px]"
                                 />
                               </div>
                             )}
                           </div>
 
-                            <div className="flex gap-1 items-center w-full">
-                              <span className="text-[8px] text-muted-foreground">Formateur:</span>
+                            <div className="mb-3 flex w-full min-w-0 flex-col items-stretch gap-1.5 lg:mb-0 lg:flex-row lg:items-center lg:gap-1">
+                              <Label className="text-xs text-muted-foreground lg:text-[8px]"><span className="lg:hidden">Formateur</span><span className="hidden lg:inline">Formateur:</span></Label>
                               <select
                                 value={dayFormateur || 'Naoufal GUENICHI'}
                                 onChange={(e) => setDayTimeSlots(prev => {
@@ -5263,8 +5324,9 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                                   void saveDayTimeSlotsNow(next);
                                   return next;
                                 })}
-                                className="h-5 text-[9px] border rounded bg-muted/50 focus:outline-none focus:ring-1 focus:ring-primary px-0.5 flex-1 min-w-0"
+                                className="h-10 w-full min-w-0 rounded border bg-muted/50 px-3 text-sm focus:outline-none focus:ring-1 focus:ring-primary lg:h-5 lg:flex-1 lg:px-0.5 lg:text-[9px]"
                                 title="Choisir le formateur pour l'émargement"
+                                aria-label={`Formateur du ${formatDateLabel(key)}`}
                               >
                                 <option value="">Auto</option>
                                 <option value="Naoufal GUENICHI">Naoufal GUENICHI</option>
@@ -5275,7 +5337,7 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                             </div>
 
                           {(typeof dayTimeSlots[key] === 'object' && (dayTimeSlots[key] as any)?.type) && (
-                            <div className="text-[9px] text-center font-semibold text-primary mb-1">
+                            <div className="mb-2 text-center text-xs font-semibold text-primary lg:mb-1 lg:text-[9px]">
                               Choix manuel : {String((dayTimeSlots[key] as any).type).toUpperCase()}
                             </div>
                           )}
@@ -5289,7 +5351,7 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                                 <Button
                                   variant="destructive"
                                   size="sm"
-                                  className="h-6 w-full text-[9px]"
+                                  className="h-10 w-full text-sm lg:h-6 lg:text-[9px]"
                                   onClick={() => handleReleaseSurplus(key, 'vtc', vtcReserved, dayMax)}
                                   title="Annule la réservation des derniers inscrits et leur demande de choisir une autre date"
                                 >
@@ -5300,7 +5362,7 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                                 <Button
                                   variant="destructive"
                                   size="sm"
-                                  className="h-6 w-full text-[9px]"
+                                  className="h-10 w-full text-sm lg:h-6 lg:text-[9px]"
                                   onClick={() => handleReleaseSurplus(key, 'taxi', taxiReserved, dayMax)}
                                   title="Annule la réservation des derniers inscrits et leur demande de choisir une autre date"
                                 >
@@ -5314,14 +5376,14 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                             <div className="mb-2 space-y-1">
                               {vtcReserved.length > 0 && (
                                 <>
-                                  <div className="flex items-center justify-between text-[9px] font-bold uppercase tracking-wide text-blue-700">
+                                  <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wide text-blue-700 lg:text-[9px]">
                                     <span>VTC</span>
                                     <span>{vtcReserved.length}/{dayMax}</span>
                                   </div>
                                   <Button
                                     variant="outline"
                                     size="sm"
-                                    className="h-6 w-full text-[10px] gap-1"
+                                    className="h-10 w-full gap-2 text-sm lg:h-6 lg:gap-1 lg:text-[10px]"
                                     onClick={() => downloadEmargement('vtc', vtcReserved)}
                                   >
                                     <Download className="h-3 w-3" /> Émargement VTC
@@ -5329,21 +5391,22 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                                 </>
                               )}
                               {vtcReserved.length > 0 ? vtcReserved.map((a: any, idx: number) => (
-                                <div key={a.id} className={`text-[11px] px-1.5 py-1 rounded mb-1 border ${vtcOverbooked && idx >= dayMax ? 'bg-destructive/10 border-destructive/40 text-destructive' : 'bg-blue-100 border-blue-200'}`}>
-                                  <div className="flex items-start gap-1">
-                                    <span className="text-[9px] font-bold opacity-60 mt-[1px]">{idx + 1}.</span>
+                                <div key={a.id} className={`mb-2 w-full min-w-0 rounded border p-3 text-sm lg:mb-1 lg:px-1.5 lg:py-1 lg:text-[11px] ${vtcOverbooked && idx >= dayMax ? 'bg-destructive/10 border-destructive/40 text-destructive' : 'bg-blue-100 border-blue-200'}`}>
+                                  <div className="flex min-w-0 items-start gap-2 lg:gap-1">
+                                    <span className="mt-[2px] shrink-0 text-xs font-bold opacity-60 lg:mt-[1px] lg:text-[9px]">{idx + 1}.</span>
                                     <PratiqueApprenantLink apprenant={a} onOuvrir={onNavigateToApprenant} />
                                     <EdofValideBadge apprenantId={a.id} />
-                                    <button onClick={() => handleCancelReservation(a.id, `${a.nom} ${a.prenom}`)} className="text-red-500 hover:text-red-700 shrink-0" title="Annuler">
-                                      <X className="h-3 w-3" />
+                                    <button onClick={() => handleCancelReservation(a.id, `${a.nom} ${a.prenom}`)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-red-500 hover:bg-destructive/10 hover:text-red-700 lg:h-4 lg:w-4 lg:rounded-none lg:hover:bg-transparent" title="Annuler" aria-label={`Annuler la réservation de ${a.nom} ${a.prenom}`}>
+                                      <X className="h-4 w-4 lg:h-3 lg:w-3" />
                                     </button>
                                   </div>
-                                  <div className="flex items-center gap-1 mt-1">
+                                  <div className="mt-2 flex min-w-0 items-center gap-2 lg:mt-1 lg:gap-1">
                                     <select
                                       value={a._creneau || 'journee'}
                                       onChange={(e) => handleAssignDate(a.id, `${a.nom} ${a.prenom}`, key, 'vtc', e.target.value as any)}
-                                      className="text-[9px] px-1 py-0 border rounded bg-white/80 flex-1 min-w-0"
+                                      className="h-10 min-w-0 flex-1 rounded border bg-white/80 px-2 text-sm lg:h-auto lg:px-1 lg:py-0 lg:text-[9px]"
                                       title="Créneau"
+                                      aria-label={`Créneau de ${a.nom} ${a.prenom}`}
                                     >
                                       <option value="journee">Journée</option>
                                       <option value="matin">Matin</option>
@@ -5353,7 +5416,7 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                                   </div>
                                 </div>
                               )) : (
-                                <div className="text-[10px] text-muted-foreground italic">En attente (max {dayMax})</div>
+                                <div className="text-xs text-muted-foreground italic lg:text-[10px]">En attente (max {dayMax})</div>
                               )}
                             </div>
                           )}
@@ -5362,14 +5425,14 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                             <div className="mb-2 space-y-1">
                               {taxiReserved.length > 0 && (
                                 <>
-                                  <div className="flex items-center justify-between text-[9px] font-bold uppercase tracking-wide text-amber-700">
+                                  <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wide text-amber-700 lg:text-[9px]">
                                     <span>TAXI</span>
                                     <span>{taxiReserved.length}/{dayMax}</span>
                                   </div>
                                   <Button
                                     variant="outline"
                                     size="sm"
-                                    className="h-6 w-full text-[10px] gap-1"
+                                    className="h-10 w-full gap-2 text-sm lg:h-6 lg:gap-1 lg:text-[10px]"
                                     onClick={() => downloadEmargement('taxi', taxiReserved)}
                                   >
                                     <Download className="h-3 w-3" /> Émargement TAXI
@@ -5378,21 +5441,22 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                               )}
 
                               {taxiReserved.length > 0 ? taxiReserved.map((a: any, idx: number) => (
-                                <div key={a.id} className={`text-[11px] px-1.5 py-1 rounded mb-1 border ${taxiOverbooked && idx >= dayMax ? 'bg-destructive/10 border-destructive/40 text-destructive' : 'bg-amber-100 border-amber-200'}`}>
-                                  <div className="flex items-start gap-1">
-                                    <span className="text-[9px] font-bold opacity-60 mt-[1px]">{idx + 1}.</span>
+                                <div key={a.id} className={`mb-2 w-full min-w-0 rounded border p-3 text-sm lg:mb-1 lg:px-1.5 lg:py-1 lg:text-[11px] ${taxiOverbooked && idx >= dayMax ? 'bg-destructive/10 border-destructive/40 text-destructive' : 'bg-amber-100 border-amber-200'}`}>
+                                  <div className="flex min-w-0 items-start gap-2 lg:gap-1">
+                                    <span className="mt-[2px] shrink-0 text-xs font-bold opacity-60 lg:mt-[1px] lg:text-[9px]">{idx + 1}.</span>
                                     <PratiqueApprenantLink apprenant={a} onOuvrir={onNavigateToApprenant} />
                                     <EdofValideBadge apprenantId={a.id} />
-                                    <button onClick={() => handleCancelReservation(a.id, `${a.nom} ${a.prenom}`)} className="text-red-500 hover:text-red-700 shrink-0" title="Annuler">
-                                      <X className="h-3 w-3" />
+                                    <button onClick={() => handleCancelReservation(a.id, `${a.nom} ${a.prenom}`)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-red-500 hover:bg-destructive/10 hover:text-red-700 lg:h-4 lg:w-4 lg:rounded-none lg:hover:bg-transparent" title="Annuler" aria-label={`Annuler la réservation de ${a.nom} ${a.prenom}`}>
+                                      <X className="h-4 w-4 lg:h-3 lg:w-3" />
                                     </button>
                                   </div>
-                                  <div className="flex items-center gap-1 mt-1">
+                                  <div className="mt-2 flex min-w-0 items-center gap-2 lg:mt-1 lg:gap-1">
                                     <select
                                       value={a._creneau || 'journee'}
                                       onChange={(e) => handleAssignDate(a.id, `${a.nom} ${a.prenom}`, key, 'taxi', e.target.value as any)}
-                                      className="text-[9px] px-1 py-0 border rounded bg-white/80 flex-1 min-w-0"
+                                      className="h-10 min-w-0 flex-1 rounded border bg-white/80 px-2 text-sm lg:h-auto lg:px-1 lg:py-0 lg:text-[9px]"
                                       title="Créneau"
+                                      aria-label={`Créneau de ${a.nom} ${a.prenom}`}
                                     >
                                       <option value="journee">Journée</option>
                                       <option value="matin">Matin</option>
@@ -5402,13 +5466,13 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                                   </div>
                                 </div>
                               )) : (
-                                <div className="text-[10px] text-muted-foreground italic">En attente (max {dayMax})</div>
+                                <div className="text-xs text-muted-foreground italic lg:text-[10px]">En attente (max {dayMax})</div>
                               )}
 
                             </div>
                           )}
                           {expectedType === 'libre' && !hasReservations && (
-                            <div className="text-[10px] text-muted-foreground text-center mt-4">Libre</div>
+                            <div className="mt-4 text-center text-sm text-muted-foreground lg:text-[10px]">Libre</div>
                           )}
 
                           {/* Manual add candidate to this day */}
@@ -5417,7 +5481,7 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className="h-6 w-full text-[10px] gap-1 mt-1 text-primary hover:bg-primary/10"
+                                className="mt-2 h-10 w-full gap-2 text-sm text-primary hover:bg-primary/10 lg:mt-1 lg:h-6 lg:gap-1 lg:text-[10px]"
                               >
                                 <Plus className="h-3 w-3" /> Ajouter
                               </Button>
@@ -5437,7 +5501,7 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                       );
                     })}
                     {Array.from({ length: 5 - week.length }).map((_, i) => (
-                      <div key={`empty-${i}`} className="border rounded-lg p-2 min-h-[120px] bg-muted/10" />
+                      <div key={`empty-${i}`} className="hidden min-h-[120px] rounded-lg border bg-muted/10 p-2 lg:block" />
                     ))}
                   </div>
                 </div>
