@@ -43,14 +43,26 @@ export function EntrainementSansExamenAlerte({ reservations, debut = "planning",
           if ((result.data?.length ?? 0) < 500) return rows;
         }
       };
+      const lireLignes = async () => {
+        const rows: Array<{ apprenant_id: string; date_examen: string; heure: string; filiere: string; prenom_pdf: string; nom_pdf: string }> = [];
+        for (let offset = 0; ; offset += 500) {
+          const result = await supabase.from("cma_planning_lignes")
+            .select("apprenant_id, date_examen, heure, filiere, prenom_pdf, nom_pdf")
+            .order("id").range(offset, offset + 499);
+          if (result.error) throw result.error;
+          rows.push(...(result.data ?? []));
+          if ((result.data?.length ?? 0) < 500) return rows;
+        }
+      };
       const [apps, cma, attente] = await Promise.all([
         supabase.from("apprenants").select("id, prenom, nom, date_examen_pratique").in("id", ids),
-        supabase.from("cma_planning_lignes").select("apprenant_id, date_examen").in("apprenant_id", ids),
+        lireLignes(),
         lireAttentes(),
       ]);
       if (apps.error) throw apps.error;
-      if (cma.error) throw cma.error;
-      return anomaliesEntrainementExamen(visibles, apps.data ?? [], cma.data ?? [], attente);
+      return anomaliesEntrainementExamen(visibles, apps.data ?? [], cma, [...attente,
+        ...cma.map((l) => ({ ...l, candidats_ids: [], statut_rapprochement: "fiche_a_confirmer" })),
+      ]);
     },
   });
   if (erreurReservations || erreurExamen) return <p role="alert" className="text-destructive font-semibold">Impossible de vérifier les inscrits à l’entraînement sans examen pratique.</p>;
