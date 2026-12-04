@@ -1,3 +1,4 @@
+import { blocPrerequisMail } from '../_shared/prerequisMail.ts';
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { sendBrandedEmail } from "../_shared/send-branded-email.ts";
@@ -51,7 +52,7 @@ serve(async (req) => {
       while (true) {
         const { data: page, error: fetchErr } = await supabaseAdmin
           .from("apprenants")
-          .select("id, nom, prenom, email, auth_user_id, formation_choisie, date_debut_cours_en_ligne, date_fin_cours_en_ligne, date_debut_formation, date_fin_formation")
+          .select("id, nom, prenom, email, auth_user_id, formation_choisie, type_apprenant, parcours_version, date_debut_cours_en_ligne, date_fin_cours_en_ligne, date_debut_formation, date_fin_formation")
           .not("email", "is", null)
           .is("deleted_at", null)
           .order("id", { ascending: true })
@@ -333,6 +334,8 @@ serve(async (req) => {
                 <p style="margin: 5px 0;">• <strong>Examen théorique :</strong> environ 240 €</p>
                 <p style="margin: 5px 0;">• <strong>Examen pratique :</strong> environ 200 €</p>
               </div>
+
+              ${blocPrerequisMail(apprenant as any)}
 
               <p style="color: #6b7280; font-size: 14px;">⚠️ Nous vous recommandons de conserver ce mail et de ne pas partager vos identifiants.</p>
             </div>

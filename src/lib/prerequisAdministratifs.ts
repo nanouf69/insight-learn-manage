@@ -1,0 +1,35 @@
+import { supabase } from "@/integrations/supabase/client";
+
+/** Server state of the admin prerequisites (RPC prerequis_administratifs_etat); legacy accounts (no parcours_version) are never concerned. */
+export type TypePrerequis = "test-competences" | "analyse-besoin" | "projet-professionnel" | "cgv-ri-acceptation" | "dossier-bienvenue";
+export interface EtatPrerequis {
+  version: string | null;
+  modalite: "elearning" | "presentiel" | "fc" | "inconnue";
+  concerne: boolean;
+  debloque: boolean;
+  documents: { type: TypePrerequis; complet: boolean; source_apprenant_id: string | null; autre_fiche: boolean }[];
+}
+export const LIBELLES_PREREQUIS: Record<TypePrerequis, string> = {
+  "test-competences": "Test de compétences avant formation",
+  "analyse-besoin": "Analyse du besoin – Fiche client",
+  "projet-professionnel": "Questionnaire Projet professionnel",
+  "cgv-ri-acceptation": "CGV et règlement intérieur",
+  "dossier-bienvenue": "Dossier de bienvenue complet et signé",
+};
+export const EVENEMENT_PREREQUIS = "prerequis:refresh";
+
+export async function lireEtatPrerequis(apprenantId: string): Promise<EtatPrerequis> {
+  const { data, error } = await supabase.rpc("prerequis_administratifs_etat", { p_apprenant: apprenantId });
+  if (error || !data) throw error ?? new Error("Lecture des prérequis indisponible");
+  return data as unknown as EtatPrerequis;
+}
+
+/** Gate decision: only a server answer can unlock; a concerned account with a read error stays locked (no client bypass). */
+export function coursVerrouilles(parcoursVersion: string | null | undefined, etat: EtatPrerequis | undefined, erreur: boolean): boolean {
+  if (!parcoursVersion) return false;
+  if (erreur || !etat) return true;
+  return etat.concerne && !etat.debloque;
+}
+/** Hide the 4 admin forms from the Introduction only for concerned new-version accounts. */
+export const masquerFormulairesIntroduction = (parcoursVersion: string | null | undefined, etat: EtatPrerequis | undefined) =>
+  !!parcoursVersion && etat?.concerne === true;

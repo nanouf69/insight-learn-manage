@@ -1,3 +1,4 @@
+import { blocPrerequisMail } from '../_shared/prerequisMail.ts';
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { sendBrandedEmail } from "../_shared/send-branded-email.ts";
@@ -241,6 +242,8 @@ serve(async (req) => {
             <p style="margin: 5px 0;">• <strong>Examen théorique :</strong> environ 240 €</p>
             <p style="margin: 5px 0;">• <strong>Examen pratique :</strong> environ 200 €</p>
           </div>
+
+          ${blocPrerequisMail(apprenant as any)}
 
           <p style="color: #6b7280; font-size: 14px;">⚠️ Nous vous recommandons de ne pas partager vos identifiants.</p>
         </div>

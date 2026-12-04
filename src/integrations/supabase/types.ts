@@ -1106,6 +1106,7 @@ export type Database = {
           notes: string | null
           numero_dossier_cma: string | null
           organisme_financeur: string | null
+          parcours_version: string | null
           prenom: string
           relance_dossier_bienvenue_exclu: boolean
           responsable_contact_centre: boolean
@@ -1179,6 +1180,7 @@ export type Database = {
           notes?: string | null
           numero_dossier_cma?: string | null
           organisme_financeur?: string | null
+          parcours_version?: string | null
           prenom: string
           relance_dossier_bienvenue_exclu?: boolean
           responsable_contact_centre?: boolean
@@ -1251,6 +1253,7 @@ export type Database = {
           notes?: string | null
           numero_dossier_cma?: string | null
           organisme_financeur?: string | null
+          parcours_version?: string | null
           prenom?: string
           relance_dossier_bienvenue_exclu?: boolean
           responsable_contact_centre?: boolean
@@ -7715,6 +7718,31 @@ export type Database = {
         }
         Relationships: []
       }
+      parcours_prerequis_config: {
+        Row: {
+          actif: boolean
+          active_le: string | null
+          id: boolean
+          updated_at: string
+          version: string
+        }
+        ComputedFields: never
+        Insert: {
+          actif?: boolean
+          active_le?: string | null
+          id?: boolean
+          updated_at?: string
+          version?: string
+        }
+        Update: {
+          actif?: boolean
+          active_le?: string | null
+          id?: boolean
+          updated_at?: string
+          version?: string
+        }
+        Relationships: []
+      }
       planning_pratique_config: {
         Row: {
           created_at: string
@@ -12636,6 +12664,10 @@ export type Database = {
       }
       dmetaphone: { Args: { "": string }; Returns: string }
       dmetaphone_alt: { Args: { "": string }; Returns: string }
+      document_admin_valide: {
+        Args: { d: Json; p_type: string }
+        Returns: boolean
+      }
       eb_notes_actualiser: {
         Args: {
           p_attempt_id: string
@@ -13141,6 +13173,10 @@ export type Database = {
           revision: string
         }[]
       }
+      parcours_modalite: {
+        Args: { p_formation: string; p_type: string }
+        Returns: string
+      }
       persist_answer_batch: {
         Args: {
           p_apprenant_id: string
@@ -13224,6 +13260,10 @@ export type Database = {
           debut: string
           fin: string
         }[]
+      }
+      prerequis_administratifs_etat: {
+        Args: { p_apprenant: string }
+        Returns: Json
       }
       presentiel_bilan_jour: {
         Args: { p_apprenant: string; p_date: string; p_exclure: string[] }
@@ -14071,6 +14111,7 @@ export type Database = {
       }
       text_soundex: { Args: { "": string }; Returns: string }
       unaccent: { Args: { "": string }; Returns: string }
+      unaccent_safe: { Args: { v: string }; Returns: string }
       update_own_apprenant_coordonnees: {
         Args: {
           _adresse: string
@@ -14132,6 +14173,7 @@ export type Database = {
           notes: string | null
           numero_dossier_cma: string | null
           organisme_financeur: string | null
+          parcours_version: string | null
           prenom: string
           relance_dossier_bienvenue_exclu: boolean
           responsable_contact_centre: boolean

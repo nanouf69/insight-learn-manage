@@ -6,6 +6,8 @@ import { requestExamExit } from '@/components/cours-en-ligne/ExamExitGuard';
 import { useState, useEffect, useCallback, memo, useRef, useMemo } from "react";
 import { useNavigate, Navigate, useLocation } from "react-router-dom";
 import MonDossierFormation from "@/components/cours-en-ligne/MonDossierFormation";
+import PrerequisAdministratifs from "@/components/cours-en-ligne/PrerequisAdministratifs";
+import { lireEtatPrerequis, coursVerrouilles, masquerFormulairesIntroduction, EVENEMENT_PREREQUIS } from "@/lib/prerequisAdministratifs";
 import { ChangementMotDePasseObligatoire } from "@/components/cours-en-ligne/ChangementMotDePasseObligatoire";
 import { isElearningType } from "@/lib/dossierFormation";
 import { chargerDernierModulePedagogique, contourModulePedagogique } from '@/lib/dernierModulePedagogique';
@@ -1027,6 +1029,20 @@ const CoursPublic = ({ embedded, apprenantOverride }: CoursPublicProps) => {
   }, []);
 
   const isStudentSession = !embedded && !!effectiveUserId && !!apprenant?.id;
+  // Prérequis administratifs (nouveaux comptes uniquement) : décision serveur, rafraîchie au focus et après chaque formulaire.
+  const parcoursVersion = (apprenant as any)?.parcours_version as string | null | undefined;
+  const prerequisQuery = useQuery({
+    queryKey: ["prerequis-administratifs", apprenant?.id],
+    enabled: !!apprenant?.id && !!parcoursVersion,
+    queryFn: () => lireEtatPrerequis(apprenant!.id),
+    refetchOnWindowFocus: true,
+  });
+  useEffect(() => {
+    const r = () => { void prerequisQuery.refetch(); };
+    window.addEventListener(EVENEMENT_PREREQUIS, r);
+    return () => window.removeEventListener(EVENEMENT_PREREQUIS, r);
+  }, [prerequisQuery.refetch]);
+  const coursBloquesPrerequis = coursVerrouilles(parcoursVersion, prerequisQuery.data, prerequisQuery.isError);
 
   // Verrou central « Vue apprenant » armé DÈS LE RENDU (avant tout effet
   // enfant) : en aperçu admin/formateur, aucune écriture liée à l'élève
@@ -1150,7 +1166,7 @@ const CoursPublic = ({ embedded, apprenantOverride }: CoursPublicProps) => {
         const { data, error: fetchError } = await withTimeout(
           supabase
             .from("apprenants")
-            .select("id, nom, prenom, type_apprenant, formation_choisie, date_debut_cours_en_ligne, date_fin_cours_en_ligne, date_debut_formation, date_fin_formation, creneau_horaire, modules_autorises, email, telephone, adresse, code_postal, ville, date_naissance, date_examen_theorique, resultat_examen")
+            .select("id, nom, prenom, type_apprenant, formation_choisie, date_debut_cours_en_ligne, date_fin_cours_en_ligne, date_debut_formation, date_fin_formation, creneau_horaire, modules_autorises, email, telephone, adresse, code_postal, ville, date_naissance, date_examen_theorique, resultat_examen, parcours_version")
             .eq("auth_user_id", user.id)
             .maybeSingle(),
           12000,
@@ -1265,7 +1281,7 @@ const CoursPublic = ({ embedded, apprenantOverride }: CoursPublicProps) => {
     const refreshApprenant = async () => {
       const { data, error } = await supabase
         .from("apprenants")
-        .select("id, nom, prenom, type_apprenant, formation_choisie, date_debut_cours_en_ligne, date_fin_cours_en_ligne, date_debut_formation, date_fin_formation, creneau_horaire, modules_autorises, email, telephone, adresse, code_postal, ville, date_naissance, date_examen_theorique, resultat_examen")
+        .select("id, nom, prenom, type_apprenant, formation_choisie, date_debut_cours_en_ligne, date_fin_cours_en_ligne, date_debut_formation, date_fin_formation, creneau_horaire, modules_autorises, email, telephone, adresse, code_postal, ville, date_naissance, date_examen_theorique, resultat_examen, parcours_version")
         .eq("id", apprenantOverride.id)
         .maybeSingle();
 
@@ -1983,6 +1999,14 @@ const CoursPublic = ({ embedded, apprenantOverride }: CoursPublicProps) => {
     />
   ) : null;
 
+  // Nouveaux comptes : aucun module (ni lien direct) tant que les documents obligatoires ne sont pas confirmés par le serveur.
+  if (apprenant?.id && coursBloquesPrerequis) {
+    return (
+      <PrerequisAdministratifs etat={prerequisQuery.data} erreur={prerequisQuery.isError} chargement={prerequisQuery.isLoading || prerequisQuery.isFetching}
+        onRafraichir={() => { void prerequisQuery.refetch(); }} apprenantId={apprenant.id} apprenantType={apprenant.type_apprenant || null} apprenantInfo={apprenantInfoForModule} />
+    );
+  }
+
   // Module detail view
   if (selectedModule) {
     const bilanId = BILAN_MODULE_IDS[selectedModule.id];
@@ -2047,7 +2071,7 @@ const CoursPublic = ({ embedded, apprenantOverride }: CoursPublicProps) => {
             onModuleCompleted={handleModuleCompleted}
             apprenantType={apprenant?.type_apprenant || null}
             isPresentiel={!["vtc-elearning", "taxi-elearning", "taxi-pour-vtc-elearning"].includes(selectedFormation)}
-            hideFormulaires={apprenant?.email === "demo-vtc@ftransport.fr"}
+            hideFormulaires={apprenant?.email === "demo-vtc@ftransport.fr" || masquerFormulairesIntroduction(parcoursVersion, prerequisQuery.data)}
             onTrackCours={handleTrackCours}
             onLearnerActivity={handleLearnerQuizActivity}
             apprenantInfo={apprenantInfoForModule}
