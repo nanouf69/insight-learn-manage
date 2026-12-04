@@ -57,3 +57,9 @@ describe('Engagement modules e-learning — archive versionnée', () => {
     expect(new TextDecoder().decode(bytes)).toContain('/Subtype /Image');
   });
 });
+import { concerneObligationElearning as c2 } from '@/lib/bienvenueObligationElearning';
+describe('périmètre e-learning du dossier de bienvenue', () => {
+  it('type TAXI avec formation e-learning est concerné', () => { expect(c2({ type_apprenant: 'TAXI', formation_choisie: "Formation TAXI E-learning avec frais d'examen" })).toBe(true); });
+  it('vtc-e est concerné, vtc présentiel non', () => { expect(c2({ type_apprenant: 'vtc-e', formation_choisie: 'vtc-elearning-1099' })).toBe(true); expect(c2({ type_apprenant: 'vtc', formation_choisie: 'vtc-exam' })).toBe(false); });
+  it('formation continue jamais concernée', () => { expect(c2({ type_apprenant: 'continue-vtc', formation_choisie: 'formation-continue-vtc-e' })).toBe(false); });
+});

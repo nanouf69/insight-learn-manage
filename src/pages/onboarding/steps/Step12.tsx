@@ -879,6 +879,9 @@ export default function Step12() {
             </div>
           </div>
 
+          {/* Obligation e-learning : cadre distinct entre résultats théoriques et casier judiciaire */}
+          {concerneElearning && <ObligationModulesElearning checked={obligationModulesAck} disabled={isSubmitted || isSubmitting} onChange={(checked) => { setObligationModulesAck(checked); setSignature(''); }} />}
+
           {/* Confirmation B2 vierge */}
           <div className={`border rounded-xl p-5 mb-6 ${!b2Vierge && isSubmitted === false ? 'border-gray-200 bg-amber-50' : b2Vierge ? 'border-green-200 bg-green-50' : 'border-gray-200'}`}>
             <div className="flex items-center gap-3 mb-4">
@@ -904,7 +907,6 @@ export default function Step12() {
           {lectureAcces === 'erreur' && <p role="alert" className="mb-6 text-destructive">Impossible de vérifier votre formation et vos dates d’accès. Merci de recharger la page ou de contacter le centre ; aucune date n’a été inventée.</p>}
           {dossierAcces && estBienvenueElearning(dossierAcces) && <EngagementsElearning dossier={dossierAcces} acces={accesAck} pratique={pratiqueAck} disabled={isSubmitted || isSubmitting} onChange={changeEngagements} />}
           {!isSubmitted && <ReglesBienvenueSupplementaires onChange={setReglesEtat} />}
-          {concerneElearning && <ObligationModulesElearning checked={obligationModulesAck} disabled={isSubmitted || isSubmitting} onChange={(checked) => { setObligationModulesAck(checked); setSignature(''); }} />}
 
           {/* Signature du stagiaire */}
           <div className={`border rounded-xl p-5 mb-6 ${signature ? 'border-green-200 bg-green-50' : 'border-blue-200 bg-blue-50'}`}>

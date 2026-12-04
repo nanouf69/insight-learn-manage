@@ -57,3 +57,13 @@ it('une lecture échouée bloque la finalisation sans présenter une fausse date
   expect(screen.getByRole('button', { name: 'Confirmer et envoyer mon dossier' })).toBeDisabled();
   expect(m.save).not.toHaveBeenCalled(); expect(m.pdf).not.toHaveBeenCalled();
 });
+it('dossier fictif TAXI + formation E-learning : cadre distinct entre résultats théoriques et casier judiciaire, une seule fois', async () => {
+  m.call.mockResolvedValue({ dossier: { id: 'fictif', type_apprenant: 'TAXI', formation_choisie: "Formation TAXI E-learning avec frais d'examen", date_debut_cours_en_ligne: '2026-11-03', date_fin_cours_en_ligne: '2027-03-31' } });
+  render(<Step12 />);
+  const cadre = await screen.findByTestId('cadre-obligation-elearning');
+  expect(screen.getAllByTestId('cadre-obligation-elearning')).toHaveLength(1);
+  const avant = screen.getByText(/Après les résultats de l'examen théorique/);
+  const apres = screen.getByText('Confirmation casier judiciaire');
+  expect(avant.compareDocumentPosition(cadre) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(cadre.compareDocumentPosition(apres) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});

@@ -1,4 +1,4 @@
-import { isElearningType } from './dossierFormation';
+import { concerneObligationElearning } from './bienvenueObligationElearning';
 import { formatDateFROrRaw } from './safeDateParse';
 
 export const CONSIGNE_ACCES = 'Si vous n’avez pas reçu vos accès par mail à la date de début indiquée, merci de nous recontacter. Je confirme avoir pris connaissance de cette consigne.';
@@ -24,8 +24,7 @@ export interface EngagementsBienvenue {
   engagement_pratique_confirme: boolean;
 }
 export function estBienvenueElearning(a: AccesBienvenue) {
-  const type = a.type_apprenant || a.formation_choisie || '';
-  return !/continu|\bfc\b/i.test(type) && isElearningType(type);
+  return concerneObligationElearning(a);
 }
 function dateValide(v: string | null | undefined): v is string {
   if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
