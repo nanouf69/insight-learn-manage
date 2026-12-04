@@ -8,6 +8,22 @@ const declare = (extra: Partial<PaiementDeclare> = {}): PaiementDeclare => ({ id
 const proj = (fs = [f()], ts: TransactionPaiement[] = [], rs: RecuPaiement[] = [], ds: PaiementDeclare[] = []) => projeterPaiementsPersonnels(fs, [personne], ts, rs, ds);
 const filtres: FiltresPaiements = { anneeFacturation: "toutes", anneeEncaissement: "toutes", formation: "toutes", financement: "tous", apprenant: "tous", statut: "tous", debut: "", fin: "", axeDates: "facturation" };
 describe("paiements personnels en lecture seule", () => {
+  it("conserve le client facturé distinct de l’apprenant sans changer les soldes", () => {
+    const rows = proj([f({ client_nom: "Entreprise TEST", type_financement: "professionnel" })]);
+    expect(rows[0]).toMatchObject({ clientFacture: "Entreprise TEST", nom: "TEST", prenom: "Alice", du: 500, encaisse: 0, reste: 500, statut: "Impayé" });
+    expect(totauxPaiementsPersonnels(rows, "toutes")).toEqual(totauxPaiementsPersonnels(proj(), "toutes"));
+    expect(exporterPaiementsPersonnels(rows).split("\r\n")[1].split(";").at(-1)).toBe('"Entreprise TEST"');
+  });
+  it("ne déduit pas un financeur du nom apprenant quand le client de la facture manque", () => {
+    expect(proj([f({ client_nom: null })])[0].clientFacture).toBeNull();
+    expect(proj([f({ client_nom: "   " })])[0].clientFacture).toBeNull();
+  });
+  it("ne prête pas le client d’une facture à une transaction dossier non affectée", () => {
+    const rows = proj([f({ client_nom: "Entreprise TEST" })], [tx({ justificatif_id: null })]);
+    expect(rows[0].clientFacture).toBe("Entreprise TEST");
+    expect(rows[1].clientFacture).toBeNull();
+    expect(rows[1]).toMatchObject({ factureId: null, du: null, reste: null, encaisse: 100 });
+  });
   it("facture marquée payée sans preuve reste impayée", () => expect(proj()[0]).toMatchObject({ encaisse: 0, reste: 500, statut: "Impayé" }));
   it("transaction réelle explicitement liée à la facture prouve le paiement partiel", () => expect(proj([f()], [tx()], [recu()])[0]).toMatchObject({ encaisse: 100, reste: 400, statut: "Partiel" }));
   it("fractionnement et échéances multi-années n’effacent pas les premiers paiements", () => {

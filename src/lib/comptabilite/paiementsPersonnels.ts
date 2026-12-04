@@ -21,7 +21,7 @@ export interface ObservationPaiement {
 }
 export interface SoldePersonnel {
   id: string; factureId: string | null; numero: string; apprenantId: string | null; nom: string; prenom: string;
-  formation: string; financement: string; dateFacture: string | null; du: number | null;
+  formation: string; financement: string; clientFacture: string | null; dateFacture: string | null; du: number | null;
   paiements: ObservationPaiement[]; encaisse: number; rembourse: number; net: number;
   reste: number | null; tropPercu: number | null; statut: "Payé" | "Partiel" | "Impayé" | "À vérifier";
   motifs: string[];
@@ -61,12 +61,13 @@ export function projeterPaiementsPersonnels(factures: FacturePaiementPersonnel[]
   };
   const ligne = (id: string, apprenantId: string | null, formation = ""): SoldePersonnel => {
     const p = apprenantId ? personnesId.get(apprenantId) : undefined;
-    return { id, factureId: null, numero: "Non affecté à une facture", apprenantId: p?.id ?? null, nom: p?.nom ?? "Non identifié", prenom: p?.prenom ?? "", formation: formation || p?.formation_choisie || "Non renseignée", financement: "Non renseigné", dateFacture: null, du: null, paiements: [], encaisse: 0, rembourse: 0, net: 0, reste: null, tropPercu: null, statut: "À vérifier", motifs: [] };
+    return { id, factureId: null, numero: "Non affecté à une facture", apprenantId: p?.id ?? null, nom: p?.nom ?? "Non identifié", prenom: p?.prenom ?? "", formation: formation || p?.formation_choisie || "Non renseignée", financement: "Non renseigné", clientFacture: null, dateFacture: null, du: null, paiements: [], encaisse: 0, rembourse: 0, net: 0, reste: null, tropPercu: null, statut: "À vérifier", motifs: [] };
   };
   for (const f of factures) {
     if (perimetreClientCpf(f) === "cdc" || ["brouillon", "annulee"].includes(f.statut ?? "") || f.id.startsWith("draft-")) continue;
     const r = ligne(f.id, f.apprenant_id, f.type_prestation ?? "");
     r.factureId = f.id; r.numero = f.numero; r.dateFacture = f.date_emission; r.financement = f.type_financement || "Non renseigné";
+    r.clientFacture = f.client_nom?.trim() || null;
     const mixte = /cpf|mixte/i.test(f.type_financement ?? "");
     r.du = mixte || !Number.isFinite(Number(f.montant_ttc)) ? null : argent(Number(f.montant_ttc));
     if (mixte) r.motifs.push("Financement CPF/mixte : part hors CPF non ventilée, montant dû non quantifié");
@@ -137,6 +138,6 @@ export function totauxPaiementsPersonnels(rows: SoldePersonnel[], annee: string,
 export function exporterPaiementsPersonnels(rows: SoldePersonnel[]) {
   const c = (v: unknown) => { const s = String(v ?? ""); return `"${(/^[=+@\-\t\r]/.test(s) && !/^-?\d+\.\d{2}$/.test(s) ? "'" + s : s).replace(/"/g, '""')}"`; };
   const m = (v: number | null) => v === null ? "" : v.toFixed(2);
-  return "\uFEFF" + [["NOM", "PRENOM", "FORMATION", "FINANCEMENT", "FACTURE", "DATE_FACTURATION", "DU_HORS_CPF", "ENCAISSE_GLOBAL_VERIFIE", "REMBOURSE_GLOBAL_VERIFIE", "RESTE_GLOBAL", "TROP_PERCU", "STATUT", "DATE_PAIEMENT", "MODE", "MONTANT_OBSERVE", "PREUVE_VERIFIEE", "ID_TRANSACTION", "ID_JUSTIFICATIF", "ID_FACTURE", "ID_APPRENANT", "MOTIF"].map(c).join(";"),
-    ...rows.flatMap((r) => (r.paiements.length ? r.paiements : [null]).map((p) => [r.nom, r.prenom, r.formation, r.financement, r.numero, r.dateFacture, m(r.du), m(r.encaisse), m(r.rembourse), m(r.reste), m(r.tropPercu), r.statut, p?.date, p?.mode, p ? m(p.montant) : "", p?.verifie ? "OUI" : "NON", p?.transactionId, p?.justificatifId, r.factureId, r.apprenantId, [...r.motifs, p?.motif ?? ""].join(" · ")].map(c).join(";")))].join("\r\n");
+  return "\uFEFF" + [["NOM", "PRENOM", "FORMATION", "FINANCEMENT", "FACTURE", "DATE_FACTURATION", "DU_HORS_CPF", "ENCAISSE_GLOBAL_VERIFIE", "REMBOURSE_GLOBAL_VERIFIE", "RESTE_GLOBAL", "TROP_PERCU", "STATUT", "DATE_PAIEMENT", "MODE", "MONTANT_OBSERVE", "PREUVE_VERIFIEE", "ID_TRANSACTION", "ID_JUSTIFICATIF", "ID_FACTURE", "ID_APPRENANT", "MOTIF", "CLIENT_FACTURE"].map(c).join(";"),
+    ...rows.flatMap((r) => (r.paiements.length ? r.paiements : [null]).map((p) => [r.nom, r.prenom, r.formation, r.financement, r.numero, r.dateFacture, m(r.du), m(r.encaisse), m(r.rembourse), m(r.reste), m(r.tropPercu), r.statut, p?.date, p?.mode, p ? m(p.montant) : "", p?.verifie ? "OUI" : "NON", p?.transactionId, p?.justificatifId, r.factureId, r.apprenantId, [...r.motifs, p?.motif ?? ""].join(" · "), r.clientFacture].map(c).join(";")))].join("\r\n");
 }
