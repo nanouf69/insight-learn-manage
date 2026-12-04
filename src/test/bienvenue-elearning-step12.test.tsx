@@ -67,3 +67,24 @@ it('dossier fictif TAXI + formation E-learning : cadre distinct entre résultats
   expect(avant.compareDocumentPosition(cadre) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(cadre.compareDocumentPosition(apres) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
+it('lecture échouée : clause conditionnelle visible entre résultats théoriques et casier, envoi toujours bloqué', async () => {
+  m.call.mockRejectedValue(new Error('Session d’inscription expirée.')); render(<Step12 />);
+  await screen.findByRole('alert');
+  const cadre = screen.getByTestId('cadre-obligation-elearning-conditionnel');
+  expect(screen.getAllByTestId('cadre-obligation-elearning-conditionnel')).toHaveLength(1);
+  expect(screen.queryByTestId('cadre-obligation-elearning')).toBeNull();
+  expect(cadre.textContent).toMatch(/Si je suis inscrit en formation e-learning/);
+  const avant = screen.getByText(/Après les résultats de l'examen théorique/);
+  const apres = screen.getByText('Confirmation casier judiciaire');
+  expect(avant.compareDocumentPosition(cadre) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(cadre.compareDocumentPosition(apres) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Confirmer et envoyer mon dossier' })).toBeDisabled();
+  expect(m.save).not.toHaveBeenCalled();
+});
+it('lecture réussie non concerné (FC) : aucune clause imposée', async () => {
+  m.call.mockResolvedValue({ dossier: { id: 'fictif', type_apprenant: 'continue-vtc', formation_choisie: 'FC VTC', date_debut_cours_en_ligne: null, date_fin_cours_en_ligne: null } });
+  render(<Step12 />);
+  await waitFor(() => expect(m.call).toHaveBeenCalled());
+  await waitFor(() => expect(screen.queryByTestId('cadre-obligation-elearning-conditionnel')).toBeNull());
+  expect(screen.queryByTestId('cadre-obligation-elearning')).toBeNull();
+});

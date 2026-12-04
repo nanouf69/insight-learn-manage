@@ -126,8 +126,10 @@ export default function Step12() {
   const concerneElearning = !!dossierAcces && concerneClauseModules(dossierAcces);
   const obligationModulesOk = lectureAcces === 'ok' && obligationElearningOk(concerneElearning, obligationModulesAck);
 
+  const [essaiLectureAcces, setEssaiLectureAcces] = useState(0);
   useEffect(() => {
     let alive = true;
+    setLectureAcces('chargement');
     const id = localStorage.getItem('onboarding_apprenant_id');
     const token = localStorage.getItem('onboarding_session_token');
     (async () => {
@@ -147,16 +149,22 @@ export default function Step12() {
         if (!dossier || dossier.id !== id) throw new Error('Dossier différent');
         if (!alive) return;
         setDossierAcces(dossier);
+        // Une case cochée sur le texte conditionnel ne vaut jamais acceptation du texte définitif.
+        setObligationModulesAck(false);
         setLectureAcces('ok');
         const restore = () => {
           const [acces, pratique] = restaurerEngagements(dossier, localStorage.getItem(CLE_ENGAGEMENTS));
           setAccesAck(acces); setPratiqueAck(pratique);
         };
         restore();
-      } catch { if (alive) setLectureAcces('erreur'); }
+      } catch (e) {
+        // Diagnostic sans donnée personnelle : sans jeton de session, la lecture directe est refusée aux visiteurs non connectés.
+        console.warn('[bienvenue] lecture formation/dates indisponible', { jeton: !!token, dossier: !!id, cause: e instanceof Error ? e.message : 'inconnue' });
+        if (alive) setLectureAcces('erreur');
+      }
     })();
     return () => { alive = false; };
-  }, []);
+  }, [essaiLectureAcces]);
 
   useEffect(() => {
     const restore = () => {
@@ -881,6 +889,7 @@ export default function Step12() {
 
           {/* Obligation e-learning : cadre distinct entre résultats théoriques et casier judiciaire */}
           {concerneElearning && <ObligationModulesElearning checked={obligationModulesAck} disabled={isSubmitted || isSubmitting} onChange={(checked) => { setObligationModulesAck(checked); setSignature(''); }} />}
+          {lectureAcces !== 'ok' && !isSubmitted && <ObligationModulesElearning conditionnelle checked={obligationModulesAck} disabled={isSubmitting} onChange={(checked) => { setObligationModulesAck(checked); setSignature(''); }} />}
 
           {/* Confirmation B2 vierge */}
           <div className={`border rounded-xl p-5 mb-6 ${!b2Vierge && isSubmitted === false ? 'border-gray-200 bg-amber-50' : b2Vierge ? 'border-green-200 bg-green-50' : 'border-gray-200'}`}>
@@ -904,7 +913,7 @@ export default function Step12() {
 
 
           {lectureAcces === 'chargement' && <p role="status" className="mb-6 text-muted-foreground">Lecture de votre formation et de vos dates d’accès…</p>}
-          {lectureAcces === 'erreur' && <p role="alert" className="mb-6 text-destructive">Impossible de vérifier votre formation et vos dates d’accès. Merci de recharger la page ou de contacter le centre ; aucune date n’a été inventée.</p>}
+          {lectureAcces === 'erreur' && <p role="alert" className="mb-6 text-destructive">Impossible de vérifier votre formation et vos dates d’accès. Merci de recharger la page ou de contacter le centre ; aucune date n’a été inventée. <button type="button" className="ml-1 underline font-medium" onClick={() => setEssaiLectureAcces((n) => n + 1)}>Réessayer</button></p>}
           {dossierAcces && estBienvenueElearning(dossierAcces) && <EngagementsElearning dossier={dossierAcces} acces={accesAck} pratique={pratiqueAck} disabled={isSubmitted || isSubmitting} onChange={changeEngagements} />}
           {!isSubmitted && <ReglesBienvenueSupplementaires onChange={setReglesEtat} />}
 
