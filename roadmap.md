@@ -1,4 +1,7 @@
 # Roadmap — chantiers ouverts (13/11/2026)
+## Périmètre CPF client facturé — 04/12 18:25 UTC
+- [x] Client Caisse des Dépôts partagé par les trois onglets, trois variantes réelles vérifiées ; 132 lignes classées professionnel précédemment omises. Aucun identifiant client fiable ni dossier CPF dédié trouvé ; ambiguïtés explicites, identité non inventée, aucune écriture financière.
+- [x] 90 tests PASS et navigateur fictif 320/390/768/1280 PASS ; rapport docs/perimetre-cpf-caisse-depots-2026-12-04.md. Aperçu non publié, fichier et session admin réels non vérifiés.
 ## Complément écarts CPF / CRM — 04/12 18:18 UTC
 - [x] Troisième onglet détaillé, comparaisons de même nature au centime, catégories et export ; aucune écriture financière. Dossier CPF dédié absent = différence non quantifiée, jamais inventée.
 - [x] 73 tests PASS, parcours fictifs 320/390/768/1280 PASS, deux listes préservées ; rapport docs/ecarts-facturation-cpf-2026-12-04.md. Aperçu non publié ; fichier et session admin réels non fournis.

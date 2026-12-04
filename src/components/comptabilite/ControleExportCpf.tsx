@@ -13,6 +13,7 @@ import { SIRET_CRM, comparerCpf, exporterEcartsCpf, preparerArchiveCpf, type Arc
 import { suppressionsActives, type TraceCorbeilleFacture } from "@/lib/comptabilite/corbeilleFactures";
 import { EcartsFacturationCpf } from "./EcartsFacturationCpf";
 import { centimesCpf, detaillerFacturationCpf } from "@/lib/comptabilite/ecartsFacturationCpf";
+import { perimetreClientCpf } from "@/lib/comptabilite/clientFactureCpf";
 
 const euros = (v: number | null) => v === null ? "—" : new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(v);
 function telecharger(contenu: string, nom: string) {
@@ -64,7 +65,7 @@ export function ControleExportCpf({ open, onOpenChange }: { open: boolean; onOpe
           exports.push(...(r.data ?? [])); if ((r.data?.length ?? 0) < 500) break;
         }
         for (let from = 0; ; from += 1000) {
-          const r = await supabase.from("factures").select("id,numero,date_emission,montant_ttc,type_financement,statut,apprenant_id").order("id").range(from, from + 999);
+          const r = await supabase.from("factures").select("id,numero,date_emission,montant_ttc,type_financement,statut,apprenant_id,client_nom,client_siret").order("id").range(from, from + 999);
           if (r.error) throw r.error;
           fs.push(...(r.data ?? [])); if ((r.data?.length ?? 0) < 1000) break;
         }
@@ -140,6 +141,7 @@ export function ControleExportCpf({ open, onOpenChange }: { open: boolean; onOpe
     if (!r) return null;
     return detaillerFacturationCpf(factures.map((f) => ({ ...f, siretEmetteur: SIRET_CRM })), archives.filter((a) => !exclus.has(a.id)), annee, siret);
   }, [r, factures, archives, exclus, annee, siret]);
+  const clientsIncertain = r ? factures.filter((f) => perimetreClientCpf(f) === "a_verifier" && r.periodes.some((p) => !!f.date_emission && f.date_emission >= p.debut && f.date_emission <= p.fin) && !["brouillon", "annulee"].includes(f.statut ?? "")) : [];
   return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="w-[calc(100%_-_1rem)] min-w-0 max-w-7xl max-h-[92dvh] overflow-x-hidden overflow-y-auto">
     <DialogHeader><DialogTitle>Rapprocher l’export CPF (CSV)</DialogTitle><DialogDescription>Contrôle des numéros de facture — facturation CRM et règlements CPF séparés.</DialogDescription></DialogHeader>
     <section className="min-w-0 space-y-3 border-b pb-4">
@@ -175,6 +177,8 @@ export function ControleExportCpf({ open, onOpenChange }: { open: boolean; onOpe
         { categorie: "AMBIGUITE_ECART", lignes: r.anomalies }, { categorie: "AVANCE", lignes: r.avances },
       ]), `ecarts-CPF-${siret}-${annee}.csv`)}><Download className="mr-2 h-4 w-4" />Exporter les écarts CSV</Button></div>
       <p className="text-sm text-muted-foreground">{r.nbLignes} lignes distinctes · {r.doublons} répétitions d’import écartées du calcul · {r.horsPeriode} factures CPF CRM hors période (non signalées manquantes).</p>
+      <p className="text-sm text-muted-foreground">Client facturé : Caisse des Dépôts et Consignations, libellés enregistrés vérifiés, quel que soit le financement. Aucun identifiant client fiable enregistré ; aucun identifiant supposé.</p>
+      {clientsIncertain.length > 0 && <details className="border-t pt-3"><summary className="cursor-pointer font-semibold text-destructive">Client facturé à vérifier — hors comparaison ({clientsIncertain.length})</summary><ul className="space-y-2 py-2">{clientsIncertain.map((f) => <li key={f.id} className="break-words text-sm">{f.numero} · {f.date_emission} · {f.client_nom || "Client absent"} · Financement : {f.type_financement || "Absent"} · À vérifier, non inclus<Button variant="ghost" size="icon" title="Ouvrir la facture CRM" asChild><a href={`/?section=comptabilite&onglet=factures&facture=${encodeURIComponent(f.id)}`} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" /></a></Button></li>)}</ul></details>}
       <Tabs defaultValue="crm" className="min-w-0"><TabsList className="grid h-auto w-full grid-cols-1 sm:grid-cols-3"><TabsTrigger value="crm" className="whitespace-normal">Factures CRM absentes du CPF ({r.crmAbsentes.length})</TabsTrigger><TabsTrigger value="cpf" className="whitespace-normal">Factures CPF absentes du CRM ({r.cpfAbsentes.length})</TabsTrigger><TabsTrigger value="ecarts" className="whitespace-normal">Écarts et erreurs de facturation CRM / CPF ({details?.details.length ?? 0})</TabsTrigger></TabsList>
         <TabsContent value="crm"><p className="py-2 font-semibold">{r.crmAbsentes.length} factures · TTC facturé CRM : {euros(r.totalCrmAbsent)}</p><ListeEcarts lignes={r.crmAbsentes} /></TabsContent>
         <TabsContent value="cpf"><p className="py-2 font-semibold">{r.cpfAbsentes.length} lignes FACTURE · Règlements CPF : {euros(r.totalCpfAbsent)} (montant facturé non fourni par l’export)</p><ListeEcarts lignes={r.cpfAbsentes} /></TabsContent>
@@ -182,7 +186,7 @@ export function ControleExportCpf({ open, onOpenChange }: { open: boolean; onOpe
       </Tabs>
       <details className="border-t pt-3"><summary className="cursor-pointer font-semibold">Ambiguïtés et écarts séparés ({r.anomalies.length})</summary><ListeEcarts lignes={r.anomalies} /></details>
       <details className="border-t pt-3"><summary className="cursor-pointer font-semibold">AVANCE — hors factures ({r.avances.length} · {euros(r.totalAvances)} réglés)</summary><ListeEcarts lignes={r.avances} /></details>
-      <p className="text-sm text-muted-foreground">Référence CPF dédiée absente du CRM actuel : identité « Non identifié », jamais déduite du nom, du dossier CMA ou du montant. Les numéros retrouvés sans dossier/identité vérifiables restent dans les écarts, pas dans les absences.</p>
+      <p className="text-sm text-muted-foreground">Référence CPF dédiée absente du CRM actuel : apprenant « Non identifié », jamais déduit du client Caisse des Dépôts, du dossier CMA ou du montant. Lien facture/fiche seul sans dossier CPF prouvé insuffisant. Les numéros retrouvés sans dossier/identité vérifiables restent dans les écarts, pas dans les absences.</p>
     </section>}
   </DialogContent></Dialog>;
 }

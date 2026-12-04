@@ -13,10 +13,11 @@ CSV = '\ufeff'+HEADER+'\r\n'+'\r\n'.join(f'00{i:04d};00{i:04d};{"FACTURE" if i<3
 SOURCE = OUT/'reglements-format-communique.csv'
 SOURCE.write_text(CSV, encoding='utf-8')
 FACTURES = [
- {'id':'f-match','numero':'000000','date_emission':'2026-05-15','montant_ttc':100,'type_financement':'cpf','statut':'payee','apprenant_id':'fake-student'},
- {'id':'f-absent','numero':'CRM-ABSENT','date_emission':'2026-02-01','montant_ttc':900,'type_financement':'cpf','statut':'payee','apprenant_id':None},
- {'id':'f-hors','numero':'HORS-CPF','date_emission':'2026-02-01','montant_ttc':100,'type_financement':'professionnel','statut':'payee','apprenant_id':None},
- {'id':'f-dec','numero':'DECEMBRE','date_emission':'2026-12-01','montant_ttc':100,'type_financement':'cpf','statut':'payee','apprenant_id':None},
+ {'id':'f-match','numero':'000000','client_nom':'CAISSE DES DÉPÔTS ET CONSIGNATIONS','date_emission':'2026-05-15','montant_ttc':100,'type_financement':None,'statut':'payee','apprenant_id':'fake-student'},
+ {'id':'f-absent','numero':'CRM-ABSENT','client_nom':' Caisse des Dépôts et Consignations','date_emission':'2026-02-01','montant_ttc':900,'type_financement':'professionnel','statut':'payee','apprenant_id':None},
+ {'id':'f-hors','numero':'HORS-CPF','client_nom':'Autre client','date_emission':'2026-02-01','montant_ttc':100,'type_financement':'cpf','statut':'payee','apprenant_id':None},
+ {'id':'f-dec','numero':'DECEMBRE','client_nom':'Caisse des Dépôts et Consignations','date_emission':'2026-12-01','montant_ttc':100,'type_financement':'cpf','statut':'payee','apprenant_id':None},
+ {'id':'f-ambiguous','numero':'AMBIGU','client_nom':'CDC','date_emission':'2026-02-01','montant_ttc':100,'type_financement':'cpf','statut':'payee','apprenant_id':None},
 ]
 
 async def main():
@@ -92,7 +93,9 @@ async def main():
    content=dest.read_text(encoding='utf-8-sig')
    assert '"000001"' in content and '"MONTANT_REGLEMENT_CPF"' in content
    await page.get_by_role('tab',name='Écarts et erreurs de facturation CRM / CPF',exact=False).click()
-   await page.get_by_role('tabpanel').get_by_text('Alice',exact=True).wait_for()
+   assert await page.get_by_role('tabpanel').get_by_text('Alice',exact=True).count()==0
+   await page.get_by_text('Client facturé à vérifier — hors comparaison (1)',exact=True).click()
+   await page.get_by_text('AMBIGU · 2026-02-01 · CDC',exact=False).wait_for()
    await page.get_by_role('tabpanel').get_by_text('Numéro dossier CPF CRM absent',exact=False).wait_for()
    assert await page.get_by_role('tabpanel').get_by_text('Non comparable',exact=True).count()==387
    assert await page.get_by_role('tabpanel').get_by_text('Facturé CRM − facturé CPF · 0 comparaisons',exact=True).count()==1
@@ -106,7 +109,7 @@ async def main():
     await page.get_by_role('button',name='Exporter le détail CSV').click()
    detailed=await detailed_download.value; detailed_path=OUT/f'detailed-{width}.csv'; await detailed.save_as(str(detailed_path))
    detailed_text=detailed_path.read_text(encoding='utf-8-sig')
-   assert '"Alice"' in detailed_text and '"NON_COMPARABLE"' in detailed_text and '"80.00"' in detailed_text
+   assert '"Alice"' not in detailed_text and '"NON_COMPARABLE"' in detailed_text and '"80.00"' in detailed_text and 'HORS-CPF' not in detailed_text and 'AMBIGU' not in detailed_text
    await page.get_by_role('tab',name='Factures CPF absentes du CRM (335)').click()
    await page.get_by_text('Ambiguïtés et écarts séparés (1)',exact=True).click()
    await page.get_by_text('Dossier CPF CRM non renseigné : identité non vérifiable',exact=False).wait_for()
@@ -139,7 +142,7 @@ async def main():
    await page.get_by_text('Exports conservables séparément',exact=False).wait_for()
    assert await page.get_by_role('tab').count()==0
    assert not errors,errors
-   print(f'PASS {width}px : refus hors période, import/archive relue 386=336+50, trois onglets, identité CRM et règlement lu, absence de comparaison non prouvée, deux CSV, doublon/chevauchement, erreur bloquante, année/SIRET, aucune écriture financière ni débordement global/modal.')
+   print(f'PASS {width}px : trois onglets, CDC sans financement et professionnel inclus, autre client CPF exclu, client CDC abrégé signalé, identité sans dossier CPF non inventée, import/archive et CSV, doublons/périodes/année/SIRET, aucune écriture financière ni débordement global/modal.')
    await context.close()
   await browser.close()
 

@@ -4,7 +4,7 @@ import { COLONNES_CPF, SIRET_CRM, comparerCpf, dateCpf, exporterEcartsCpf, lireR
 const ligne = (numero = "000123", dossier = "000045", type = "FACTURE", date = "15/05/2026", montant = "100,00") => `${dossier};${numero};${type};${date};${montant};Versé;16/05/2026;N`;
 const csv = (...lignes: string[]) => "\uFEFF" + COLONNES_CPF.join(";") + "\r\n" + lignes.join("\r\n");
 const archive = (text = csv(ligne()), extra: Partial<ArchiveCpf> = {}): ArchiveCpf => ({ id: "a", societe: "TEST", siret: SIRET_CRM, periode_debut: "2026-01-01", periode_fin: "2026-11-30", nom_fichier: "test.csv", csv_original: text, ...extra });
-const facture = (extra: Partial<FactureControleCpf> = {}): FactureControleCpf => ({ id: "f", numero: "000123", date_emission: "2026-05-15", montant_ttc: 100, type_financement: "cpf", siretEmetteur: SIRET_CRM, dossierCpf: "000045", apprenant_id: "eleve", statut: "payee", ...extra });
+const facture = (extra: Partial<FactureControleCpf> = {}): FactureControleCpf => ({ id: "f", numero: "000123", client_nom: "Caisse des Dépôts et Consignations", date_emission: "2026-05-15", montant_ttc: 100, type_financement: "cpf", siretEmetteur: SIRET_CRM, dossierCpf: "000045", apprenant_id: "eleve", statut: "payee", ...extra });
 const ids = [{ dossier: "000045", apprenantId: "eleve", nom: "TEST", prenom: "Alice", siret: SIRET_CRM }];
 const compare = (fs: FactureControleCpf[], as: ArchiveCpf[]) => comparerCpf(fs, as, 2026, SIRET_CRM, ids);
 
@@ -61,7 +61,7 @@ describe("période couverte, années et société", () => {
 describe("écarts, identité et avances sans mutation", () => {
   it("rapproche par numéro exact, dossier et identité fiables", () => expect(compare([facture()], [archive()]).concordantes).toHaveLength(1));
   it("les autres financeurs ne participent pas même au même nom/montant", () => {
-    const r = compare([facture({ type_financement: "professionnel" }), facture({ id: "other", numero: "X", type_financement: "france_travail" })], [archive()]);
+    const r = compare([facture({ client_nom: "Autre société", type_financement: "professionnel" }), facture({ id: "other", numero: "X", client_nom: "France Travail", type_financement: "france_travail" })], [archive()]);
     expect(r.crmAbsentes).toHaveLength(0); expect(r.cpfAbsentes).toHaveLength(1);
   });
   it("ne confond pas 000123 avec 123", () => {
@@ -104,7 +104,7 @@ describe("écarts, identité et avances sans mutation", () => {
     const r = compare([facture(), facture({ id: "f2" })], [archive()]); expect(r.anomalies).toHaveLength(1); expect(r.concordantes).toHaveLength(0);
   });
   it("brouillons, annulations, achats et avoirs exclus", () => {
-    const r = compare([facture({ statut: "brouillon" }), facture({ statut: "annulee" }), facture({ montant_ttc: -100 }), facture({ type_financement: "fournisseur" })], [archive()]);
+    const r = compare([facture({ statut: "brouillon" }), facture({ statut: "annulee" }), facture({ montant_ttc: -100 }), facture({ client_nom: "Fournisseur", type_financement: "fournisseur" })], [archive()]);
     expect(r.crmAbsentes).toHaveLength(0); expect(r.concordantes).toHaveLength(0);
   });
   it("calcule deux totaux distincts, sans prétendre au montant facturé CPF", () => {

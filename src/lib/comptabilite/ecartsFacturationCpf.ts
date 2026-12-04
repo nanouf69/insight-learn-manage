@@ -1,4 +1,5 @@
 import { cleLigneCpf, normaliserNumeroCpf, preparerArchiveCpf, type ArchiveCpf, type FactureControleCpf, type LigneReglementCpf } from "./controleCpf";
+import { perimetreClientCpf } from "./clientFactureCpf";
 
 export type BaseEcartCpf = "FACTURATION" | "REGLEMENTS";
 export interface DetailFacturationCpf {
@@ -24,15 +25,16 @@ export function detaillerFacturationCpf(factures: FactureControleCpf[], archives
     for (const [k, ls] of internes) if (ls.length > (observations.get(k)?.length ?? 0)) observations.set(k, ls);
   }
   const lignes = [...observations.values()].flat();
-  const crm = factures.filter((f) => f.siretEmetteur === siret && f.type_financement.trim().toLowerCase() === "cpf" &&
+  const crm = factures.filter((f) => f.siretEmetteur === siret && perimetreClientCpf(f) === "cdc" &&
     !f.id.startsWith("draft-") && !["brouillon", "annulee"].includes(f.statut ?? ""));
   const parCrm = new Map<string, FactureControleCpf[]>(), parCpf = new Map<string, LigneReglementCpf[]>();
   for (const f of crm) { const k = normaliserNumeroCpf(f.numero); parCrm.set(k, [...(parCrm.get(k) ?? []), f]); }
   for (const l of lignes) { const k = normaliserNumeroCpf(l.numero); parCpf.set(k, [...(parCpf.get(k) ?? []), l]); }
   const details: DetailFacturationCpf[] = [];
   const ajouter = (f: FactureControleCpf | null, l: LigneReglementCpf | null, ambigu: boolean, motifInitial?: string) => {
+    const identiteProuvee = !ambigu && !!f?.apprenant_id && !!f.dossierCpf && (!l || normaliserNumeroCpf(f.dossierCpf) === normaliserNumeroCpf(l.dossier));
     const d: DetailFacturationCpf = {
-      nom: f?.nom ?? "", prenom: f?.prenom ?? "", apprenantId: f?.apprenant_id ?? null, factureId: f?.id ?? null,
+      nom: identiteProuvee ? f?.nom ?? "" : "", prenom: identiteProuvee ? f?.prenom ?? "" : "", apprenantId: identiteProuvee ? f?.apprenant_id ?? null : null, factureId: f?.id ?? null,
       dossierCrm: f?.dossierCpf ?? "", dossierCpf: l?.dossier ?? "", numeroCrm: f?.numero ?? "", numeroCpf: l?.numero ?? "",
       dateCrm: f?.date_emission ?? "", dateCpf: l?.date ?? "", dateReglementCpf: l?.dateReglement ?? "", dateReglementCrm: f?.dateReglementCrm ?? "",
       type: l?.type ?? (Number(f?.montant_ttc) < 0 ? "AVOIR CRM" : "FACTURE CRM"),

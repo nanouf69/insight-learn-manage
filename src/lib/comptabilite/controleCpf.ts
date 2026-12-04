@@ -1,4 +1,5 @@
 import Papa from "papaparse";
+import { perimetreClientCpf } from "./clientFactureCpf";
 
 export const SIRET_CRM = "82346156100016";
 export const COLONNES_CPF = ["NUMERO_DOSSIER", "NUMERO_FACTURE", "TYPE FACTURE", "DATE_EMISSION_FACTURE", "MONTANT_REGLEMENT", "STATUT_REGLEMENT", "DATE_REGLEMENT", "DOSSIER EN CONTROLE O/N"];
@@ -13,7 +14,8 @@ export interface ArchiveCpf {
 }
 export interface FactureControleCpf {
   id: string; numero: string; date_emission: string | null; montant_ttc: number;
-  type_financement: string; statut?: string | null; apprenant_id?: string | null;
+  type_financement: string | null; statut?: string | null; apprenant_id?: string | null;
+  client_nom?: string | null; client_siret?: string | null;
   // Exclusivement une référence explicitement identifiée comme CPF. Jamais CMA/convention par supposition.
   dossierCpf?: string | null;
   siretEmetteur?: string | null;
@@ -103,7 +105,7 @@ export function comparerCpf(factures: FactureControleCpf[], archives: ArchiveCpf
   }
   const lignes = [...occurrences.values()].flat();
   const couvert = (date: string | null) => !!date && retenues.some((a) => date >= a.periode_debut && date <= a.periode_fin);
-  const crm = factures.filter((f) => f.type_financement.trim().toLowerCase() === "cpf" && f.siretEmetteur === siret &&
+  const crm = factures.filter((f) => perimetreClientCpf(f) === "cdc" && f.siretEmetteur === siret &&
     !f.id.startsWith("draft-") && f.statut !== "brouillon" && f.statut !== "annulee" && Number(f.montant_ttc) > 0);
   const parNumero = new Map<string, FactureControleCpf[]>();
   crm.forEach((f) => { const k = normaliserNumeroCpf(f.numero); if (k) parNumero.set(k, [...(parNumero.get(k) ?? []), f]); });

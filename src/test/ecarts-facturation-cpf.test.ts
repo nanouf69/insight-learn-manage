@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { COLONNES_CPF, SIRET_CRM, comparerCpf, lireReglementsCpf, type ArchiveCpf, type FactureControleCpf } from "@/lib/comptabilite/controleCpf";
 import { centimesCpf, detaillerFacturationCpf, exporterDetailsFacturationCpf } from "@/lib/comptabilite/ecartsFacturationCpf";
 
-const f = (extra: Partial<FactureControleCpf> = {}): FactureControleCpf => ({ id: "f", numero: "0001", date_emission: "2026-05-15", montant_ttc: 100, type_financement: "cpf", siretEmetteur: SIRET_CRM, dossierCpf: "0045", nom: "TEST", prenom: "Alice", apprenant_id: "a", dateReglementCrm: "2026-05-16", ...extra });
+const f = (extra: Partial<FactureControleCpf> = {}): FactureControleCpf => ({ id: "f", numero: "0001", client_nom: "Caisse des Dépôts et Consignations", date_emission: "2026-05-15", montant_ttc: 100, type_financement: "cpf", siretEmetteur: SIRET_CRM, dossierCpf: "0045", nom: "TEST", prenom: "Alice", apprenant_id: "a", dateReglementCrm: "2026-05-16", ...extra });
 const line = (reglement = "100,00", type = "FACTURE", numero = "0001", dossier = "0045") => `${dossier};${numero};${type};15/05/2026;${reglement};Versé;16/05/2026;N`;
 const a = (rows = [line()], optional = false): ArchiveCpf => ({ id: "a", societe: "TEST", siret: SIRET_CRM, periode_debut: "2026-01-01", periode_fin: "2026-11-30", nom_fichier: "test.csv", csv_original: [...COLONNES_CPF, ...(optional ? ["MONTANT_FACTURE"] : [])].join(";") + "\n" + rows.join("\n") });
 const detail = (fs = [f()], as = [a()]) => detaillerFacturationCpf(fs, as, 2026, SIRET_CRM);
@@ -49,6 +49,8 @@ describe("écarts CPF : aucune confusion facture/règlement", () => {
   it("nom fourni uniquement depuis une fiche CRM liée, jamais depuis le numéro CPF", () => {
     expect(detail().details[0]).toMatchObject({ nom: "TEST", prenom: "Alice", apprenantId: "a" }); expect(detail([], [a()]).details[0].nom).toBe("");
   });
+  it("lien CRM sans dossier CPF ne permet pas d’identifier l’apprenant", () => expect(detail([f({ dossierCpf: null })]).details[0]).toMatchObject({ nom: "", prenom: "", apprenantId: null }));
+  it("dossier CPF différent interdit de présenter l’identité du lien CRM comme rapprochée", () => expect(detail([f({ dossierCpf: "OTHER" })]).details[0].nom).toBe(""));
   it("statut payé sans preuve chiffrée ne devient jamais un montant", () => expect(detail([f({ statut: "payee" })]).details[0].reglementCrm).toBeNull());
   it("règlements CRM multiples ou date inconnue ne sont pas comparés à une ligne CPF", () => expect(detail([f({ montantRegle: 80, dateReglementCrm: null })]).totaux[1].nombre).toBe(0));
   it("date de paiement différente ne permet pas de comparer les règlements", () => expect(detail([f({ montantRegle: 80, dateReglementCrm: "2026-06-01" })]).totaux[1].nombre).toBe(0));
