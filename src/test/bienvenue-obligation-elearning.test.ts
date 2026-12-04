@@ -63,3 +63,10 @@ describe('périmètre e-learning du dossier de bienvenue', () => {
   it('vtc-e est concerné, vtc présentiel non', () => { expect(c2({ type_apprenant: 'vtc-e', formation_choisie: 'vtc-elearning-1099' })).toBe(true); expect(c2({ type_apprenant: 'vtc', formation_choisie: 'vtc-exam' })).toBe(false); });
   it('formation continue jamais concernée', () => { expect(c2({ type_apprenant: 'continue-vtc', formation_choisie: 'formation-continue-vtc-e' })).toBe(false); });
 });
+
+import { concerneClauseModules } from '@/lib/bienvenueObligationElearning';
+describe('clause modules : audience 04/12', () => {
+  it('présentiel avec cours en ligne concerné', () => expect(concerneClauseModules({ type_apprenant: 'vtc', formation_choisie: 'vtc-exam', date_debut_cours_en_ligne: '2027-01-11' })).toBe(true));
+  it('présentiel sans cours en ligne non concerné', () => expect(concerneClauseModules({ type_apprenant: 'TAXI', formation_choisie: 'Formation TAXI présentiel avec frais d\'examen' })).toBe(false));
+  it('FC jamais concernée', () => expect(concerneClauseModules({ type_apprenant: 'PA VTC', formation_choisie: 'formation-continue-vtc', date_debut_cours_en_ligne: '2026-12-04' })).toBe(false));
+});

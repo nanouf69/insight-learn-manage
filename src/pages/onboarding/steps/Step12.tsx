@@ -38,7 +38,7 @@ const EMAIL_CONTACT_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 import { callOnboardingInvitation } from '@/lib/onboardingInvitation';
 import { EngagementsElearning } from '@/components/onboarding/EngagementsElearning';
 import { ObligationModulesElearning } from '@/components/onboarding/ObligationModulesElearning';
-import { figerObligationElearning, obligationElearningOk } from '@/lib/bienvenueObligationElearning';
+import { figerObligationElearning, obligationElearningOk, concerneClauseModules } from '@/lib/bienvenueObligationElearning';
 import { ReglesBienvenueSupplementaires, type EtatReglesBienvenue } from '@/components/onboarding/ReglesBienvenueSupplementaires';
 import type { ReglesConfirmees } from '@/lib/bienvenueRegles';
 import { CLE_ENGAGEMENTS, estBienvenueElearning, engagementsBienvenue, peutConfirmerBienvenue, restaurerEngagements, type AccesBienvenue } from '@/lib/bienvenueElearning';
@@ -123,7 +123,7 @@ export default function Step12() {
   const reglesFigeesRef = useRef<ReglesConfirmees | undefined>(undefined);
   const reglesOk = reglesEtat?.pret === true;
   const engagementsOk = lectureAcces === 'ok' && peutConfirmerBienvenue(dossierAcces, accesAck, pratiqueAck);
-  const concerneElearning = !!dossierAcces && estBienvenueElearning(dossierAcces);
+  const concerneElearning = !!dossierAcces && concerneClauseModules(dossierAcces);
   const obligationModulesOk = lectureAcces === 'ok' && obligationElearningOk(concerneElearning, obligationModulesAck);
 
   useEffect(() => {

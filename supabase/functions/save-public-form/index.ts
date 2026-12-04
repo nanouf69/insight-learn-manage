@@ -80,7 +80,7 @@ Deno.serve(async (req) => {
       // Validate apprenant exists
       const { data: apprenant } = await supabase
         .from("apprenants")
-        .select("id, auth_user_id, type_apprenant, formation_choisie")
+        .select("id, auth_user_id, type_apprenant, formation_choisie, date_debut_cours_en_ligne")
         .eq("id", apprenantId)
         .maybeSingle();
 
