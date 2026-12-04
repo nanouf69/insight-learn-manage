@@ -35,6 +35,7 @@ interface RecapitulatifData {
   reglesSupplementaires?: ReglesConfirmees;
   engagementsResultats?: EngagementsResultats;
   instantane?: InstantaneBienvenue;
+  signature?: string;
 }
 
 
@@ -390,6 +391,13 @@ export function generateRecapitulatifPDF(data: RecapitulatifData, options?: { re
         doc.text(line, margin, yPos); yPos += 4.6;
       }
       yPos += 2;
+    }
+    if (data.instantane.signature.presente && data.signature?.startsWith('data:image/')) {
+      if (yPos > ph - 65) { doc.addPage(); yPos = 25; }
+      doc.text('Signature de l’apprenant', margin, yPos);
+      yPos += 5;
+      doc.addImage(data.signature, 'PNG', margin, yPos, 70, 28);
+      yPos += 33;
     }
   }
 

@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { erreurObligationArchive } from '../_shared/bienvenueObligationElearning.ts';
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -79,7 +80,7 @@ Deno.serve(async (req) => {
       // Validate apprenant exists
       const { data: apprenant } = await supabase
         .from("apprenants")
-        .select("id, auth_user_id")
+        .select("id, auth_user_id, type_apprenant, formation_choisie")
         .eq("id", apprenantId)
         .maybeSingle();
 
@@ -125,12 +126,21 @@ Deno.serve(async (req) => {
       const userId = apprenant.auth_user_id || "00000000-0000-0000-0000-000000000000";
 
       // Check if document already exists (upsert logic)
-      const { data: existing } = await supabase
+      const { data: existing, error: existingError } = await supabase
         .from("apprenant_documents_completes")
         .select("id, donnees")
         .eq("apprenant_id", apprenantId)
         .eq("type_document", typeDocument)
         .maybeSingle();
+
+      if (existingError) return new Response(JSON.stringify({ error: 'Lecture des documents existants impossible : aucun dossier remplacé ou dupliqué.' }), { status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      if (typeDocument === 'dossier-bienvenue' && hasValidSignature(existing?.donnees)) {
+        return new Response(JSON.stringify({ error: 'Ce dossier de bienvenue est déjà signé et ne peut pas être remplacé.' }), { status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+      if (typeDocument === 'dossier-bienvenue') {
+        const blocage = erreurObligationArchive(apprenant, donnees);
+        if (blocage) return new Response(JSON.stringify({ error: blocage }), { status: 422, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
 
       const ancienEtat = (existing as any)?.donnees ?? null;
       const premiereDateDepot =
@@ -145,7 +155,7 @@ Deno.serve(async (req) => {
         : donnees;
 
       if (existing) {
-        const { error } = await supabase
+        const { data: written, error } = await supabase
           .from("apprenant_documents_completes")
           .update({
             donnees: donneesAPersister,
@@ -153,7 +163,9 @@ Deno.serve(async (req) => {
             updated_at: new Date().toISOString(),
             completed_at: new Date().toISOString(),
           })
-          .eq("id", existing.id);
+          .eq("id", existing.id)
+          .eq('donnees', existing.donnees)
+          .select('id, donnees').maybeSingle();
 
         if (error) {
           console.error("Update error:", error);
@@ -162,6 +174,7 @@ Deno.serve(async (req) => {
             headers: { ...corsHeaders, "Content-Type": "application/json" },
           });
         }
+        if (!written) return new Response(JSON.stringify({ error: 'Le document a changé pendant la sauvegarde : aucune ancienne version remplacée.' }), { status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       } else {
         const { error } = await supabase
           .from("apprenant_documents_completes")

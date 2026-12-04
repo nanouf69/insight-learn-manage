@@ -37,6 +37,8 @@ import type { Database } from "@/integrations/supabase/types";
 const EMAIL_CONTACT_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 import { callOnboardingInvitation } from '@/lib/onboardingInvitation';
 import { EngagementsElearning } from '@/components/onboarding/EngagementsElearning';
+import { ObligationModulesElearning } from '@/components/onboarding/ObligationModulesElearning';
+import { figerObligationElearning, obligationElearningOk } from '@/lib/bienvenueObligationElearning';
 import { ReglesBienvenueSupplementaires, type EtatReglesBienvenue } from '@/components/onboarding/ReglesBienvenueSupplementaires';
 import type { ReglesConfirmees } from '@/lib/bienvenueRegles';
 import { CLE_ENGAGEMENTS, estBienvenueElearning, engagementsBienvenue, peutConfirmerBienvenue, restaurerEngagements, type AccesBienvenue } from '@/lib/bienvenueElearning';
@@ -104,6 +106,9 @@ export default function Step12() {
   const [resultatsAck, setResultatsAck] = useState<boolean[]>(() => ENGAGEMENTS_RESULTATS_TEXTES.map(() => false));
   const resultatsOk = engagementsResultatsOk(resultatsAck);
   const [signature, setSignature] = useState('');
+  const [obligationModulesAck, setObligationModulesAck] = useState(false);
+  const recapValideRef = useRef<ReturnType<typeof buildRecapData> | null>(null);
+  const recapDepotRef = useRef<{ file: File; operationId: string; confirmed: boolean } | null>(null);
   const [emailEdition, setEmailEdition] = useState(false);
   const [emailBrouillon, setEmailBrouillon] = useState('');
   const [emailConfirme, setEmailConfirme] = useState(false);
@@ -118,6 +123,8 @@ export default function Step12() {
   const reglesFigeesRef = useRef<ReglesConfirmees | undefined>(undefined);
   const reglesOk = reglesEtat?.pret === true;
   const engagementsOk = lectureAcces === 'ok' && peutConfirmerBienvenue(dossierAcces, accesAck, pratiqueAck);
+  const concerneElearning = !!dossierAcces && estBienvenueElearning(dossierAcces);
+  const obligationModulesOk = lectureAcces === 'ok' && obligationElearningOk(concerneElearning, obligationModulesAck);
 
   useEffect(() => {
     let alive = true;
@@ -260,6 +267,7 @@ export default function Step12() {
       reglesSupplementaires: reglesFigeesRef.current,
       engagementsResultats: instantaneEngagementsRef.current ?? figerEngagementsResultats(resultatsAck),
       instantane,
+      signature,
     };
   };
 
@@ -268,6 +276,7 @@ export default function Step12() {
     apprenantId: string,
     pdfData: ReturnType<typeof buildRecapData>
   ) => {
+    if (recapDepotRef.current?.confirmed) return;
     console.log('[persistRecapDocument] Début - apprenantId:', apprenantId);
     
     const blob = generateRecapitulatifPDF(pdfData, { returnBlob: true });
@@ -280,7 +289,9 @@ export default function Step12() {
     console.log('[persistRecapDocument] PDF généré - taille:', blob.size, 'bytes');
 
     const fileName = `recapitulatif_inscription_${Date.now()}.pdf`;
-    const file = new File([blob], fileName, { type: "application/pdf" });
+    if (!recapDepotRef.current) recapDepotRef.current = { file: new File([blob], fileName, { type: "application/pdf" }), operationId: crypto.randomUUID(), confirmed: false };
+    const depot = recapDepotRef.current;
+    const file = depot.file;
 
     const formData = new FormData();
     formData.append('file', file);
@@ -289,7 +300,7 @@ export default function Step12() {
     formData.append('type_document', 'recapitulatif_inscription');
 
     console.log('[persistRecapDocument] Appel edge function upload-document-inscription...');
-    const data = await uploadInscriptionDocument(formData);
+    const data = await uploadInscriptionDocument(formData, depot.operationId);
     const error = null;
 
     console.log('[persistRecapDocument] Réponse - data:', JSON.stringify(data), 'error:', error);
@@ -306,11 +317,17 @@ export default function Step12() {
       console.error('[persistRecapDocument] Échec:', parsed);
       throw new Error(parsed?.error || "Échec de sauvegarde du récapitulatif");
     }
+    depot.confirmed = true;
 
     console.log('[persistRecapDocument] Succès:', parsed.message);
   };
 
   const handleSubmit = async () => {
+    if (isSubmitted || isSubmitting) return;
+    if (!obligationModulesOk) {
+      toast.error('Veuillez accepter votre engagement de terminer tous les modules e-learning obligatoires avant de signer.');
+      return;
+    }
     if (!reglesEtat || !reglesOk) {
       toast.error(reglesEtat?.blocage || 'Veuillez cocher toutes les règles obligatoires.');
       return;
@@ -421,6 +438,7 @@ export default function Step12() {
         engagementsResultats: engagementsResultatsFiges,
         reglesSupplementaires: reglesFigeesRef.current ?? null,
         engagementsElearningLignes: engagementsElearningFiges ? lignesEngagementsBienvenue(engagementsElearningFiges) : undefined,
+        obligationElearning: concerneElearning ? figerObligationElearning(obligationModulesAck, valideLe.toISOString()) : undefined,
         signaturePresente: !!signature,
         email: emailConfirmation,
       });
@@ -454,21 +472,13 @@ export default function Step12() {
         return;
       }
 
-      let recapSaved = true;
-      try {
-        await persistRecapDocument(apprenantId, buildRecapData(emailFinal, instantane));
-      } catch (recapError) {
-        recapSaved = false;
-        console.error('Erreur sauvegarde auto du récapitulatif:', recapError);
-      }
-
       // Force save all onboarding data as a document in apprenant_documents_completes
       // so it appears in the CRM "Formulaires" tab
       const motDePasseCmaFinal = motDePasseCma.trim();
       const selectedExamFinal = datesExamenTheorique.find(e => e.value === dateExamen);
       
       try {
-        await savePublicFormDocument({
+        const dossierSaved = await savePublicFormDocument({
           apprenantId,
           typeDocument: "dossier-bienvenue",
           titre: "Dossier de bienvenue - Inscription CMA",
@@ -498,9 +508,22 @@ export default function Step12() {
             signature,
           },
         });
+        if (!dossierSaved) throw new Error('Archivage du dossier de bienvenue non confirmé. Aucun envoi annoncé.');
         console.log("Dossier bienvenue sauvegardé dans apprenant_documents_completes");
       } catch (docErr) {
         console.error("Erreur sauvegarde dossier bienvenue:", docErr);
+        toast.error('Votre dossier n’a pas pu être archivé. Contactez le centre avant de recommencer.');
+        setIsSubmitting(false);
+        return;
+      }
+
+      recapValideRef.current = buildRecapData(emailFinal, instantane);
+      let recapSaved = true;
+      try {
+        await persistRecapDocument(apprenantId, recapValideRef.current);
+      } catch (recapError) {
+        recapSaved = false;
+        console.error('Erreur sauvegarde auto du récapitulatif:', recapError);
       }
 
       // Fire-and-forget admin notification email
@@ -627,7 +650,11 @@ export default function Step12() {
       toast.error("Impossible de télécharger le dossier : le mot de passe CMA est obligatoire.");
       return;
     }
-    const pdfData = buildRecapData();
+    const pdfData = recapValideRef.current;
+    if (!pdfData) {
+      toast.error('Aucun dossier signé confirmé disponible : aucun PDF reconstitué.');
+      return;
+    }
     generateRecapitulatifPDF(pdfData);
 
     const apprenantId = localStorage.getItem('onboarding_apprenant_id');
@@ -877,6 +904,7 @@ export default function Step12() {
           {lectureAcces === 'erreur' && <p role="alert" className="mb-6 text-destructive">Impossible de vérifier votre formation et vos dates d’accès. Merci de recharger la page ou de contacter le centre ; aucune date n’a été inventée.</p>}
           {dossierAcces && estBienvenueElearning(dossierAcces) && <EngagementsElearning dossier={dossierAcces} acces={accesAck} pratique={pratiqueAck} disabled={isSubmitted || isSubmitting} onChange={changeEngagements} />}
           {!isSubmitted && <ReglesBienvenueSupplementaires onChange={setReglesEtat} />}
+          {concerneElearning && <ObligationModulesElearning checked={obligationModulesAck} disabled={isSubmitted || isSubmitting} onChange={(checked) => { setObligationModulesAck(checked); setSignature(''); }} />}
 
           {/* Signature du stagiaire */}
           <div className={`border rounded-xl p-5 mb-6 ${signature ? 'border-green-200 bg-green-50' : 'border-blue-200 bg-blue-50'}`}>
@@ -889,7 +917,7 @@ export default function Step12() {
             <SignaturePad
               value={signature}
               onChange={setSignature}
-              disabled={isSubmitted}
+              disabled={isSubmitted || !obligationModulesOk}
             />
           </div>
 
@@ -965,11 +993,11 @@ export default function Step12() {
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-6">
             <button
               onClick={handleSubmit}
-              disabled={isSubmitting || isSubmitted || !engagementsOk || !reglesOk || !resultatsOk || !b2Vierge || !parcoursAck || !signature || !emailConfirme || !emailValide || emailEdition || !motDePasseCma.trim() || !identifiantCma.trim()}
+              disabled={isSubmitting || isSubmitted || !engagementsOk || !obligationModulesOk || !reglesOk || !resultatsOk || !b2Vierge || !parcoursAck || !signature || !emailConfirme || !emailValide || emailEdition || !motDePasseCma.trim() || !identifiantCma.trim()}
               className={`inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl font-medium text-lg transition-colors ${
                 isSubmitted 
                   ? "bg-green-500 text-white cursor-default" 
-                  : (engagementsOk && resultatsOk && b2Vierge && parcoursAck && signature && emailConfirme && emailValide && !emailEdition && motDePasseCma.trim() && identifiantCma.trim())
+                  : (engagementsOk && obligationModulesOk && resultatsOk && b2Vierge && parcoursAck && signature && emailConfirme && emailValide && !emailEdition && motDePasseCma.trim() && identifiantCma.trim())
                     ? "bg-blue-600 hover:bg-blue-700 text-white"
                     : "bg-gray-300 text-gray-500 cursor-not-allowed"
               }`}

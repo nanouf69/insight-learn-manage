@@ -7,8 +7,9 @@
  */
 import type { EngagementsResultats } from '@/lib/bienvenueEngagementsResultats';
 import type { ReglesConfirmees } from '@/lib/bienvenueRegles';
+import { OBLIGATION_ELEARNING_CLE, type ObligationElearningAcceptee } from '@/lib/bienvenueObligationElearning';
 
-export const INSTANTANE_BIENVENUE_VERSION = '2026-12-01-1';
+export const INSTANTANE_BIENVENUE_VERSION = '2026-12-04-1';
 
 export const TEXTES_BIENVENUE = {
   responsable_contact_centre: "Je reconnais être responsable de contacter le centre par email à contact@ftransport.fr ou par téléphone au 04 28 29 60 91 le premier jour de la publication des résultats de mon examen théorique pour la suite des démarches.",
@@ -53,6 +54,7 @@ export interface EntreeInstantane {
   engagementsResultats?: EngagementsResultats;
   reglesSupplementaires?: ReglesConfirmees | null;
   engagementsElearningLignes?: string[];
+  obligationElearning?: ObligationElearningAcceptee;
   signaturePresente: boolean;
   email: { adresse: string; ancienne_adresse: string | null; confirmee_le: string | null };
 }
@@ -66,6 +68,7 @@ export function construireInstantaneBienvenue(e: EntreeInstantane): InstantaneBi
   cases.push({ etape: '11', cle: 'contact_si_deplace', texte: TEXTES_BIENVENUE.contact_si_deplace, coche: e.contactSiDeplaceAck === true });
   if (e.isTaxi) cases.push({ etape: '11', cle: 'mobilite_taxi', texte: TEXTES_BIENVENUE.mobilite_taxi, coche: e.mobiliteTaxiAck === true });
   (e.engagementsElearningLignes ?? []).forEach((t, i) => cases.push({ etape: '12', cle: `engagement_elearning_${i + 1}`, texte: t, coche: true }));
+  if (e.obligationElearning) cases.push({ etape: '12', cle: OBLIGATION_ELEARNING_CLE, texte: e.obligationElearning.texte, coche: e.obligationElearning.coche === true, version: e.obligationElearning.version });
   for (const r of e.reglesSupplementaires?.regles ?? []) {
     cases.push({ etape: '12', cle: `regle_${(r as { id?: string }).id ?? cases.length}`, texte: r.texte, coche: r.coche === true, version: String(e.reglesSupplementaires!.version) });
   }

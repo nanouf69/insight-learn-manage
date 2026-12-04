@@ -1,4 +1,8 @@
 # Roadmap — chantiers ouverts (13/11/2026)
+## Engagement modules e-learning du dossier de bienvenue — 04/12
+- [x] Case obligatoire avant signature, source commune et archivage texte/version/date/signature dans le dossier existant ; lecteurs CRM/PDF fidèles, aucun ancien dossier réel modifié.
+- [x] 34 tests ciblés PASS ; mobile/tablette avec transport fictif, signature dessinée, archive unique et téléchargement sans deuxième dépôt PDF ; PDF rendu inspecté.
+- [ ] Déploiement du contrôle de sauvegarde et publication : non effectués sans autorisation ; lecture CRM connectée réelle bloquée par session demandeur redirigée vers compte cours expiré. Rapport docs/bienvenue-obligation-elearning-2026-12-04.md.
 ## Matrice officielle Qualiopi I7 — 02/12 18:14 UTC
 - [x] Référentiel consolidé + annexes CMA relues ; 108 entrées de transcription (pas compétences indépendantes), 78 fichiers/1 346 pages-diapos extraits, périmètres TAXI/VTC/TA/VA identifiés.
 - [x] 270 lignes : 100 complètes, 148 partielles, 22 non vérifiées, aucun manque absolu établi ; 648 références de questions ; versions propres aux passerelles et limites graphiques/pratiques explicites.

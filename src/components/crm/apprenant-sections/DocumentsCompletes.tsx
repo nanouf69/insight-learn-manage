@@ -48,6 +48,7 @@ import { devisSignatureEvidence } from '@/lib/devisSignatureEvidence';
 import { ReglementServicesProInformation } from './ReglementServicesProInformation';
 import { SatisfactionReponsesDetails } from '@/components/satisfaction/SatisfactionReponsesDetails';
 import { QuestionnaireSatisfactionEnAttente } from '@/components/satisfaction/QuestionnaireSatisfactionEnAttente';
+import { estInstantaneBienvenue, lignesInstantaneBienvenue } from '@/lib/bienvenueInstantane';
 
 interface Props {
   apprenant: any;
@@ -707,6 +708,16 @@ export function DocumentsCompletes({ apprenant, onOuvrirRelanceSignatures, onOuv
     if (!donnees) return null;
 
     switch (typeDocument) {
+      case 'dossier-bienvenue': {
+        if (!estInstantaneBienvenue(donnees.instantane_validation)) return renderFieldsDocument(donnees);
+        const { instantane_validation, engagements_elearning, engagements_resultats, regles_supplementaires, etapes_confirmees, b2_vierge, parcours_chauffeur_ack, responsable_contact_centre, contact_si_deplace_ack, mobilite_taxi_ack, email_contact_confirme, ...autres } = donnees;
+        return <div className="space-y-4">
+          {renderFieldsDocument(autres)}
+          <div className="space-y-2 border-t border-border pt-3 text-sm">
+            {lignesInstantaneBienvenue(instantane_validation).map((ligne, index) => <p key={index} className="break-words leading-relaxed">{ligne}</p>)}
+          </div>
+        </div>;
+      }
       case 'test-competences':
         return renderTestCompetences(donnees);
       case 'analyse-besoin':
