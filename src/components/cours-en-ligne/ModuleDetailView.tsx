@@ -115,6 +115,9 @@ import { VILLE_CONSULATS_SLIDES } from "./slides/ville-consulats-data";
 import { VILLE_COMMISSARIATS_SLIDES } from "./slides/ville-commissariats-data";
 import CourseModificationDates from "./CourseModificationDates";
 import FilePreviewDialog, { telechargerFichierCours } from "./FilePreviewDialog";
+import CourseVideoUpload from './CourseVideoUpload';
+import CourseVideoPlayer from './CourseVideoPlayer';
+import { estVideoMp4 } from './courseVideo';
 
 
 import { VILLE_HOTELS_SLIDES } from "./slides/ville-hotels-data";
@@ -413,6 +416,7 @@ function CourseFileViewerInner({
   const isPdf = lowerName.endsWith(".pdf") || hasExtension("pdf");
   const isDocx = lowerName.endsWith(".docx") || lowerName.endsWith(".doc") || hasExtension("docx?");
   const isImage = /\.(png|jpe?g|webp|gif|bmp|svg)(?:[?#].*)?$/i.test(fichier.nom) || /\.(png|jpe?g|webp|gif|bmp|svg)(?:[?#].*)?$/i.test(fichier.url);
+  const isVideo = estVideoMp4(fichier.nom, fichier.url);
   // Un support PowerPoint/Word doit toujours rester visible, même lorsqu'une
   // version interactive du cours existe aussi.
   const shouldShowViewers = Boolean(isPptx || isDocx);
@@ -456,6 +460,8 @@ function CourseFileViewerInner({
           />
         </div>
       )}
+
+      {isVideo && <CourseVideoPlayer url={displayUrl} nom={fichier.nom} secureMode={secureMode} />}
 
       {shouldShowViewers && googleViewerUrl && msViewerUrl && (
         <PptxViewerComparison
@@ -4315,8 +4321,8 @@ const ContentCard = ({
                 <button
                   type="button"
                   onClick={async () => {
-                    const ext = (f.url.split("?")[0].match(/\.(pptx?|pdf)$/i)?.[0] ?? "");
-                    const nomFichier = /\.(pptx?|pdf)$/i.test(f.nom) ? f.nom : `${f.nom}${ext}`;
+                    const ext = (f.url.split("?")[0].match(/\.(pptx?|pdf|mp4)$/i)?.[0] ?? "");
+                    const nomFichier = /\.(pptx?|pdf|mp4)$/i.test(f.nom) ? f.nom : `${f.nom}${ext}`;
                     try {
                       await telechargerFichierCours(courseDisplaySupport(f.url).url, nomFichier);
                     } catch {
@@ -4332,7 +4338,7 @@ const ContentCard = ({
                 <button
                   onClick={() => onFileDeleted?.(item.id, i, f.url)}
                   className="ml-1 p-0.5 rounded hover:bg-destructive/20 text-destructive transition-colors"
-                  title="Supprimer ce fichier"
+                  title={estVideoMp4(f.nom, f.url) ? 'Retirer cette vidéo du cours (original conservé)' : 'Supprimer ce fichier'}
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -4360,6 +4366,7 @@ const ContentCard = ({
             {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
             {uploading ? "Upload en cours..." : "Ajouter un PowerPoint"}
           </Button>
+          {onFileUploaded && <CourseVideoUpload courseId={item.id} onUploaded={onFileUploaded} />}
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => onMove(index, "up")} disabled={index === 0}>
@@ -6885,7 +6892,7 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
     }));
 
     // Nettoyage du bucket si le fichier vient du stockage cours-fichiers
-    if (url.includes("/storage/v1/object/public/cours-fichiers/")) {
+    if (url.includes("/storage/v1/object/public/cours-fichiers/") && !estVideoMp4('', url)) {
       try {
         const objectPath = decodeURIComponent(url.split("/storage/v1/object/public/cours-fichiers/")[1] ?? "");
         if (objectPath) {
@@ -8997,14 +9004,15 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
               return (
                 <>
                   {cours.fichiers && cours.fichiers.length > 0 && (() => {
-                    const pdfFile = cours.fichiers!.find(
+                    const fichiersCours = cours.fichiers ?? [];
+                    const pdfFile = fichiersCours.find(
                       (f) => /\.pdf(?:[?#].*)?$/i.test(f.nom) || /\.pdf(?:[?#].*)?$/i.test(f.url),
                     );
                     const pdfLocalUrl = pdfFile?.url;
 
                     return (
                       <div className="space-y-3 mt-3">
-                        {cours.fichiers!.map((f, i) => (
+                        {fichiersCours.filter(f => !estVideoMp4(f.nom, f.url)).map((f, i) => (
                           <CourseFileViewer
                             key={`${f.url}-${i}`}
                             fichier={f}
@@ -10740,7 +10748,11 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
               />
             </Suspense>
           )}
-          {(!complementsVtc || indicesVisibles.includes(currentPage)) && currentPageData?.type === "cours" && renderCoursPage(projeterSupportTaxi(Number(module.id), currentPageData.cours))}
+          {(!complementsVtc || indicesVisibles.includes(currentPage)) && currentPageData?.type === "cours" && <div className="space-y-4">
+            {renderCoursPage(projeterSupportTaxi(Number(module.id), currentPageData.cours))}
+            {currentPageData.cours.fichiers?.filter(f => estVideoMp4(f.nom, f.url)).map(f => <CourseFileViewer
+              key={f.url} fichier={f} hasInteractiveSlides={false} secureMode={secureMode} onLastPageReached={() => undefined} />)}
+          </div>}
           {(!complementsVtc || indicesVisibles.includes(currentPage)) && currentPageData?.type === "exercice-single" && <>
             {module7CommunePanel(Number(module.id), exoCourantId) !== null && (
               <h3 className="mt-6 border-t pt-4 font-semibold text-muted-foreground">

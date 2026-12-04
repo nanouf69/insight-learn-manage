@@ -1,4 +1,5 @@
 # Supports pédagogiques et protection T3P
+- MP4 course attachments use the existing fichiers/save pipeline and private cours-fichiers locators, unique non-overwriting uploads and the shared CourseVideoPlayer; playback never writes completion or watch-time evidence. Why: videos must remain additive supports without introducing learner obligations or expiring stored URLs.
 - New important-document submissions collect a document-specific SignaturePad and pass signatureDocumentValide before final client writes; drafts stay unsigned and historical completed forms stay intact. Why: names, checkboxes and another document's image never prove the learner signed this form; server enforcement remains separately authorized.
 - RI snapshots/readback preserve history; version uses dossier creation, unknown refuses. Why: old unsigned dossiers never inherit new clauses.
 - Future VTC admin and learner share effect-free question cards and subject steps; admin receives only its authorized read projection and never mounts the interactive learner component; why: identical presentation must not open a receipt or expose invented answers/results.

@@ -1,4 +1,7 @@
 # Roadmap — chantiers ouverts (13/11/2026)
+## Vidéos MP4 dans les cours — 04/12 18:54 UTC
+- [x] Dépôt MP4 privé, support additionnel dans fichiers et lecture intégrée admin/apprenant ; lecture sans preuve de progression, original vidéo conservé si retiré du cours, supports existants inchangés.
+- [x] Format/limite 50 Mo, 23 tests PASS, dépôt/sauvegarde/lecture T3P fictifs à 390/1280 PASS ; aucun cours réel modifié. Consultation admin réelle non prouvée (session reçue redirigée vers accès cours expiré) ; frontend à publier. Rapport docs/videos-mp4-cours-2026-12-04.md.
 ## Correction manuelle des liens CMA — 04/12 18:39 UTC
 - [x] Journal append-only et projection effective partagée ; action sur lignes déjà liées et alertes, confirmation et readback ; sauvegarde future enrichie sans changer les anciens curseurs.
 - [x] SQL jetable PASS, 94 tests PASS, parcours fictif complet et consultation BENACHOUR réelle à 390/1280 PASS ; zéro correction réelle, date/heure/lien intacts. Site publié : 23 fichiers JS inspectés, nouveau circuit absent ; frontend à publier. Rapport docs/rapprochement-cma-2026-12-04.md.

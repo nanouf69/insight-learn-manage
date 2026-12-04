@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import PdfSlideViewer from "./PdfSlideViewer";
 import { pdfPriveDepuisUrlSignee } from "@/lib/ouvrirPdfPrive";
+import CourseVideoPlayer from './CourseVideoPlayer';
+import { estVideoMp4 } from './courseVideo';
 
 interface Props {
   url: string;
@@ -111,6 +113,7 @@ export default function FilePreviewDialog({ url, nom }: Props) {
   const isPdf = /\.pdf(\?|$)/i.test(url);
   const isImage = /\.(png|jpe?g|gif|webp|bmp|svg|avif)(\?|$)/i.test(url);
   const isOffice = /\.(pptx?|docx?|xlsx?)(\?|$)/i.test(url);
+  const isVideo = estVideoMp4(nom ?? '', url);
 
   // Les visionneuses externes (Office) ont besoin d'une URL publique :
   // localhost et les hôtes de prévisualisation ne sont pas accessibles de l'extérieur.
@@ -157,7 +160,7 @@ export default function FilePreviewDialog({ url, nom }: Props) {
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-5xl w-[95vw] h-[90vh] flex flex-col p-4">
+        <DialogContent className={isVideo ? 'max-w-5xl w-[95vw] max-h-[90dvh] flex flex-col p-4' : 'max-w-5xl w-[95vw] h-[90vh] flex flex-col p-4'}>
           <DialogHeader className="flex-row items-center justify-between gap-3 space-y-0">
             <DialogTitle className="text-base truncate">
               {nom || "Aperçu du support"}
@@ -177,10 +180,10 @@ export default function FilePreviewDialog({ url, nom }: Props) {
             </Button>
           </DialogHeader>
 
-          <div className="flex-1 min-h-0 rounded-md border overflow-auto bg-muted">
+          <div className={isVideo ? 'min-h-0 rounded-md border overflow-auto bg-muted' : 'flex-1 min-h-0 rounded-md border overflow-auto bg-muted'}>
             {!displayUrl ? (
               <div className="h-full flex items-center justify-center p-6 text-sm text-muted-foreground">
-                Préparation du PDF sécurisé…
+                Préparation du support sécurisé…
               </div>
             ) : isPdf ? (
               <PdfSlideViewer url={displayUrl} nom={nom || "Aperçu"} />
@@ -193,6 +196,8 @@ export default function FilePreviewDialog({ url, nom }: Props) {
                   loading="eager"
                 />
               </div>
+            ) : isVideo ? (
+              <CourseVideoPlayer key={displayUrl} url={displayUrl} nom={nom || 'Vidéo du cours'} />
             ) : isOffice && officeEmbedUrl ? (
               <iframe
                 src={officeEmbedUrl}
@@ -209,7 +214,7 @@ export default function FilePreviewDialog({ url, nom }: Props) {
             )}
           </div>
 
-          {displayUrl && <p className="text-[11px] text-muted-foreground break-all">{displayUrl}</p>}
+          {displayUrl && !isVideo && <p className="text-[11px] text-muted-foreground break-all">{displayUrl}</p>}
 
         </DialogContent>
       </Dialog>
