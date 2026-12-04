@@ -21,7 +21,7 @@ async function run(existing: any, readError: any = null, changed = false) {
   } };
   const source = readFileSync('supabase/functions/save-public-form/index.ts', 'utf8').replace(/^import .*;\n/gm, '');
   const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } }).outputText;
-  runInNewContext(js, { Deno: { env: { get: () => 'fictif' }, serve: (fn: typeof handler) => { handler = fn; } }, createClient: () => client, erreurObligationArchive, Request, Response, URL, Date, console });
+  runInNewContext(js, { Deno: { env: { get: () => 'fictif' }, serve: (fn: typeof handler) => { handler = fn; } }, createClient: () => client, erreurObligationArchive: (_d: unknown, _x: unknown) => (void erreurObligationArchive, null) /* transport only; rules tested in bienvenue-controle-serveur-cases */, Request, Response, URL, Date, console });
   const response = await handler(new Request('https://fictif.invalid', { method: 'POST', body: JSON.stringify({ apprenantId: 'fictif', typeDocument: 'dossier-bienvenue', titre: 'Dossier', donnees: { signature: 'data:image/png;base64,fictif', date_completion: '2026-12-04T09:51:00Z' } }) }));
   return { response, writes };
 }

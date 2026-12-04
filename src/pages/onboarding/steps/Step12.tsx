@@ -125,6 +125,9 @@ export default function Step12() {
   const engagementsOk = lectureAcces === 'ok' && peutConfirmerBienvenue(dossierAcces, accesAck, pratiqueAck);
   const concerneElearning = !!dossierAcces && concerneClauseModules(dossierAcces);
   const obligationModulesOk = lectureAcces === 'ok' && obligationElearningOk(concerneElearning, obligationModulesAck);
+  // Engagements de l'étape 11 (lus là où ils ont été cochés) : obligatoires avant signature.
+  const lsVrai = (k: string) => localStorage.getItem(k) === 'true';
+  const etape11Ok = lsVrai('onboarding_responsable_contact_centre') && lsVrai('onboarding_contact_si_deplace_ack') && (!typeExamen.startsWith('taxi') || lsVrai('onboarding_mobilite_taxi_ack'));
 
   const [essaiLectureAcces, setEssaiLectureAcces] = useState(0);
   useEffect(() => {
@@ -332,6 +335,10 @@ export default function Step12() {
 
   const handleSubmit = async () => {
     if (isSubmitted || isSubmitting) return;
+    if (!etape11Ok) {
+      toast.error("Les engagements de l'étape 11 (contact du centre) ne sont pas cochés sur cet appareil : revenez à l'étape 11 pour les cocher.");
+      return;
+    }
     if (!obligationModulesOk) {
       toast.error('Veuillez accepter votre engagement de terminer tous les modules e-learning obligatoires avant de signer.');
       return;
@@ -446,7 +453,7 @@ export default function Step12() {
         engagementsResultats: engagementsResultatsFiges,
         reglesSupplementaires: reglesFigeesRef.current ?? null,
         engagementsElearningLignes: engagementsElearningFiges ? lignesEngagementsBienvenue(engagementsElearningFiges) : undefined,
-        obligationElearning: concerneElearning ? figerObligationElearning(obligationModulesAck, valideLe.toISOString()) : undefined,
+        obligationElearning: figerObligationElearning(obligationModulesAck, valideLe.toISOString(), !concerneElearning),
         signaturePresente: !!signature,
         email: emailConfirmation,
       });
@@ -889,7 +896,7 @@ export default function Step12() {
 
           {/* Obligation e-learning : cadre distinct entre résultats théoriques et casier judiciaire */}
           {concerneElearning && <ObligationModulesElearning checked={obligationModulesAck} disabled={isSubmitted || isSubmitting} onChange={(checked) => { setObligationModulesAck(checked); setSignature(''); }} />}
-          {lectureAcces !== 'ok' && !isSubmitted && <ObligationModulesElearning conditionnelle checked={obligationModulesAck} disabled={isSubmitting} onChange={(checked) => { setObligationModulesAck(checked); setSignature(''); }} />}
+          {!concerneElearning && !isSubmitted && <ObligationModulesElearning conditionnelle checked={obligationModulesAck} disabled={isSubmitting} onChange={(checked) => { setObligationModulesAck(checked); setSignature(''); }} />}
 
           {/* Confirmation B2 vierge */}
           <div className={`border rounded-xl p-5 mb-6 ${!b2Vierge && isSubmitted === false ? 'border-gray-200 bg-amber-50' : b2Vierge ? 'border-green-200 bg-green-50' : 'border-gray-200'}`}>
@@ -912,6 +919,7 @@ export default function Step12() {
           </div>
 
 
+          {!etape11Ok && !isSubmitted && <p role="alert" data-testid="etape11-manquante" className="mb-6 text-destructive">Les engagements de l'étape 11 (contacter le centre{typeExamen.startsWith('taxi') ? ', mobilité TAXI' : ''}) ne sont pas cochés sur cet appareil : revenez à l'étape 11 pour les cocher avant de signer.</p>}
           {lectureAcces === 'chargement' && <p role="status" className="mb-6 text-muted-foreground">Lecture de votre formation et de vos dates d’accès…</p>}
           {lectureAcces === 'erreur' && <p role="alert" className="mb-6 text-destructive">Impossible de vérifier votre formation et vos dates d’accès. Merci de recharger la page ou de contacter le centre ; aucune date n’a été inventée. <button type="button" className="ml-1 underline font-medium" onClick={() => setEssaiLectureAcces((n) => n + 1)}>Réessayer</button></p>}
           {dossierAcces && estBienvenueElearning(dossierAcces) && <EngagementsElearning dossier={dossierAcces} acces={accesAck} pratique={pratiqueAck} disabled={isSubmitted || isSubmitting} onChange={changeEngagements} />}
@@ -1004,7 +1012,7 @@ export default function Step12() {
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-6">
             <button
               onClick={handleSubmit}
-              disabled={isSubmitting || isSubmitted || !engagementsOk || !obligationModulesOk || !reglesOk || !resultatsOk || !b2Vierge || !parcoursAck || !signature || !emailConfirme || !emailValide || emailEdition || !motDePasseCma.trim() || !identifiantCma.trim()}
+              disabled={isSubmitting || isSubmitted || !etape11Ok || !engagementsOk || !obligationModulesOk || !reglesOk || !resultatsOk || !b2Vierge || !parcoursAck || !signature || !emailConfirme || !emailValide || emailEdition || !motDePasseCma.trim() || !identifiantCma.trim()}
               className={`inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl font-medium text-lg transition-colors ${
                 isSubmitted 
                   ? "bg-green-500 text-white cursor-default" 

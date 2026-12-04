@@ -19,7 +19,7 @@ import Step12 from '@/pages/onboarding/steps/Step12';
 const dossier = { id: 'fictif', type_apprenant: 'taxi-e', date_debut_cours_en_ligne: '2026-11-03', date_fin_cours_en_ligne: '2027-03-31' };
 beforeEach(() => {
   vi.clearAllMocks(); localStorage.clear();
-  for (const [k, v] of Object.entries({ apprenant_id: 'fictif', session_token: 'jeton-fictif', identifiant_cma: 'fictif', mot_de_passe_cma: 'fictif', email: 'fictif@example.invalid' })) localStorage.setItem(`onboarding_${k}`, v);
+  for (const [k, v] of Object.entries({ apprenant_id: 'fictif', session_token: 'jeton-fictif', identifiant_cma: 'fictif', mot_de_passe_cma: 'fictif', email: 'fictif@example.invalid', responsable_contact_centre: 'true', contact_si_deplace_ack: 'true' })) localStorage.setItem(`onboarding_${k}`, v);
   m.call.mockResolvedValue({ dossier }); m.pdf.mockReturnValue(new Blob(['fictif'])); m.upload.mockResolvedValue({ success: true }); m.save.mockResolvedValue(true);
 });
 afterEach(cleanup);
@@ -81,10 +81,18 @@ it('lecture échouée : clause conditionnelle visible entre résultats théoriqu
   expect(screen.getByRole('button', { name: 'Confirmer et envoyer mon dossier' })).toBeDisabled();
   expect(m.save).not.toHaveBeenCalled();
 });
-it('lecture réussie non concerné (FC) : aucune clause imposée', async () => {
+it('non concerné (FC) : seule la clause conditionnelle, obligatoire, jamais la clause définitive', async () => {
   m.call.mockResolvedValue({ dossier: { id: 'fictif', type_apprenant: 'continue-vtc', formation_choisie: 'FC VTC', date_debut_cours_en_ligne: null, date_fin_cours_en_ligne: null } });
   render(<Step12 />);
   await waitFor(() => expect(m.call).toHaveBeenCalled());
-  await waitFor(() => expect(screen.queryByTestId('cadre-obligation-elearning-conditionnel')).toBeNull());
+  const cadre = await screen.findByTestId('cadre-obligation-elearning-conditionnel');
+  expect(cadre.textContent).toMatch(/Si je suis inscrit en formation e-learning/);
   expect(screen.queryByTestId('cadre-obligation-elearning')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Signer fictivement' })).toBeDisabled();
+});
+it('engagements de l’étape 11 absents : alerte et envoi bloqué', async () => {
+  localStorage.removeItem('onboarding_contact_si_deplace_ack');
+  render(<Step12 />);
+  await screen.findByTestId('etape11-manquante');
+  expect(screen.getByRole('button', { name: 'Confirmer et envoyer mon dossier' })).toBeDisabled();
 });

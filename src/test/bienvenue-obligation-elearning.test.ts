@@ -10,14 +10,15 @@ const date = '2026-12-04T09:51:00.000Z';
 const signature = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAC0lEQVR4nGNgQAYAAA4AAamRc7EAAAAASUVORK5CYII=';
 function archive(coche = true) {
   const obligation = figerObligationElearning(coche, date);
-  const instantane = construireInstantaneBienvenue({ valideLe: date, isTaxi: false, etapes: {}, parcoursAck: true, b2Vierge: true, obligationElearning: obligation, signaturePresente: true, email: { adresse: 'fictif@example.invalid', ancienne_adresse: null, confirmee_le: date } });
-  return { instantane_validation: instantane, signature, date_completion: date };
+  const instantane = construireInstantaneBienvenue({ valideLe: date, isTaxi: false, responsableContactCentre: true, contactSiDeplaceAck: true, engagementsResultats: { version: 'r1', cases: [{ texte: 'Résultat fictif', coche: true }] } as any, etapes: {}, parcoursAck: true, b2Vierge: true, obligationElearning: obligation, signaturePresente: true, email: { adresse: 'fictif@example.invalid', ancienne_adresse: null, confirmee_le: date } });
+  return { instantane_validation: instantane, signature, date_completion: date, b2_vierge: true, parcours_chauffeur_ack: true };
 }
 describe('Engagement modules e-learning — archive versionnée', () => {
-  it('exige le consentement e-learning mais pas hors e-learning', () => {
+  it('exige la case cochée pour tous (définitive ou conditionnelle)', () => {
     expect(obligationElearningOk(true, false)).toBe(false);
     expect(obligationElearningOk(true, true)).toBe(true);
-    expect(obligationElearningOk(false, false)).toBe(true);
+    expect(obligationElearningOk(false, false)).toBe(false);
+    expect(obligationElearningOk(false, true)).toBe(true);
   });
   it.each(['vtc-e', 'taxi-e', 'ta-e', 'va-e'])('refuse une case non acceptée pour %s', type_apprenant => {
     expect(erreurObligationArchive({ type_apprenant }, archive(false))).not.toBeNull();
@@ -27,7 +28,7 @@ describe('Engagement modules e-learning — archive versionnée', () => {
     const a = archive();
     const cases = a.instantane_validation.cases.filter(c => c.cle === OBLIGATION_ELEARNING_CLE);
     expect(cases).toHaveLength(1);
-    expect(cases[0]).toMatchObject({ coche: true, version: '2026-12-04-1', texte: figerObligationElearning(true, date).texte });
+    expect(cases[0]).toMatchObject({ coche: true, version: '2026-12-04-2', texte: figerObligationElearning(true, date).texte });
     expect(a.instantane_validation.signature.signee_le).toBe(a.date_completion);
   });
   it('refuse les doublons, textes altérés et signature absente', () => {
@@ -38,10 +39,10 @@ describe('Engagement modules e-learning — archive versionnée', () => {
       (a: ReturnType<typeof archive>) => { a.date_completion = '2026-12-03T09:51:00.000Z'; },
     ]) { const a = archive(); mutation(a); expect(erreurObligationArchive({ type_apprenant: 'vtc-e' }, a)).not.toBeNull(); }
   });
-  it('ne reconstitue pas d’engagement dans un ancien dossier signé', () => {
+  it('ne reconstitue pas d’engagement dans un ancien dossier : un ancien modèle est refusé à l’enregistrement, jamais complété', () => {
     const ancien = { instantane_validation: { version: '2026-12-01-1', cases: [], valide_le: date, signature: { presente: true, signee_le: date }, email: { adresse: '', ancienne_adresse: null, confirmee: false, confirmee_le: null, texte: '' } }, signature };
     const avant = JSON.stringify(ancien);
-    expect(erreurObligationArchive({ type_apprenant: 'vtc-e' }, ancien)).toBeNull();
+    expect(erreurObligationArchive({ type_apprenant: 'vtc-e' }, ancien)).not.toBeNull();
     expect(lignesInstantaneBienvenue(ancien.instantane_validation).some(l => l.includes(figerObligationElearning(true, date).texte))).toBe(false);
     expect(JSON.stringify(ancien)).toBe(avant);
   });
