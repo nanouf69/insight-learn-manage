@@ -118,3 +118,6 @@ verify_jwt = false
 
 [functions.qualiopi-collecte]
 verify_jwt = false
+
+[functions.recevoir-document-site-public]
+verify_jwt = false
