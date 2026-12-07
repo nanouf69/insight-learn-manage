@@ -199,7 +199,7 @@ export function ImportDocumentsMultiples({ open, onOpenChange, apprenantId, onDo
                   <Badge variant="outline">{enAttente} à traiter</Badge>
                 </div>
                 {lignes.map((ligne, index) => (
-                  <div key={ligne.id} className="border rounded-lg p-3 space-y-3" data-testid={`ligne-import-${index}`} data-pret={Boolean(ligne.empreinte)}>
+                  <div key={ligne.id} className={`rounded-lg p-3 space-y-3 ${ligne.statut === 'succes' ? 'border-2 border-destructive bg-destructive/5' : 'border'}`} data-testid={`ligne-import-${index}`} data-pret={Boolean(ligne.empreinte)}>
                     <div className="flex items-start gap-3">
                       {ligne.file.type.startsWith('image/') ? (
                         <img src={ligne.apercu} alt={`Aperçu de ${ligne.file.name}`} className="w-16 h-16 rounded object-cover border shrink-0" />
@@ -226,7 +226,7 @@ export function ImportDocumentsMultiples({ open, onOpenChange, apprenantId, onDo
                     </div>
 
                     {ligne.message && (
-                      <div className={`flex items-start gap-2 text-sm ${ligne.statut === 'erreur' ? 'text-destructive' : ligne.statut === 'succes' ? 'text-success' : 'text-muted-foreground'}`}>
+                      <div className={`flex items-start gap-2 text-sm ${ligne.statut === 'erreur' ? 'text-destructive' : ligne.statut === 'succes' ? 'text-destructive font-semibold' : 'text-muted-foreground'}`}>
                         {ligne.statut === 'erreur' ? <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" /> : ligne.statut === 'succes' ? <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" /> : null}
                         <span>{ligne.message}</span>
                       </div>
