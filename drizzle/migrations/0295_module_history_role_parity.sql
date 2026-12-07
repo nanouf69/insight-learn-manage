@@ -1,3 +1,8 @@
+-- Draft repair: this table exists in the app but was created outside migrations; recreate it only where missing.
+CREATE TABLE IF NOT EXISTS public.quiz_lyon_cohortes (apprenant_id uuid PRIMARY KEY, seuil integer NOT NULL DEFAULT 138 CHECK (seuil = 138), cree_le timestamptz NOT NULL DEFAULT now());
+ALTER TABLE public.quiz_lyon_cohortes ENABLE ROW LEVEL SECURITY;
+GRANT ALL ON public.quiz_lyon_cohortes TO service_role;
+--> statement-breakpoint
 -- Narrow historical metadata only. The main progression RPC remains SECURITY INVOKER.
 CREATE OR REPLACE FUNCTION public.historique_obligations_modules(_apprenant_id uuid)
 RETURNS TABLE(module_id integer, exercice_id text, question_id text, ajout timestamptz, supp timestamptz)

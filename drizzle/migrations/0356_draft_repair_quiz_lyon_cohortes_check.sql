@@ -1,0 +1,1 @@
+COMMENT ON TABLE public.quiz_lyon_cohortes IS 'Cohortes du quiz Lyon (seuil 138 questions).';

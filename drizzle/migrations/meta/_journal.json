@@ -2493,6 +2493,13 @@
       "when": 1796633709703,
       "tag": "0355_prerequis_signature_non_reutilisee",
       "breakpoints": true
+    },
+    {
+      "idx": 356,
+      "version": "7",
+      "when": 1796634398664,
+      "tag": "0356_draft_repair_quiz_lyon_cohortes_check",
+      "breakpoints": true
     }
   ]
 }
