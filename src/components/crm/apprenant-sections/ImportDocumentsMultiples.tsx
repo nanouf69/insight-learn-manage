@@ -237,6 +237,11 @@ export function ImportDocumentsMultiples({ open, onOpenChange, apprenantId, onDo
                       {ligne.statut === 'enregistrement' ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : ligne.statut === 'succes' ? <CheckCircle2 className="w-4 h-4 mr-2" /> : ligne.statut === 'erreur' ? <Upload className="w-4 h-4 mr-2" /> : <Upload className="w-4 h-4 mr-2" />}
                       {ligne.statut === 'enregistrement' ? 'Enregistrement…' : ligne.statut === 'succes' ? 'Enregistré' : ligne.statut === 'erreur' ? 'Réessayer ce document' : 'Valider le classement et enregistrer'}
                     </Button>
+                    {ligne.statut === 'succes' && (
+                      <Button type="button" variant="outline" className="w-full" onClick={() => maj(ligne.id, { statut: 'attente', message: 'Choisissez la catégorie puis validez de nouveau. L’enregistrement précédent est conservé.' })}>
+                        <Upload className="w-4 h-4 mr-2" />Réimporter ce document
+                      </Button>
+                    )}
                   </div>
                 ))}
               </div>
