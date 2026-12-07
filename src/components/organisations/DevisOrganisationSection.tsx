@@ -173,7 +173,7 @@ export function DevisOrganisationSection({ organisation }: Props) {
 <p>Veuillez trouver ci-joint le devis établi au nom de <strong>${organisation.nom}</strong>.</p>
 <p>Formation : <strong>${tmpl?.label}</strong><br/>
 Nombre de participants : <strong>${nbParticipants}</strong><br/>
-Montant total : <strong>${total} € TTC</strong> (non assujetti à la TVA)</p>
+Montant total : <strong>${total} € TTC</strong> (TVA non applicable, art. 261-4-4° a du CGI)</p>
 ${datesFormation ? `<p>Dates de formation : <strong>${datesFormation}</strong></p>` : ""}
 ${dateValidite ? `<p>Devis valable jusqu'au ${formatDateFr(dateValidite)}.</p>` : ""}
 ${signLink ? `<p>📝 <strong>Pour consulter et signer votre devis en ligne :</strong><br/>

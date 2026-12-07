@@ -423,7 +423,7 @@ Nous avons le plaisir de vous transmettre en pièce jointe votre devis pour la F
 - Intitulé : Formation VTC
 - Durée : 66 heures
 - Lieu : LYON (69)
-- Montant : {{montant}} € TTC (non assujetti TVA)
+- Montant : {{montant}} € TTC (TVA non applicable, art. 261-4-4° a du CGI)
 
 Pour valider votre inscription, merci de :
 1. Remplir et signer le devis ci-joint
@@ -450,7 +450,7 @@ Nous avons le plaisir de vous transmettre en pièce jointe votre devis pour la F
 - Plateforme : www.gestion.ftransport.fr/cours (accès 3 mois)
 - Inclus : Formation pratique VTC 3h solo ou 6h en groupe + Frais d'examen + Mise à disposition du véhicule
 - Lieu : LYON (69)
-- Montant : {{montant}} € TTC (non assujetti TVA)
+- Montant : {{montant}} € TTC (TVA non applicable, art. 261-4-4° a du CGI)
 
 Pour valider votre inscription, merci de :
 1. Remplir et signer le devis ci-joint
@@ -477,7 +477,7 @@ Nous avons le plaisir de vous transmettre en pièce jointe votre devis pour la F
 - Plateforme : www.gestion.ftransport.fr/cours (accès 3 mois)
 - Inclus : Frais d'examen CMA + Mise à disposition du véhicule pour l'examen
 - Lieu : LYON
-- Montant : {{montant}} € TTC (non assujetti TVA)
+- Montant : {{montant}} € TTC (TVA non applicable, art. 261-4-4° a du CGI)
 
 Pour valider votre inscription, merci de nous renvoyer le devis signé avec les justificatifs demandés.
 
@@ -558,7 +558,7 @@ Veuillez trouver en pièce jointe votre devis pour la Formation à la mobilité 
 - Durée : 14 heures en présentiel (2 jours)
 - Lieu : LYON (69) - 86 route de Genas, 69003 Lyon
 - Centre agréé Préfecture n°69-18-001 - Qualiopi
-- Montant : {{montant}} € TTC (non assujetti TVA)
+- Montant : {{montant}} € TTC (TVA non applicable, art. 261-4-4° a du CGI)
 
 📚 Programme (référentiel annexe I arrêté du 6 avril 2017) :
 • Module A - Connaissance du territoire (7h)
@@ -644,7 +644,7 @@ Veuillez trouver en pièce jointe votre devis pour la Formation VTC E-learning (
 - Inclus : Formation pratique VTC + Mise à disposition du véhicule
 - Frais d'examen NON inclus (à votre charge auprès de la CMA)
 - Lieu : LYON (69)
-- Montant : {{montant}} € TTC (non assujetti TVA)
+- Montant : {{montant}} € TTC (TVA non applicable, art. 261-4-4° a du CGI)
 
 Merci de nous renvoyer le devis signé avec vos justificatifs.
 
@@ -665,7 +665,7 @@ Veuillez trouver en pièce jointe votre devis pour la Formation VTC en cours du 
 - Inclus : Formation pratique VTC + Frais d'examen CMA + Mise à disposition du véhicule
 - Horaires : Cours du soir
 - Lieu : LYON (69)
-- Montant : {{montant}} € TTC (non assujetti TVA)
+- Montant : {{montant}} € TTC (TVA non applicable, art. 261-4-4° a du CGI)
 
 Merci de nous renvoyer le devis signé avec vos justificatifs.
 
@@ -687,7 +687,7 @@ Veuillez trouver en pièce jointe votre devis pour la Formation VTC en cours du 
 - Frais d'examen NON inclus (à votre charge auprès de la CMA)
 - Horaires : Cours du soir
 - Lieu : LYON (69)
-- Montant : {{montant}} € TTC (non assujetti TVA)
+- Montant : {{montant}} € TTC (TVA non applicable, art. 261-4-4° a du CGI)
 
 Merci de nous renvoyer le devis signé avec vos justificatifs.
 
@@ -727,7 +727,7 @@ Siege social : 86 route de Genas, 69003 Lyon
 Numero SIRET : 82346156100016
 Numero de declaration d'activite : 84 69 15114 69
 (Cet enregistrement ne vaut pas agrement de l'Etat)
-Organisme non assujetti a la TVA
+TVA non applicable - formation professionnelle exoneree (article 261-4-4° a du CGI)
 Contact : 04.28.29.60.91 | contact@ftransport.fr
 
 DEFINITIONS
@@ -740,30 +740,31 @@ ARTICLE 1 - OBJET
 Les presentes conditions generales de vente s'appliquent a l'ensemble des prestations de formation engagees par FTRANSPORT pour le compte d'un Client. Le fait de s'inscrire ou de passer commande implique l'adhesion entiere et sans reserve du Client aux presentes conditions generales de vente.
 
 ARTICLE 2 - DELAI DE RETRACTATION
-Conformement a l'article L6353-5 du Code du travail, le Client beneficie d'un delai de retractation de dix jours a compter de la conclusion du contrat de formation professionnelle.
+Le Client personne physique qui finance lui-meme sa formation dispose d'un delai de retractation de 10 jours a compter de la signature du contrat (art. L6353-5 du Code du travail), porte a 14 jours lorsque le contrat est conclu a distance, notamment signe en ligne (art. L221-18 du Code de la consommation) ; le delai le plus long s'applique.
 Le Client peut exercer son droit de retractation par lettre recommandee avec avis de reception adressee a FTRANSPORT a l'adresse suivante : 86 route de Genas, 69003 Lyon, ou par e-mail a : contact@ftransport.fr
 Aucun paiement ne sera exige du Client avant l'expiration de ce delai de retractation.
 
 ARTICLE 3 - CONDITIONS FINANCIERES, REGLEMENTS ET MODALITES DE PAIEMENT
-Tous les prix sont indiques en euros, toutes taxes comprises.
+Tous les prix sont indiques en euros, nets de taxe (TVA non applicable, art. 261-4-4° a du CGI).
 
 3.1 - Modalites de paiement pour les particuliers
 Conformement a l'article L6353-6 du Code du travail, lorsque le Client est une personne physique qui finance elle-meme sa formation :
-- Aucune somme ne peut etre exigee avant l'expiration du delai de retractation de 10 jours.
+- Aucune somme ne peut etre exigee avant l'expiration du delai de retractation applicable (10 ou 14 jours).
 - A l'expiration de ce delai, un premier versement ne pourra exceder 30% du prix total de la formation.
 - Le solde sera echelonne au fur et a mesure du deroulement de la formation, selon un echeancier qui sera communique au Client.
-Toutefois, le Client reste libre de regler l'integralite du montant de la formation en avance s'il le souhaite, apres l'expiration du delai de retractation de 10 jours. Ce paiement anticipe ne peut en aucun cas etre impose ou exige par FTRANSPORT.
+Toutefois, le Client reste libre de regler l'integralite du montant de la formation en avance s'il le souhaite, apres l'expiration du delai de retractation applicable (10 ou 14 jours). Ce paiement anticipe ne peut en aucun cas etre impose ou exige par FTRANSPORT.
 Moyens de paiement acceptes : especes, virement bancaire, cheque.
 
 3.2 - Modalites de paiement pour les entreprises et organismes financeurs
 Lorsque la formation est financee par une entreprise, un OPCO, France Travail (anciennement Pole Emploi) ou tout autre organisme financeur, le paiement integral peut etre demande avant le debut de la formation, conformement aux accords conclus avec ces organismes.
 
 3.3 - Retard de paiement
-Toute somme non payee a echeance entraine de plein droit et sans mise en demeure prealable, l'application de penalites d'un montant egal a une fois et demie le taux d'interet legal, ainsi qu'une indemnite forfaitaire pour frais de recouvrement de 40 euros.
+Pour les clients professionnels uniquement : toute somme non payee a echeance entraine de plein droit et sans mise en demeure prealable, l'application de penalites d'un montant egal a une fois et demie le taux d'interet legal, ainsi qu'une indemnite forfaitaire pour frais de recouvrement de 40 euros.
+Pour les particuliers, seuls les interets au taux legal sont dus apres mise en demeure.
 
 ARTICLE 4 - INSCRIPTION ET EFFECTIF
 L'effectif de chaque formation est limite. Les inscriptions sont prises en compte dans leur ordre d'arrivee.
-L'inscription devient definitive apres signature du contrat de formation et expiration du delai de retractation de 10 jours, conformement aux articles L6353-3 et suivants du Code du travail.
+L'inscription devient definitive apres signature du contrat de formation et expiration du delai de retractation applicable (10 ou 14 jours), conformement aux articles L6353-3 et suivants du Code du travail.
 Seuls les contrats dument renseignes, dates, signes et revetus de la mention "Bon pour accord" ont valeur contractuelle.
 
 ARTICLE 5 - CONTRAT DE FORMATION POUR LES PARTICULIERS
@@ -797,11 +798,11 @@ ARTICLE 14 - PROTECTION DES DONNEES PERSONNELLES
 Conformement au RGPD et a la loi n 78-17 du 6 janvier 1978, le Stagiaire dispose d'un droit d'acces, de rectification, de limitation, d'opposition, de portabilite et d'effacement des donnees personnelles le concernant.
 
 ARTICLE 15 - DROIT APPLICABLE ET REGLEMENT DES LITIGES
-Les presentes conditions generales de vente sont regies par le droit francais. En cas de litige, les parties s'engagent a rechercher une solution amiable. A defaut d'accord, le litige sera porte devant les Tribunaux competents de Lyon.
+Les presentes conditions generales de vente sont regies par le droit francais. En cas de litige, les parties s'engagent a rechercher une solution amiable. A defaut d'accord, le Client consommateur peut saisir, a son choix, la juridiction du lieu ou il demeurait lors de la conclusion du contrat ou de la survenance du fait dommageable, ou celle du siege de FTRANSPORT (art. R. 631-3 du Code de la consommation). Pour les clients professionnels, les tribunaux de Lyon sont seuls competents.
 
 ---
 Numero de declaration d'activite : 84 69 15114 69 - Cet enregistrement ne vaut pas agrement de l'Etat
-Ftransport n'est pas assujetti a la TVA
+TVA non applicable, art. 261-4-4° a du CGI
 Services Pro - FTransport - SASU au capital social de 5 000 euros
 SIRET : 82346156100016 | 86 route de Genas - 69003 LYON | Tel : 04.28.29.60.91 | contact@ftransport.fr`;
 
@@ -2036,7 +2037,7 @@ export function DevisSection({ apprenant }: DevisSectionProps) {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="0">0% - Non assujetti</SelectItem>
+                    <SelectItem value="0">0% - TVA non applicable (art. 261-4-4° a du CGI)</SelectItem>
                     <SelectItem value="20">20%</SelectItem>
                   </SelectContent>
                 </Select>
@@ -2046,7 +2047,7 @@ export function DevisSection({ apprenant }: DevisSectionProps) {
                 <span>{totalHT.toLocaleString('fr-FR')} €</span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">TVA ({tvaTaux}%{tvaTaux === 0 ? ' - Non assujetti' : ''})</span>
+                <span className="text-muted-foreground">TVA ({tvaTaux}%{tvaTaux === 0 ? ' - non applicable, art. 261-4-4° a du CGI' : ''})</span>
                 <span>{montantTVA.toLocaleString('fr-FR', { minimumFractionDigits: 2 })} €</span>
               </div>
               <Separator />

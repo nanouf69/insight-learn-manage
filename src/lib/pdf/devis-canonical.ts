@@ -3,8 +3,8 @@
  *
  * ⚠️ Il existait auparavant DEUX générateurs différents (public + admin) qui
  * produisaient des devis qui ne se ressemblaient pas et dont l'un manquait
- * plusieurs mentions légales obligatoires (L6353-5 / L6353-6, RIB, bordereau
- * de renonciation complet, encadré EMETTEUR, financeur, etc.).
+ * plusieurs mentions légales obligatoires (L6353-5 / L6353-6, RIB,
+ * encadré EMETTEUR, financeur, etc.).
  *
  * Ce module est désormais la SEULE source de vérité pour la génération du
  * devis : le formulaire public `DevisPersonnel.tsx` et le panneau admin
@@ -21,7 +21,8 @@
  *   8. Mentions obligatoires (L6353-5 / L6353-6 / TVA / SIRET / N° déclaration)
  *   9. Zones de signature client + FTRANSPORT
  *  10. Pages CGV
- *  11. Bordereau de renonciation au délai de rétractation
+ *  11. Rappel du délai de rétractation + case FACULTATIVE de commencement anticipé
+ *      (jamais une renonciation : le droit de rétractation est d'ordre public)
  */
 
 import jsPDF from "jspdf";
@@ -44,7 +45,7 @@ Siege social : 86 route de Genas, 69003 Lyon
 Numero SIRET : 82346156100016
 Numero de declaration d'activite : 84 69 15114 69
 (Cet enregistrement ne vaut pas agrement de l'Etat)
-Organisme non assujetti a la TVA
+TVA non applicable - formation professionnelle exoneree (article 261-4-4° a du CGI)
 Contact : 04.28.29.60.91 | contact@ftransport.fr
 
 DEFINITIONS
@@ -58,34 +59,35 @@ ARTICLE 1 - OBJET ET CHAMP D'APPLICATION
 Les presentes conditions generales de vente s'appliquent a l'ensemble des prestations de formation engagees par FTRANSPORT pour le compte d'un Client, qu'il s'agisse de formations initiales VTC, TAXI, passerelles (TA, VA), formations continues ou formations pratiques. Le fait de s'inscrire ou de passer commande implique l'adhesion entiere et sans reserve du Client aux presentes conditions generales de vente. Toute condition contraire posee par le Client sera, a defaut d'acceptation expresse, inopposable a FTRANSPORT, quel que soit le moment ou elle aura pu etre portee a sa connaissance.
 
 ARTICLE 2 - DELAI DE RETRACTATION
-Conformement a l'article L6353-5 du Code du travail, le Client beneficie d'un delai de retractation de dix (10) jours a compter de la conclusion du contrat de formation professionnelle.
+Le Client personne physique qui finance lui-meme sa formation dispose d'un delai de retractation de 10 jours a compter de la signature du contrat (art. L6353-5 du Code du travail), porte a 14 jours lorsque le contrat est conclu a distance, notamment signe en ligne (art. L221-18 du Code de la consommation) ; le delai le plus long s'applique.
 Le Client peut exercer son droit de retractation par lettre recommandee avec avis de reception adressee a FTRANSPORT a l'adresse suivante : 86 route de Genas, 69003 Lyon, ou par e-mail a : contact@ftransport.fr
 Aucun paiement ne sera exige du Client avant l'expiration de ce delai de retractation.
 En cas d'exercice du droit de retractation dans le delai imparti, toute somme deja versee sera integralement remboursee dans un delai de 30 jours.
 
 ARTICLE 3 - CONDITIONS FINANCIERES, REGLEMENTS ET MODALITES DE PAIEMENT
-Tous les prix sont indiques en euros, toutes taxes comprises. FTRANSPORT n'est pas assujetti a la TVA.
+Tous les prix sont indiques en euros, nets de taxe (TVA non applicable, art. 261-4-4° a du CGI).
 
 3.1 - Modalites de paiement pour les particuliers
 Conformement a l'article L6353-6 du Code du travail, lorsque le Client est une personne physique qui finance elle-meme sa formation :
-- Aucune somme ne peut etre exigee avant l'expiration du delai de retractation de 10 jours.
+- Aucune somme ne peut etre exigee avant l'expiration du delai de retractation applicable (10 ou 14 jours).
 - A l'expiration de ce delai, un premier versement ne pourra exceder 30% du prix total de la formation.
 - Le solde sera echelonne au fur et a mesure du deroulement de la formation, selon un echeancier qui sera communique au Client.
-Toutefois, le Client reste libre de regler l'integralite du montant de la formation en avance s'il le souhaite, apres l'expiration du delai de retractation de 10 jours. Ce paiement anticipe ne peut en aucun cas etre impose ou exige par FTRANSPORT.
+Toutefois, le Client reste libre de regler l'integralite du montant de la formation en avance s'il le souhaite, apres l'expiration du delai de retractation applicable (10 ou 14 jours). Ce paiement anticipe ne peut en aucun cas etre impose ou exige par FTRANSPORT.
 Moyens de paiement acceptes : especes, virement bancaire, cheque.
 
 3.2 - Modalites de paiement pour les entreprises et organismes financeurs
 Lorsque la formation est financee par une entreprise, un OPCO, France Travail (anciennement Pole Emploi) ou tout autre organisme financeur, le paiement integral peut etre demande avant le debut de la formation, conformement aux accords conclus avec ces organismes. En cas de prise en charge partielle, le solde restant a la charge du Client sera facture selon les memes modalites que pour un financement personnel.
 
 3.3 - Retard de paiement
-Toute somme non payee a echeance entraine de plein droit et sans mise en demeure prealable, l'application de penalites d'un montant egal a une fois et demie le taux d'interet legal en vigueur, ainsi qu'une indemnite forfaitaire pour frais de recouvrement de 40 euros (article D441-5 du Code de commerce). FTRANSPORT se reserve le droit de suspendre la formation en cas de non-paiement.
+Pour les clients professionnels uniquement : toute somme non payee a echeance entraine de plein droit et sans mise en demeure prealable, l'application de penalites d'un montant egal a une fois et demie le taux d'interet legal en vigueur, ainsi qu'une indemnite forfaitaire pour frais de recouvrement de 40 euros (article D441-5 du Code de commerce). FTRANSPORT se reserve le droit de suspendre la formation en cas de non-paiement.
+Pour les particuliers, seuls les interets au taux legal sont dus apres mise en demeure.
 
 3.4 - Frais d'examen
 Lorsque la formation inclut les frais d'examen (inscription a l'examen CMA), ceux-ci sont compris dans le prix total indique sur le devis. Si la formation ne les inclut pas, le stagiaire devra s'inscrire et regler les frais d'examen directement aupres de la Chambre des Metiers et de l'Artisanat (CMA).
 
 ARTICLE 4 - INSCRIPTION ET EFFECTIF
 L'effectif de chaque formation est limite a 18 stagiaires pour les formations theoriques et 3 stagiaires pour les formations pratiques. Les inscriptions sont prises en compte dans leur ordre d'arrivee.
-L'inscription devient definitive apres signature du contrat de formation et expiration du delai de retractation de 10 jours, conformement aux articles L6353-3 et suivants du Code du travail.
+L'inscription devient definitive apres signature du contrat de formation et expiration du delai de retractation applicable (10 ou 14 jours), conformement aux articles L6353-3 et suivants du Code du travail.
 Seuls les contrats dument renseignes, dates, signes et revetus de la mention "Bon pour accord" ont valeur contractuelle.
 FTRANSPORT se reserve le droit d'ajourner ou d'annuler une session de formation si le nombre minimal de participants n'est pas atteint. Le Client en sera informe au moins 7 jours avant la date prevue et pourra reporter son inscription sur une session ulterieure ou demander le remboursement integral des sommes versees.
 
@@ -127,16 +129,28 @@ ARTICLE 14 - PROTECTION DES DONNEES PERSONNELLES
 Conformement au RGPD (Reglement UE 2016/679) et a la loi n 78-17 du 6 janvier 1978, le Stagiaire dispose d'un droit d'acces, de rectification, de limitation, d'opposition, de portabilite et d'effacement. Contact : contact@ftransport.fr.
 
 ARTICLE 15 - RECLAMATIONS ET MEDIATION
-Toute reclamation peut etre adressee par e-mail (contact@ftransport.fr) ou par courrier. FTRANSPORT accuse reception sous 48h et repond sous 15 jours. En cas de litige non resolu, le Client peut recourir gratuitement a un mediateur de la consommation (articles L611-1 et suivants du Code de la consommation).
+Toute reclamation peut etre adressee par e-mail (contact@ftransport.fr) ou par courrier. FTRANSPORT accuse reception sous 48h et repond sous 15 jours. Conformement aux articles L.612-1 et suivants du Code de la consommation, en cas de litige non resolu apres reclamation ecrite aupres de FTRANSPORT, le Client consommateur peut recourir gratuitement au mediateur de la consommation : CM2C - Centre de la Mediation de la Consommation de Conciliateurs de Justice, 49 rue de Ponthieu, 75008 Paris - www.cm2c.net - secretariat@cm2c.net.
 
 ARTICLE 16 - DROIT APPLICABLE ET REGLEMENT DES LITIGES
-Les presentes CGV sont regies par le droit francais. A defaut d'accord amiable sous 30 jours, le litige sera porte devant les Tribunaux competents de Lyon.
+Les presentes CGV sont regies par le droit francais. A defaut d'accord amiable sous 30 jours, le Client consommateur peut saisir, a son choix, la juridiction du lieu ou il demeurait lors de la conclusion du contrat ou de la survenance du fait dommageable, ou celle du siege de FTRANSPORT (art. R. 631-3 du Code de la consommation). Pour les clients professionnels, les tribunaux de Lyon sont seuls competents.
 
 ---
 Numero de declaration d'activite : 84 69 15114 69 - Cet enregistrement ne vaut pas agrement de l'Etat
-Ftransport n'est pas assujetti a la TVA
+TVA non applicable, art. 261-4-4° a du CGI
 Services Pro - FTransport - SASU au capital social de 5 000 euros
 SIRET : 82346156100016 | 86 route de Genas - 69003 LYON | Tel : 04.28.29.60.91 | contact@ftransport.fr`;
+
+/** Rappel du délai légal imprimé sur la dernière page du devis (texte ASCII comme le reste du PDF). */
+export const RAPPEL_RETRACTATION_PDF =
+  "Le Client personne physique qui finance lui-meme sa formation dispose d'un delai de retractation de 10 jours a compter de la signature du contrat (art. L6353-5 du Code du travail), porte a 14 jours lorsque le contrat est conclu a distance, notamment signe en ligne (art. L221-18 du Code de la consommation) ; le delai le plus long s'applique. Ce droit est d'ordre public : le Client ne peut pas y renoncer.";
+
+/** Case facultative, jamais précochée, jamais obligatoire pour signer (affichage page). */
+export const DEMANDE_COMMENCEMENT_DEVIS =
+  "Je demande expressément que la formation commence avant la fin de mon délai de rétractation. Je conserve mon droit de rétractation ; en cas de rétractation, je ne devrai que le prix des heures de formation déjà réalisées (art. L221-25 du Code de la consommation).";
+
+/** Même texte, sans accents, pour le PDF. */
+export const DEMANDE_COMMENCEMENT_PDF =
+  "Je demande expressement que la formation commence avant la fin de mon delai de retractation. Je conserve mon droit de retractation ; en cas de retractation, je ne devrai que le prix des heures de formation deja realisees (art. L221-25 du Code de la consommation).";
 
 export const formatEUR = (n: number): string => {
   const parts = n.toFixed(2).replace(".", ",").split(",");
@@ -192,7 +206,12 @@ export type CanonicalDevisInput = {
   creneau?: string;
   notes?: string;
   signatureDataUrl?: string | null;
-  /** Devis valant contrat : CGV et bordereau de renonciation remplacés par le contrat. */
+  /**
+   * Demande facultative de commencement avant la fin du délai de rétractation :
+   * true = cochée, false = non cochée, absent = case vide à cocher à la main.
+   */
+  demandeCommencementAnticipe?: boolean;
+  /** Devis valant contrat : CGV et page de commencement anticipé remplacées par le contrat. */
   contractPages?: (doc: jsPDF) => void;
 };
 
@@ -412,7 +431,7 @@ export function buildCanonicalDevisPDF(input: CanonicalDevisInput): jsPDF {
   doc.setFontSize(8);
   doc.setTextColor(80, 80, 80);
   doc.text("Total HT :", totSepX - 2, y + 5.5, { align: "right" });
-  doc.text(`TVA (${tvaTaux}%${tvaTaux === 0 ? " - Non assujetti" : ""}) :`, totSepX - 2, y + 12.5, { align: "right" });
+  doc.text(`TVA (${tvaTaux}%${tvaTaux === 0 ? " - non applicable" : ""}) :`, totSepX - 2, y + 12.5, { align: "right" });
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8.5);
   doc.setTextColor(30, 58, 138);
@@ -500,11 +519,11 @@ export function buildCanonicalDevisPDF(input: CanonicalDevisInput): jsPDF {
   doc.setFontSize(6.5);
   doc.setTextColor(120, 120, 120);
   [
-    "Conformement a l'article L6353-5 du Code du travail, le client beneficie d'un delai de retractation de 10 jours.",
+    "Conformement aux articles L6353-5 du Code du travail et L221-18 du Code de la consommation, le client beneficie du delai de retractation applicable (10 ou 14 jours).",
     "Conformement a l'article L6353-6, aucun paiement ne peut etre exige avant l'expiration du delai de retractation.",
     "Organisme de formation : SERVICES PRO FTRANSPORT - SASU au capital de 5 000 EUR - SIRET : 82346156100016",
     "N° de declaration d'activite : 84 69 15114 69 aupres du Prefet de la region Auvergne-Rhone-Alpes",
-    "Non assujetti a la TVA (Art. 261-4-4° du CGI).",
+    "TVA non applicable - formation professionnelle exoneree (article 261-4-4° a du CGI).",
   ].forEach(m => {
     const ml = doc.splitTextToSize(m, contentW);
     doc.text(ml, margin, y);
@@ -559,7 +578,7 @@ export function buildCanonicalDevisPDF(input: CanonicalDevisInput): jsPDF {
   doc.setFontSize(6.5);
   doc.setTextColor(140, 140, 140);
   doc.text("FTRANSPORT - SASU au capital de 5 000 EUR - SIRET : 82346156100016 - N Decl. : 84 69 15114 69", margin, 288);
-  doc.text("Non assujetti TVA | contact@ftransport.fr | 04.28.29.60.91 | 86 route de Genas, 69003 Lyon", margin, 293);
+  doc.text("TVA non applicable, art. 261-4-4° a du CGI | contact@ftransport.fr | 04.28.29.60.91 | 86 route de Genas, 69003 Lyon", margin, 293);
 
   if (input.contractPages) {
     input.contractPages(doc);
@@ -602,85 +621,69 @@ export function buildCanonicalDevisPDF(input: CanonicalDevisInput): jsPDF {
     y += wrapped.length * (isTitle ? 4.5 : 3.5) + (isTitle ? 1 : 0);
   }
 
-  // === BORDEREAU RENONCIATION ===
+  // === DEMANDE FACULTATIVE DE COMMENCEMENT ANTICIPE (jamais une renonciation : droit d'ordre public) ===
   doc.addPage();
   doc.setFillColor(30, 58, 138);
   doc.rect(0, 0, pageW, 20, "F");
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(12);
-  doc.text("BORDEREAU DE RENONCIATION AU DELAI DE RETRACTATION", pageW / 2, 13, { align: "center" });
+  doc.text("DEBUT DE LA FORMATION ET DELAI DE RETRACTATION", pageW / 2, 13, { align: "center" });
 
   y = 30;
   doc.setTextColor(0, 0, 0);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
+  doc.splitTextToSize(RAPPEL_RETRACTATION_PDF, contentW).forEach((l: string) => { doc.text(l, margin, y); y += 4; });
 
-  [
-    "Conformement a l'article L6353-5 du Code du travail, tout client beneficie d'un delai de retractation de dix (10) jours a compter de la signature du contrat de formation professionnelle.",
-    "",
-    "Toutefois, si le client souhaite que la formation debute avant l'expiration de ce delai, il peut renoncer expressement a son droit de retractation en remplissant et signant le present bordereau.",
-    "",
-    "Cette renonciation n'emporte aucune consequence financiere pour le client si elle est exercee avant le debut effectif de la formation.",
-  ].forEach(line => {
-    if (line === "") { y += 3; return; }
-    const wrapped = doc.splitTextToSize(line, contentW);
-    doc.text(wrapped, margin, y);
-    y += wrapped.length * 4;
-  });
-
-  y += 8;
+  y += 6;
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9);
   doc.setTextColor(30, 58, 138);
-  doc.text("INFORMATIONS DU CLIENT", margin, y);
+  doc.text("CLIENT ET FORMATION", margin, y);
   y += 6;
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
   doc.setTextColor(0, 0, 0);
-  [
-    `Nom et prenom : ${client.civilite || ""} ${client.prenom} ${client.nom}`.trim(),
-    `Adresse : ${client.adresse ? client.adresse + ", " : ""}${client.codePostal || ""} ${client.ville || ""}`.trim(),
-    `Telephone : ${client.telephone || "_______________"}`,
-    `Email : ${client.email || "_______________"}`,
-  ].forEach(l => { doc.text(l, margin, y); y += 5; });
-
-  y += 5;
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(9);
-  doc.setTextColor(30, 58, 138);
-  doc.text("FORMATION CONCERNEE", margin, y);
-  y += 6;
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.5);
-  doc.setTextColor(0, 0, 0);
+  doc.text(`Nom et prenom : ${client.civilite || ""} ${client.prenom} ${client.nom}`.trim(), margin, y); y += 5;
   doc.text(`Formation : ${formation.designation}`, margin, y); y += 5;
-  if (formation.duree) { doc.text(`Duree : ${formation.duree}`, margin, y); y += 5; }
-  doc.text(`Montant TTC : ${formatEUR(totalTTC)}`, margin, y); y += 5;
-  if (!formation.isElearning && sessionDate) { doc.text(`Session : ${sessionDate}`, margin, y); y += 5; }
-  if (formation.isElearning) { doc.text("Modalite : E-learning (plateforme 3 mois)", margin, y); y += 5; }
 
-  y += 8;
+  y += 6;
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9);
   doc.setTextColor(30, 58, 138);
-  doc.text("DECLARATION DE RENONCIATION", margin, y);
+  doc.text("DEMANDE FACULTATIVE DU CLIENT", margin, y);
   y += 7;
+  doc.setTextColor(0, 0, 0);
+  // Case : cochee / non cochee selon le choix enregistre ; vide a cocher a la main si le choix n'est pas connu.
+  const demande = input.demandeCommencementAnticipe;
+  doc.setDrawColor(0, 0, 0);
+  doc.setLineWidth(0.3);
+  doc.rect(margin, y - 3.5, 4, 4);
+  if (demande === true) {
+    doc.setLineWidth(0.5);
+    doc.line(margin + 0.7, y - 2.8, margin + 3.3, y - 0.2);
+    doc.line(margin + 3.3, y - 2.8, margin + 0.7, y - 0.2);
+    doc.setLineWidth(0.3);
+  }
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
+  const demandeLignes = doc.splitTextToSize(DEMANDE_COMMENCEMENT_PDF, contentW - 7);
+  doc.text(demandeLignes, margin + 7, y);
+  y += demandeLignes.length * 4 + 3;
+  doc.setFont("helvetica", "bold");
+  doc.text(
+    demande === true ? "Etat de la case : COCHEE par le client."
+      : demande === false ? "Etat de la case : NON COCHEE - la formation ne commence pas avant la fin du delai de retractation."
+      : "Case facultative, a cocher par le client uniquement s'il le souhaite.",
+    margin, y);
+  y += 5;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7.5);
+  doc.setTextColor(100, 100, 100);
+  doc.text("Cette case est facultative : elle n'est jamais obligatoire pour signer le devis.", margin, y);
+  doc.setFontSize(8.5);
   doc.setTextColor(0, 0, 0);
-  [
-    `Je soussigne(e), ${client.civilite || ""} ${client.prenom} ${client.nom}`.trim() + ", declare avoir pris connaissance des conditions generales de vente de FTRANSPORT et du delai de retractation de dix (10) jours prevu par l'article L6353-5 du Code du travail.",
-    "",
-    "Par la presente, je renonce expressement a l'exercice de mon droit de retractation et demande que la formation commence avant l'expiration du delai de dix jours.",
-    "",
-    "Je reconnais que cette renonciation est faite librement et sans aucune pression.",
-  ].forEach(line => {
-    if (line === "") { y += 3; return; }
-    const wrapped = doc.splitTextToSize(line, contentW);
-    doc.text(wrapped, margin, y);
-    y += wrapped.length * 4;
-  });
 
   y += 12;
   doc.text(`Fait a Lyon, le ${dateToday}`, margin, y);
@@ -691,8 +694,6 @@ export function buildCanonicalDevisPDF(input: CanonicalDevisInput): jsPDF {
   doc.setFontSize(7.5);
   doc.setTextColor(100, 100, 100);
   doc.text("Signature du client", margin + 2, y + 5);
-  doc.text("precedee de la mention", margin + 2, y + 9);
-  doc.text('"Lu et approuve, bon pour renonciation"', margin + 2, y + 13);
   if (signatureDataUrl) doc.addImage(signatureDataUrl, "PNG", margin + 2, y + 14, 76, 14);
   const sigFtransX2 = pageW - margin - 80;
   doc.rect(sigFtransX2, y, 80, 30);
@@ -705,7 +706,7 @@ export function buildCanonicalDevisPDF(input: CanonicalDevisInput): jsPDF {
   doc.setFontSize(6.5);
   doc.setTextColor(140, 140, 140);
   doc.text("FTRANSPORT - SASU au capital de 5 000 EUR - SIRET : 82346156100016 - N Decl. : 84 69 15114 69", margin, 288);
-  doc.text("Non assujetti TVA | contact@ftransport.fr | 04.28.29.60.91 | 86 route de Genas, 69003 Lyon", margin, 293);
+  doc.text("TVA non applicable, art. 261-4-4° a du CGI | contact@ftransport.fr | 04.28.29.60.91 | 86 route de Genas, 69003 Lyon", margin, 293);
 
   }
 
