@@ -92,7 +92,7 @@ Dans des situations exceptionnelles, il peut etre procede a un paiement echelonn
   },
   {
     titre: "Annulation, absence ou interruption d'une formation",
-    contenu: `Tout module commence est du dans son integralite et fera l'objet d'une facturation au Client par FTRANSPORT. En cas d'absence, d'interruption ou d'annulation, la facturation de FTRANSPORT distinguera le prix correspondant aux journees effectivement suivies par le Stagiaire et les sommes dues au titre des absences ou de l'interruption de la formation.
+    contenu: `Abandon par le Client : en cas d'abandon ou d'interruption de la formation par le Client, seules les heures de formation effectivement realisees sont dues, au prorata du prix (article L6353-7 du Code du travail). Si l'abandon n'est pas du a un cas de force majeure dument justifie, FTRANSPORT peut en outre facturer un dedit de 30 % du prix des heures non realisees. Ce dedit est facture directement au Client et ne peut jamais etre mis a la charge d'un financeur (CPF, OPCO, France Travail). En cas d'absence, d'interruption ou d'annulation, la facturation de FTRANSPORT distinguera le prix correspondant aux journees effectivement suivies par le Stagiaire et les sommes dues au titre des absences ou de l'interruption de la formation.
 
 Les journees d'absences seront remboursees a partir du 8eme jour d'absence si toutefois le stagiaire fournit une preuve avec justificatif tel qu'un certificat medical attestant les raisons de son absence.
 

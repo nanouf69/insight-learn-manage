@@ -43,7 +43,7 @@ En cas de prise en charge partielle par l'OPCO, la différence sera directement 
   },
   {
     titre: "Annulation, absence ou interruption d'une formation",
-    contenu: `Tout module commencé est dû dans son intégralité et fera l'objet d'une facturation au Client par FTRANSPORT. En cas d'absence, d'interruption ou d'annulation, la facturation de FTRANSPORT distinguera le prix correspondant aux journées effectivement suivies par le Stagiaire et les sommes dues au titre des absences ou de l'interruption de la formation.
+    contenu: `Abandon par le Client : en cas d'abandon ou d'interruption de la formation par le Client, seules les heures de formation effectivement réalisées sont dues, au prorata du prix (article L6353-7 du Code du travail). Si l'abandon n'est pas dû à un cas de force majeure dûment justifié, FTRANSPORT peut en outre facturer un dédit de 30 % du prix des heures non réalisées. Ce dédit est facturé directement au Client et ne peut jamais être mis à la charge d'un financeur (CPF, OPCO, France Travail). En cas d'absence, d'interruption ou d'annulation, la facturation de FTRANSPORT distinguera le prix correspondant aux journées effectivement suivies par le Stagiaire et les sommes dues au titre des absences ou de l'interruption de la formation.
 
 Les journées d'absence seront remboursées à partir du 8ème jour d'absence si toutefois le stagiaire fournit un justificatif tel qu'un certificat médical attestant les raisons de son absence.
 
