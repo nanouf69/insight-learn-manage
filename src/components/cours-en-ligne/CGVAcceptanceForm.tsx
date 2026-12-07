@@ -49,7 +49,7 @@ Les journées d'absence seront remboursées à partir du 8ème jour d'absence si
 
 Frais d'annulation (paiement personnel) :
 • Annulation dans les 10 jours ouvrables après signature : aucun frais (rétractation par LRAR).
-• Annulation après 10 jours ouvrables : frais égaux à 100 % du prix TTC de la formation.
+• En cas d'annulation par le Client après l'expiration du délai de rétractation et avant le début de la formation, FTRANSPORT peut facturer un dédit de 30 % du prix, sauf force majeure dûment justifiée. Ce dédit est facturé directement au Client et ne peut jamais être mis à la charge d'un financeur (CPF, OPCO, France Travail).
 • Ces frais ne s'appliquent pas si le stagiaire fournit un certificat médical.`
   },
   {
