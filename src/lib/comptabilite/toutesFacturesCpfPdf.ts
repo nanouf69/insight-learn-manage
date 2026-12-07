@@ -1,7 +1,7 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { ecartFactureCrmReglementCpf, type FactureCpfControlee } from "./toutesFacturesCpf";
-import { texteVersementBancaire } from "./versementsBancairesCpf";
+import { texteDateBanque, texteVersementBancaire } from "./versementsBancairesCpf";
 
 export interface FiltresToutesFacturesCpfPdf {
   constat: string;
@@ -49,7 +49,7 @@ export function lignesTableauToutesFacturesCpfPdf(lignes: FactureCpfControlee[])
     `${euroPdf(l.reglementCpf)}\n${texteVersementBancaire(l.versementsBanque ?? null, l.reglementCpf)}`,
     ecartPdf(ecartFactureCrmReglementCpf(l)),
     euroPdf(l.reglementCrm),
-    `CPF : ${l.dateReglementCpf || "Non disponible"}\nCRM : ${l.dateReglementCrm || "Non disponible / multiple"}`,
+    `CPF : ${l.dateReglementCpf || "Non disponible"}\nCRM : ${l.dateReglementCrm || "Non disponible / multiple"}\n${texteDateBanque(l.versementsBanque ?? null)}`,
     `${l.constat}\n${l.motifs.map((m) => `• ${m}`).join("\n")}`,
   ]);
 }

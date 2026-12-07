@@ -151,3 +151,27 @@ describe("date de versement bancaire sous le montant CPF", () => {
     expect(lignesTableauToutesFacturesCpfPdf([{ ...l, versementsBanque: [{ date: "2026-05-20", montant: 100 }] }])[0][8]).toBe("100,00 EUR\nVersé sur le compte le 20/05/2026");
   });
 });
+import { attribuerVersementsBancairesCpf, texteDateBanque } from "@/lib/comptabilite/versementsBancairesCpf";
+describe("virement CPF au seul numéro de dossier", () => {
+  const tx = (libelle: string, montant = 100, date_operation = "2026-05-20") => ({ libelle, montant, date_operation });
+  const base = () => ({ ...controle()[0], dossierCpf: "391472703014", reglementCpf: 100, dateReglementCpf: "2026-05-18" });
+  it("attribué seulement si dossier unique, un seul virement, même montant et dans les 30 jours", () => {
+    const [l] = attribuerVersementsBancairesCpf([base()], [tx("VIR SEPA RECU CPF 391472703014"), tx("VIR SEPA RECU CPF 391472703014")]);
+    expect(l.versementsBanque).toEqual([{ date: "2026-05-20", montant: 100, parDossierSeul: true }]);
+    expect(texteDateBanque(l.versementsBanque)).toBe("Compte bancaire : 20/05/2026");
+    expect(texteVersementBancaire(l.versementsBanque, 100)).toBe("Versé sur le compte le 20/05/2026 (virement au n° de dossier)");
+  });
+  it("refusé si montant différent, date hors fenêtre, dossier sur deux factures ou deux virements", () => {
+    const v = (lignes: ReturnType<typeof base>[], txs: ReturnType<typeof tx>[]) => attribuerVersementsBancairesCpf(lignes, txs)[0].versementsBanque;
+    expect(v([base()], [tx("VIR SEPA RECU CPF 391472703014", 99)])).toEqual([]);
+    expect(v([base()], [tx("VIR SEPA RECU CPF 391472703014", 100, "2026-05-10")])).toEqual([]);
+    expect(v([base()], [tx("VIR SEPA RECU CPF 391472703014", 100, "2026-07-01")])).toEqual([]);
+    expect(v([base(), { ...base(), numeroCpf: "0002" }], [tx("VIR SEPA RECU CPF 391472703014")])).toEqual([]);
+    expect(v([base()], [tx("VIR SEPA RECU CPF 391472703014"), tx("VIR SEPA RECU CPF 391472703014", 100, "2026-05-21")])).toEqual([]);
+  });
+  it("le virement avec numéro de facture reste prioritaire ; rapprochement non lu = null", () => {
+    expect(attribuerVersementsBancairesCpf([base()], [tx("CPF 391472703014 0001", 100, "2026-05-25"), tx("VIR SEPA RECU CPF 391472703014")])[0].versementsBanque).toEqual([{ date: "2026-05-25", montant: 100 }]);
+    expect(attribuerVersementsBancairesCpf([base()], null)[0].versementsBanque).toBeNull();
+    expect(texteDateBanque(null)).toBe("Compte bancaire : non vérifié");
+  });
+});

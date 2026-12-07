@@ -16,7 +16,7 @@ import { EcartsFacturationCpf } from "./EcartsFacturationCpf";
 import { centimesCpf, detaillerFacturationCpf } from "@/lib/comptabilite/ecartsFacturationCpf";
 import { perimetreClientCpf } from "@/lib/comptabilite/clientFactureCpf";
 import { controlerToutesFacturesCpf } from "@/lib/comptabilite/toutesFacturesCpf";
-import { indexerVersementsBancairesCpf, versementsBancairesFacture, type TransactionBancaireCpf } from "@/lib/comptabilite/versementsBancairesCpf";
+import { attribuerVersementsBancairesCpf, type TransactionBancaireCpf } from "@/lib/comptabilite/versementsBancairesCpf";
 import { ToutesFacturesCpf } from "./ToutesFacturesCpf";
 
 const euros = (v: number | null) => v === null ? "—" : new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(v);
@@ -161,7 +161,7 @@ export function ControleExportCpf({ open, onOpenChange }: { open: boolean; onOpe
     return detaillerFacturationCpf(factures.map((f) => ({ ...f, siretEmetteur: SIRET_CRM })), archives.filter((a) => !exclus.has(a.id)), annee, siret);
   }, [r, factures, archives, exclus, annee, siret]);
   const toutes = useMemo(() => r ? controlerToutesFacturesCpf(factures.map((f) => ({ ...f, siretEmetteur: SIRET_CRM })), archives.filter((a) => !exclus.has(a.id)), annee, siret) : [], [r, factures, archives, exclus, annee, siret]);
-  const toutesAvecVersements = useMemo(() => { const index = transactions ? indexerVersementsBancairesCpf(transactions) : null; return toutes.map((l) => ({ ...l, versementsBanque: versementsBancairesFacture(l, index) })); }, [toutes, transactions]);
+  const toutesAvecVersements = useMemo(() => attribuerVersementsBancairesCpf(toutes, transactions), [toutes, transactions]);
   const clientsIncertain = r ? factures.filter((f) => perimetreClientCpf(f) === "a_verifier" && r.periodes.some((p) => !!f.date_emission && f.date_emission >= p.debut && f.date_emission <= p.fin) && !["brouillon", "annulee"].includes(f.statut ?? "")) : [];
   return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className={`flex min-w-0 max-w-none flex-col overflow-hidden p-3 sm:p-5 ${pleinEcran ? "h-[100dvh] w-screen rounded-none sm:rounded-none" : "h-[95dvh] w-[98vw]"}`}>
     <DialogHeader className="relative min-w-0 shrink-0 pr-20 text-left"><DialogTitle>Rapprocher l’export CPF (CSV)</DialogTitle><DialogDescription>Contrôle des numéros de facture — facturation CRM et règlements CPF séparés.</DialogDescription><Button variant="outline" size="icon" className="absolute right-8 top-0" title={pleinEcran ? "Restaurer la fenêtre" : "Plein écran"} aria-label={pleinEcran ? "Restaurer la fenêtre" : "Plein écran"} onClick={() => setPleinEcran((v) => !v)}>{pleinEcran ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}</Button></DialogHeader>
