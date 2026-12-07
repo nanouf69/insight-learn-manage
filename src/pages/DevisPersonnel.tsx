@@ -148,7 +148,7 @@ ARTICLE 7 - ANNULATION, ABSENCE OU INTERRUPTION D'UNE FORMATION
 ARTICLE 8 - ASSIDUITE ET CONTROLE DE PRESENCE
 La presence du stagiaire est obligatoire et controlee par une feuille d'emargement signee par demi-journee (matin et apres-midi). Toute absence non justifiee sera signalee a l'organisme financeur le cas echeant.
 Pour les formations en E-learning, le controle de presence est effectue par le biais de la plateforme de cours en ligne (connexion, progression des modules, controles de presence periodiques). Le stagiaire s'engage a se connecter regulierement et a suivre l'integralite des modules dans le delai imparti.
-En cas d'absences repetees ou injustifiees, FTRANSPORT se reserve le droit de mettre fin a la formation sans remboursement.
+En cas d'absences repetees ou injustifiees, FTRANSPORT peut, apres avertissement ecrit reste sans effet, mettre fin a la formation ; les heures non realisees sont alors traitees comme un abandon (article 7.1).
 
 ARTICLE 9 - HORAIRES ET ACCUEIL
 Les formations en presentiel se deroulent aux horaires suivants, sauf indication contraire mentionnee sur la convocation :
