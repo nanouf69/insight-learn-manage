@@ -224,6 +224,10 @@ export function factureToDraftShape(f: any) {
   if (f?.client_opco) designationParts.push(`OPCO : ${f.client_opco}`);
   if (f?.numero_engagement) designationParts.push(`N° d'engagement : ${f.numero_engagement}`);
   if (f?.numero_convention) designationParts.push(`N° de convention : ${f.numero_convention}`);
+  // Brouillon issu d'un import de dossiers : n° de dossier, intitulé et dates rappelés sur la ligne.
+  const imp = f?.import_dossier && typeof f.import_dossier === 'object' ? f.import_dossier : null;
+  if (f?.numero_dossier_cpf) designationParts.push(`Dossier n° ${f.numero_dossier_cpf}`);
+  if (imp?.intitule) designationParts.push(String(imp.intitule));
   const designation = [f?.type_prestation || 'Prestation de formation', ...designationParts].join(' — ');
   return {
     numero: f?.numero || '',
@@ -242,15 +246,15 @@ export function factureToDraftShape(f: any) {
       quantite: 1,
       remise: 0,
     })) : [{
-      stagiaire: '',
+      stagiaire: imp?.stagiaire ? String(imp.stagiaire) : '',
       designation,
       tvaType,
       tvaTaux: taux,
       prixUnitaire: ht,
       quantite: 1,
       remise: 0,
-      dateDebut: null,
-      dateFin: null,
+      dateDebut: imp?.date_debut ?? null,
+      dateFin: imp?.date_fin ?? null,
       lieu: '',
     }],
   };

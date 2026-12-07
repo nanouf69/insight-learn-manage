@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useDeferredValue } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
+import { reserveNumeroFacture } from "@/lib/comptabilite/numeroFacture";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -196,64 +197,8 @@ interface FactureData {
   ftMontantTTC?: string;
 }
 
-// Compteur séquentiel persistant - démarre à 20260423037
-const FACTURE_COUNTER_KEY = "facture_numero_interne_counter";
-const FACTURE_COUNTER_START = 20260423037;
 // Placeholder affiché tant que la facture n'est pas comptabilisée
 const NUMERO_PLACEHOLDER = "À attribuer (brouillon)";
-
-// Réserve un numéro définitif uniquement au moment de la comptabilisation,
-// en se basant sur le max réel présent en base + 1 (numéros purement numériques),
-// avec vérification d'unicité pour ne jamais réutiliser un numéro déjà enregistré.
-const reserveNumeroFacture = async (): Promise<string> => {
-  let baseLocal = FACTURE_COUNTER_START;
-  try {
-    const stored = localStorage.getItem(FACTURE_COUNTER_KEY);
-    const current = stored ? parseInt(stored, 10) : FACTURE_COUNTER_START;
-    if (!isNaN(current) && current >= FACTURE_COUNTER_START) baseLocal = current;
-  } catch {}
-
-  let maxDb = NaN;
-  try {
-    // On ignore les brouillons (BR-...) qui sortent en tête d'un tri texte
-    const { data: rows } = await supabase
-      .from("factures")
-      .select("numero")
-      .not("numero", "like", "BR-%")
-      .order("numero", { ascending: false })
-      .limit(50);
-    const numeros = (rows || [])
-      .map((r: any) => String(r.numero || ""))
-      .filter((n) => /^\d+$/.test(n))
-      .map((n) => parseInt(n, 10))
-      .filter((n) => !isNaN(n));
-    if (numeros.length > 0) maxDb = Math.max(...numeros);
-  } catch {}
-
-  let next = Math.max(
-    baseLocal,
-    !isNaN(maxDb) && maxDb >= FACTURE_COUNTER_START ? maxDb + 1 : FACTURE_COUNTER_START
-  );
-
-  // Sécurité : si le numéro existe déjà en base, on incrémente jusqu'à en trouver un libre
-  for (let i = 0; i < 50; i++) {
-    try {
-      const { data: existing } = await supabase
-        .from("factures")
-        .select("id")
-        .eq("numero", String(next))
-        .limit(1);
-      if (!existing || existing.length === 0) break;
-    } catch {
-      break;
-    }
-    next += 1;
-  }
-
-  try { localStorage.setItem(FACTURE_COUNTER_KEY, String(next + 1)); } catch {}
-  return String(next);
-};
-
 
 const defaultFactureData: FactureData = {
   numero: NUMERO_PLACEHOLDER,

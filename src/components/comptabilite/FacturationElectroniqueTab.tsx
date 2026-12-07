@@ -88,12 +88,13 @@ export function FacturationElectroniqueTab() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("factures")
-        .select("id, numero, client_nom, montant_ttc, date_emission")
+        .select("id, numero, client_nom, montant_ttc, date_emission, statut")
         .order("date_emission", { ascending: false })
         .limit(100);
       if (error) throw error;
       const dejaEmises = new Set((rows || []).map((r) => r.numero));
-      return (data || []).filter((f: any) => !dejaEmises.has(f.numero));
+      // Un brouillon n'est pas une facture : jamais proposé à l'émission.
+      return (data || []).filter((f: any) => f.statut !== "brouillon" && !dejaEmises.has(f.numero));
     },
   });
 

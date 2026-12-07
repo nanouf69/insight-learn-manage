@@ -213,6 +213,7 @@ Deno.serve(async (req) => {
         .eq("id", factureId)
         .maybeSingle();
       if (fErr || !facture) return json({ error: "Facture introuvable" }, 404);
+      if (facture.statut === "brouillon") return json({ error: "Un brouillon ne peut pas être émis : validez d'abord la facture." }, 409);
 
       let vendeur: Record<string, any> = {};
       try {

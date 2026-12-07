@@ -7,6 +7,8 @@ import { FacturationElectroniqueTab } from "./FacturationElectroniqueTab";
 import { PrelevementsTab } from "./PrelevementsTab";
 import { ControleExportCpf } from "./ControleExportCpf";
 import { PaiementsPersonnelsTab } from "./PaiementsPersonnelsTab";
+import { ImportDossiersFacturationTab } from "./ImportDossiersFacturationTab";
+import { validerBrouillonImporte } from "@/lib/comptabilite/numeroFacture";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -74,6 +76,8 @@ interface Facture {
   type_prestation?: string | null;
   client_email?: string | null;
   updated_at?: string;
+  numero_dossier_cpf?: string | null;
+  import_dossier?: { stagiaire?: string | null; intitule?: string | null } | null;
   _draftRaw?: any;
 }
 
@@ -157,7 +161,7 @@ export function ComptabilitePage() {
   const [filterAnnee, setFilterAnnee] = useState<string>("all");
   const [filterTypeFlux, setFilterTypeFlux] = useState<"all" | "ventes" | "achats">("all");
   const [filterDoublons, setFilterDoublons] = useState(false);
-  const [activeTab, setActiveTab] = useState(factureCibleId ? "factures" : ["paiements-personnels", "rapprochement", "justificatifs"].includes(searchParams.get("onglet") ?? "") ? searchParams.get("onglet") ?? "overview" : "overview");
+  const [activeTab, setActiveTab] = useState(factureCibleId ? "factures" : ["paiements-personnels", "rapprochement", "justificatifs", "import-dossiers"].includes(searchParams.get("onglet") ?? "") ? searchParams.get("onglet") ?? "overview" : "overview");
   useEffect(() => {
     if (!factureCibleId) return;
     setActiveTab("factures");
@@ -711,6 +715,18 @@ export function ComptabilitePage() {
       finally { setValidatingDraft(false); }
       return;
     }
+    // Brouillon issu d'un import de dossiers : numéro définitif réservé maintenant, même facture conservée.
+    if (draft.numero_dossier_cpf && !String(draft.id).startsWith("draft-")) {
+      setValidatingDraft(true);
+      try {
+        const { numero } = await validerBrouillonImporte(draft);
+        toast.success(`Facture N°${numero} validée`);
+        setDraftPreview(null);
+        await fetchFactures();
+      } catch (e) { toast.error(e instanceof Error ? e.message : 'Impossible de valider cette facture.'); }
+      finally { setValidatingDraft(false); }
+      return;
+    }
     const d = draft._draftRaw;
     if (!d) {
       toast.error("Brouillon introuvable");
@@ -1175,6 +1191,12 @@ export function ComptabilitePage() {
     return map;
   }, [allFactures]);
 
+  // Brouillons créés par l'import de dossiers, encore à valider (hors corbeille).
+  const brouillonsImportes = useMemo(
+    () => factures.filter((f) => f.statut === "brouillon" && !!f.numero_dossier_cpf && !facturesMasquees.has(f.id)),
+    [factures, facturesMasquees],
+  );
+
   const filteredFactures = useMemo(() => {
     return allFactures.filter((f) => {
       if (facturesMasquees.has(f.id)) return false;
@@ -1310,6 +1332,9 @@ export function ComptabilitePage() {
           </TabsTrigger>
           <TabsTrigger value="paiements-personnels" className="gap-2 whitespace-normal text-left">
             <Banknote className="h-4 w-4 shrink-0" /> Paiements personnels et autres financements
+          </TabsTrigger>
+          <TabsTrigger value="import-dossiers" className="gap-2 whitespace-normal text-left">
+            <Upload className="h-4 w-4 shrink-0" /> Importer des dossiers Excel/CSV
           </TabsTrigger>
           <TabsTrigger value="categories" className="gap-2">
             <Filter className="h-4 w-4" /> Par catégorie
@@ -1767,7 +1792,7 @@ export function ComptabilitePage() {
                         )}
                         onClick={
                           isDraft
-                            ? () => setDraftPreview(lignesFactureCommune(f).length ? { ...f, _draftRaw: factureToDraftShape(f) } : f)
+                            ? () => setDraftPreview(lignesFactureCommune(f).length || f.numero_dossier_cpf ? { ...f, _draftRaw: factureToDraftShape(f) } : f)
                             : isDbFacture
                               ? () => openEditFacture(f)
                               : undefined
@@ -2527,6 +2552,14 @@ export function ComptabilitePage() {
         {/* === RAPPROCHEMENT BANCAIRE === */}
         <TabsContent value="paiements-personnels" className="min-w-0 space-y-6">
           <PaiementsPersonnelsTab />
+        </TabsContent>
+        <TabsContent value="import-dossiers" className="min-w-0 space-y-6">
+          <ImportDossiersFacturationTab
+            brouillons={brouillonsImportes}
+            onApercu={(id) => { const f = brouillonsImportes.find(b => b.id === id); if (f) setDraftPreview({ ...f, _draftRaw: factureToDraftShape(f) }); }}
+            onModifier={(id) => { const f = brouillonsImportes.find(b => b.id === id); if (f) openEditFacture(f); }}
+            onChange={fetchFactures}
+          />
         </TabsContent>
         <TabsContent value="rapprochement" className="space-y-6">
           <RapprochementBancaire transactionCibleId={searchParams.get("transaction")} />

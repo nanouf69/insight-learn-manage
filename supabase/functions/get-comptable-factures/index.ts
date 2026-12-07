@@ -55,7 +55,8 @@ Deno.serve(async (req) => {
     // Construire la liste des ventes
     let ventes: any[] = [];
     if (facturesFormelles && facturesFormelles.length > 0) {
-      ventes = facturesFormelles;
+      // Les brouillons ne sont pas des factures émises : jamais transmis au cabinet comptable.
+      ventes = facturesFormelles.filter((f) => f.statut !== "brouillon");
     } else if (apprenants) {
       // Utiliser les apprenants comme source de facturation
       ventes = apprenants.map((a) => ({

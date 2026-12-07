@@ -1440,6 +1440,7 @@ export function DevisSection({ apprenant }: DevisSectionProps) {
       const { data: lastFacture } = await supabase
         .from('factures')
         .select('numero')
+        .not('numero', 'like', 'BR-%')
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle();

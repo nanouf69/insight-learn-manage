@@ -5720,6 +5720,31 @@ export type Database = {
           },
         ]
       }
+      facture_imports_dossiers: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          nb_lignes: number
+          rapport: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          id: string
+          nb_lignes: number
+          rapport: NonNullable<Json>
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          nb_lignes?: number
+          rapport?: NonNullable<Json>
+        }
+        Relationships: []
+      }
       facture_paiements: {
         Row: {
           created_at: string
@@ -5829,12 +5854,14 @@ export type Database = {
           date_emission: string
           date_paiement: string | null
           id: string
+          import_dossier: Json | null
           lignes_apprenants: NonNullable<Json>
           montant_ht: number
           montant_ttc: number
           montant_tva: number
           numero: string
           numero_convention: string | null
+          numero_dossier_cpf: string | null
           numero_engagement: string | null
           session_id: string | null
           statut: string | null
@@ -5856,12 +5883,14 @@ export type Database = {
           date_emission?: string
           date_paiement?: string | null
           id?: string
+          import_dossier?: Json | null
           lignes_apprenants?: NonNullable<Json>
           montant_ht?: number
           montant_ttc?: number
           montant_tva?: number
           numero: string
           numero_convention?: string | null
+          numero_dossier_cpf?: string | null
           numero_engagement?: string | null
           session_id?: string | null
           statut?: string | null
@@ -5882,12 +5911,14 @@ export type Database = {
           date_emission?: string
           date_paiement?: string | null
           id?: string
+          import_dossier?: Json | null
           lignes_apprenants?: NonNullable<Json>
           montant_ht?: number
           montant_ttc?: number
           montant_tva?: number
           numero?: string
           numero_convention?: string | null
+          numero_dossier_cpf?: string | null
           numero_engagement?: string | null
           session_id?: string | null
           statut?: string | null
@@ -12728,12 +12759,14 @@ export type Database = {
           date_emission: string
           date_paiement: string | null
           id: string
+          import_dossier: Json | null
           lignes_apprenants: NonNullable<Json>
           montant_ht: number
           montant_ttc: number
           montant_tva: number
           numero: string
           numero_convention: string | null
+          numero_dossier_cpf: string | null
           numero_engagement: string | null
           session_id: string | null
           statut: string | null
@@ -13223,6 +13256,10 @@ export type Database = {
           question_id: string
           supp: string
         }[]
+      }
+      importer_dossiers_brouillons: {
+        Args: { _lignes: Json; _operation: string; _organisme: string }
+        Returns: Json
       }
       is_current_user_apprenant: {
         Args: { _apprenant_id: string }
