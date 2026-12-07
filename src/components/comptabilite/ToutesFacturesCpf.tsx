@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Download, ExternalLink, FileDown } from "lucide-react";
 import { CONSTATS_CPF, exporterToutesFacturesCpf, ecartFactureCrmReglementCpf, filtrerToutesFacturesCpf, trierFacturesCpfParDateCrm, type FactureCpfControlee } from "@/lib/comptabilite/toutesFacturesCpf";
+import { texteVersementBancaire } from "@/lib/comptabilite/versementsBancairesCpf";
 import { telechargerToutesFacturesCpfPdf } from "@/lib/comptabilite/toutesFacturesCpfPdf";
 import { toast } from "sonner";
 import { CpfTableViewport } from "./CpfTableViewport";
@@ -44,7 +45,7 @@ export function ToutesFacturesCpf({ lignes, erreur, telecharger }: { lignes: Fac
     {periodeInvalide && <p role="alert" className="text-destructive">La fin de période doit être postérieure ou égale au début.</p>}
     <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold">{visibles.length} / {lignes.length} factures CPF distinctes</p><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={periodeInvalide} onClick={() => telecharger(exporterToutesFacturesCpf(visibles), "controle-toutes-factures-CPF.csv")}><Download className="mr-2 h-4 w-4" />Exporter toutes les factures affichées CSV</Button><Button variant="outline" disabled={periodeInvalide || !visibles.length} onClick={exporterPdf}><FileDown className="mr-2 h-4 w-4" />Télécharger les factures affichées en PDF</Button></div></div>
     <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">{CONSTATS_CPF.map((c) => <p key={c}>{c} : <strong>{visibles.filter((l) => l.constat === c).length}</strong></p>)}</div>
-    <p className="text-sm text-muted-foreground">FACTURE uniquement ; avances et avoirs séparés sous les onglets. Classement par date de facture CRM. Écart = montant facturé CRM − règlement CPF, affiché à titre indicatif. Un numéro retrouvé ne suffit pas à conclure « Conforme ».</p>
+    <p className="text-sm text-muted-foreground">FACTURE uniquement ; avances et avoirs séparés sous les onglets. Classement par date de facture CRM. Écart = montant facturé CRM − règlement CPF, affiché à titre indicatif. Un numéro retrouvé ne suffit pas à conclure « Conforme ». Date de versement : lue dans le rapprochement bancaire, uniquement si le libellé du virement porte le même numéro de dossier et le même numéro de facture.</p>
     {!visibles.length ? <p className="py-3 text-muted-foreground">Aucune facture dans le périmètre et les filtres sélectionnés.</p> : <CpfTableViewport><Table className="min-w-[2600px]">
       <TableHeader><TableRow>{["Destinataire", "Nom/prénom apprenant", "Numéro dossier CPF", "Numéro original facture CPF", "Numéro original facture CRM", "Date facture CRM", "Date d’émission CPF", "Montant facturé CRM", "Montant règlement CPF", "Écart (facturé CRM − réglé CPF)", "Montant réglé CRM", "Dates de règlement CPF / CRM", "Constat / motifs", "Facture CRM"].map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
       <TableBody>{visibles.map((l) => <TableRow key={l.cle}>
@@ -54,7 +55,7 @@ export function ToutesFacturesCpf({ lignes, erreur, telecharger }: { lignes: Fac
         <TableCell className="whitespace-pre font-medium">{l.numeroCpf}</TableCell><TableCell className="whitespace-pre font-medium">{l.numeroCrm || "Non renseigné"}</TableCell>
         <TableCell className="whitespace-nowrap">{l.dateCrm || "Non renseigné"}</TableCell><TableCell className="whitespace-nowrap">{l.dateCpf}</TableCell>
         <TableCell className="whitespace-nowrap">{euro(l.factureCrm)}</TableCell>
-        <TableCell className="whitespace-nowrap">{euro(l.reglementCpf)}</TableCell><EcartCell valeur={ecartFactureCrmReglementCpf(l)} /><TableCell className="whitespace-nowrap">{euro(l.reglementCrm)}</TableCell>
+        <TableCell className="whitespace-nowrap">{euro(l.reglementCpf)}<span className={`block whitespace-pre-line text-xs ${l.versementsBanque?.length ? "font-semibold" : "text-muted-foreground"}`}>{texteVersementBancaire(l.versementsBanque ?? null, l.reglementCpf)}</span></TableCell><EcartCell valeur={ecartFactureCrmReglementCpf(l)} /><TableCell className="whitespace-nowrap">{euro(l.reglementCrm)}</TableCell>
         <TableCell>CPF : {l.dateReglementCpf || "Non disponible"}<span className="block">CRM : {l.dateReglementCrm || "Non disponible / multiple"}</span></TableCell>
         <TableCell className="min-w-64"><strong>{l.constat}</strong><ul className="mt-2 list-disc space-y-1 pl-4 text-sm">{l.motifs.map((m) => <li key={m}>{m}</li>)}</ul></TableCell>
         <TableCell>{l.factureId ? <Button variant="link" className="h-auto whitespace-normal p-0 text-left" asChild><a href={`/?section=comptabilite&onglet=factures&facture=${encodeURIComponent(l.factureId)}`} target="_blank" rel="noopener noreferrer"><ExternalLink className="mr-1 h-4 w-4 shrink-0" />Ouvrir la facture CRM</a></Button> : "Non renseigné"}</TableCell>

@@ -11,6 +11,8 @@ export interface FactureCpfControlee {
   reglementCpf: number | null; factureCpf: number | null; factureCrm: number | null; reglementCrm: number | null;
   statutReglement: string; statutsReglement: string[]; controle: string; constat: ConstatCpf; motifs: string[];
   observations: number; repetitions: number; comparaisons: { base: BaseEcartCpf; signe: number; absolu: number }[];
+  /** Affichage seul, lu dans le rapprochement bancaire. undefined/null = non lu. */
+  versementsBanque?: { date: string; montant: number }[] | null;
 }
 const valeur = (v: number | null | undefined) => v == null || !Number.isFinite(Number(v)) ? null : centimesCpf(Number(v)) / 100;
 const uniques = (ss: string[]) => [...new Set(ss)];

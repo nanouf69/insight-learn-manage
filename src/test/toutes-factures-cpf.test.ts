@@ -104,7 +104,7 @@ describe("quatrième onglet : toutes les factures CPF", () => {
     expect(pdf[0][3]).toBe("0001");
     expect(pdf[0][4]).toBe(" 0001 ");
     expect(pdf[0]).toHaveLength(13);
-    expect(pdf[0][8]).toBe("100,00 EUR");
+    expect(pdf[0][8]).toBe("100,00 EUR\nDate de versement non vérifiée (rapprochement non lu)");
     expect(pdf[0][9]).toBe("0,00 EUR");
     expect(pdf[0][12]).toContain("Écart à vérifier");
     expect(pdf[1][9]).toBe("Non calculable");
@@ -121,5 +121,33 @@ describe("quatrième onglet : toutes les factures CPF", () => {
   it("ne modifie aucune source et ne change pas les trois anciennes projections", () => {
     const fs = [f()], ar = [a([row(), row("0002")])]; const sources = JSON.stringify([fs, ar]); const avant = [comparerCpf(fs, ar, 2026, SIRET_CRM), detaillerFacturationCpf(fs, ar, 2026, SIRET_CRM)];
     controle(fs, ar); expect([comparerCpf(fs, ar, 2026, SIRET_CRM), detaillerFacturationCpf(fs, ar, 2026, SIRET_CRM)]).toEqual(avant); expect(JSON.stringify([fs, ar])).toBe(sources);
+  });
+});
+import { indexerVersementsBancairesCpf, texteVersementBancaire, versementsBancairesFacture } from "@/lib/comptabilite/versementsBancairesCpf";
+describe("date de versement bancaire sous le montant CPF", () => {
+  const tx = (libelle: string, montant = 100, date_operation = "2026-05-20") => ({ libelle, montant, date_operation });
+  const ligne = { dossierCpf: "0045", numeroCpf: "0001" };
+  it("exige dossier et numéro de facture exacts dans le libellé, zéros conservés", () => {
+    const index = indexerVersementsBancairesCpf([tx("CPF 0045 0001"), tx("CPF 45 0001", 100, "2026-01-01"), tx("CPF 0045 1", 100, "2026-01-02"), tx("CPF 0045 acompte-0045", 25, "2026-01-03"), tx("VIR SEPA RECU CPF 0045", 100, "2026-01-04")].map((t) => ({ ...t, libelle: t.libelle.replace(/\b(0045|45)\b/, (d) => `43${d}0000`) })));
+    expect(versementsBancairesFacture({ dossierCpf: "4300450000", numeroCpf: "0001" }, index)).toEqual([{ date: "2026-05-20", montant: 100 }]);
+    expect(versementsBancairesFacture({ dossierCpf: "4300450000", numeroCpf: "0002" }, index)).toEqual([]);
+  });
+  it("une ligne bancaire importée plusieurs fois ne donne qu'une date ; les débits sont ignorés", () => {
+    const index = indexerVersementsBancairesCpf([tx("CPF 431644262626 0001"), tx("CPF 431644262626 0001"), tx("CPF 431644262626 0001", -100, "2026-06-01")]);
+    expect(versementsBancairesFacture({ ...ligne, dossierCpf: "431644262626" }, index)).toHaveLength(1);
+  });
+  it("plusieurs dates sont toutes affichées, sans choix ni cumul ; montant précisé seulement s'il diffère", () => {
+    const vs = [{ date: "2026-05-20", montant: 100 }, { date: "2026-06-02", montant: 40 }];
+    expect(texteVersementBancaire(vs, 100)).toBe("Versé sur le compte le 20/05/2026\nVersé sur le compte le 02/06/2026 (40,00 EUR reçus)");
+  });
+  it("aucune date inventée : non retrouvé et rapprochement non lu restent distincts", () => {
+    expect(texteVersementBancaire([], 100)).toBe("Versement non retrouvé dans le rapprochement");
+    expect(versementsBancairesFacture(ligne, null)).toBeNull();
+    expect(texteVersementBancaire(null, 100)).toContain("non vérifiée");
+  });
+  it("le constat et l'écart ne dépendent pas du versement bancaire", () => {
+    const l = controle()[0];
+    expect({ ...l, versementsBanque: [{ date: "2026-05-20", montant: 1 }] }.constat).toBe(l.constat);
+    expect(lignesTableauToutesFacturesCpfPdf([{ ...l, versementsBanque: [{ date: "2026-05-20", montant: 100 }] }])[0][8]).toBe("100,00 EUR\nVersé sur le compte le 20/05/2026");
   });
 });

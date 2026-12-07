@@ -1,6 +1,7 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { ecartFactureCrmReglementCpf, type FactureCpfControlee } from "./toutesFacturesCpf";
+import { texteVersementBancaire } from "./versementsBancairesCpf";
 
 export interface FiltresToutesFacturesCpfPdf {
   constat: string;
@@ -45,7 +46,7 @@ export function lignesTableauToutesFacturesCpfPdf(lignes: FactureCpfControlee[])
     l.dateCrm || "Non renseigné",
     l.dateCpf,
     euroPdf(l.factureCrm),
-    euroPdf(l.reglementCpf),
+    `${euroPdf(l.reglementCpf)}\n${texteVersementBancaire(l.versementsBanque ?? null, l.reglementCpf)}`,
     ecartPdf(ecartFactureCrmReglementCpf(l)),
     euroPdf(l.reglementCrm),
     `CPF : ${l.dateReglementCpf || "Non disponible"}\nCRM : ${l.dateReglementCrm || "Non disponible / multiple"}`,
@@ -74,8 +75,8 @@ export function telechargerToutesFacturesCpfPdf(lignes: FactureCpfControlee[], f
     columnStyles: {
       0: { cellWidth: 26 }, 1: { cellWidth: 26 }, 2: { cellWidth: 28 }, 3: { cellWidth: 24 },
       4: { cellWidth: 24 }, 5: { cellWidth: 22 }, 6: { cellWidth: 22 }, 7: { cellWidth: 28 },
-      8: { cellWidth: 22 }, 9: { cellWidth: 26 }, 10: { cellWidth: 22 }, 11: { cellWidth: 30 },
-      12: { cellWidth: 96 },
+      8: { cellWidth: 30 }, 9: { cellWidth: 26 }, 10: { cellWidth: 22 }, 11: { cellWidth: 30 },
+      12: { cellWidth: 88 },
     },
     didParseCell: (data) => {
       const texte = String(data.cell.raw ?? "");

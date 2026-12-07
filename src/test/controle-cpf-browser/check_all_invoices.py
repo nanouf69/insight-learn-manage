@@ -26,6 +26,7 @@ async def main():
     if u.path.endswith('/rest/v1/factures_supprimees'):await route.fulfill(json=[]);return
     if u.path.endswith('/rest/v1/apprenants'):await route.fulfill(json=[{'id':'a','nom':'TEST','prenom':'Alice'}]);return
     if u.path.endswith('/rest/v1/facture_paiements'):await route.fulfill(json=[{'id':'p','facture_id':'f-match','montant':100,'date_paiement':'2026-05-16'}]);return
+    if u.path.endswith('/rest/v1/transactions_bancaires'):await route.fulfill(json=[{'id':'t1','libelle':'CPF 000000 000000','montant':100,'date_operation':'2026-05-20'},{'id':'t2','libelle':'CPF 000000 000000','montant':100,'date_operation':'2026-05-20'},{'id':'t3','libelle':'CPF 000001 acompte-000001','montant':25,'date_operation':'2026-05-02'}]);return
     await route.abort()
    await context.route('**/*',transport)
    page=await context.new_page();page.on('pageerror',lambda e:errors.append(str(e)))
@@ -42,6 +43,8 @@ async def main():
    assert await panel.get_by_role('cell',name='Facture CRM manquante',exact=False).count()==335
    assert await panel.get_by_role('cell',name='Facture CRM retrouvée',exact=False).count()==1
    assert await panel.get_by_role('cell',name='Non identifié',exact=True).count()==336
+   assert await panel.get_by_text('Versé sur le compte le 20/05/2026',exact=True).count()==1
+   assert await panel.get_by_text('Versement non retrouvé dans le rapprochement',exact=True).count()==335
    # Chaque colonne atteignable, en-tête fixe, dernière facture accessible.
    headers=panel.get_by_role('columnheader')
    for i in range(await headers.count()):
@@ -73,6 +76,7 @@ async def main():
     assert path.stat().st_size>1000
     reader=PdfReader(str(path));text='\n'.join((p.extract_text() or '') for p in reader.pages)
     assert '000000' in text and '000335' in text and 'Facture CRM manquante' in text
+    assert '20/05/2026' in text.replace('\n','')
     print(f'PDF intégral : {len(reader.pages)} pages, {path.stat().st_size} octets, première et dernière facture présentes.')
    # Constat et périodes : le CSV et le PDF suivent exactement les filtres.
    await page.get_by_label('Constat',exact=True).click();await page.get_by_role('option',name='Facture CRM retrouvée',exact=True).click()
