@@ -1,4 +1,9 @@
 # Roadmap — chantiers ouverts (13/11/2026)
+## Import multiple des documents d’inscription CRM — 07/12/2026
+- [x] Sélection multiple et glisser-déposer, aperçu, proposition prudente et classement manuel de chaque fichier.
+- [x] Enregistrement individuel 10 Mo maximum, succès/échec/reprise sans doublon ni remplacement, progression immédiate et plusieurs fichiers par catégorie ; signature et complétude non fabriquées.
+- [x] 40 tests PASS ; trois parcours CRM fictifs 390/768/1280 avec erreur partielle, reprise, rechargement et non-régression ; typecheck/build OK. Rapport docs/import-documents-multiples-crm-2026-12-07.md.
+- [ ] Publication et essai administrateur réel : non effectués ; aucune donnée réelle modifiée, réseau des parcours navigateur simulé.
 ## Finalisation nouveau parcours administratif — 07/12/2026
 - [x] Contenu pédagogique + 11 tables de progression/examen protégés côté serveur ; sauvegarde hors ligne vérifiée avant persistance, formulaires non bloqués, anciens/EDOF intacts.
 - [x] PNG/JPEG réellement décodés, image non réutilisable entre types de documents, reconnaissance email/anciennes fiches visible sans doublon d’archive, PDF et cases de bienvenue vérifiés.

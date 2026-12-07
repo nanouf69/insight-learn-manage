@@ -25,19 +25,31 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { PhotoCropper } from "./PhotoCropper";
+import { ImportDocumentsMultiples } from "./ImportDocumentsMultiples";
+import { DOCUMENT_CATEGORIES as DOCUMENT_TYPES, choisirDocumentPrincipal } from "@/lib/documentsInscriptionImport";
 
 interface DocumentsInscriptionProps {
   apprenant: any;
 }
 
+interface DocumentFile {
+  id: string;
+  url?: string;
+  fileName?: string;
+  status?: string;
+}
+
 interface DocumentStatus {
   id: string;
+  dbId?: string;
   title: string;
   description: string;
   required: boolean;
   uploaded: boolean;
   url?: string;
   fileName?: string;
+  fileCount?: number;
+  files?: DocumentFile[];
   status?: 'valid' | 'rejected' | 'pending';
   rejectionReason?: string;
   needsValidation?: boolean;
@@ -51,58 +63,6 @@ interface CustomDocument {
   url?: string;
   fileName?: string;
 }
-
-const DOCUMENT_TYPES = [
-  {
-    id: 'piece_identite',
-    title: "Pièce d'identité",
-    description: "Carte d'identité ou passeport en cours de validité",
-    required: true,
-    needsValidation: true,
-  },
-  {
-    id: 'piece_identite_recto',
-    title: "Pièce d'identité — Recto",
-    description: "Face avant de la carte d'identité ou passeport",
-    required: true,
-    needsValidation: true,
-  },
-  {
-    id: 'piece_identite_verso',
-    title: "Pièce d'identité — Verso",
-    description: "Face arrière de la carte d'identité ou passeport",
-    required: true,
-    needsValidation: true,
-  },
-  {
-    id: 'permis_conduire',
-    title: "Permis de conduire",
-    description: "Hors période probatoire",
-    required: true,
-    needsValidation: true,
-  },
-  {
-    id: 'justificatif_domicile',
-    title: "Justificatif de domicile",
-    description: "De moins de 3 mois (facture EDF, eau, téléphone...)",
-    required: true,
-    needsValidation: true,
-  },
-  {
-    id: 'photo_identite',
-    title: "Photo d'identité",
-    description: "⚠️ Fond clair obligatoire (blanc, beige ou bleu) - Uniquement la tête",
-    required: true,
-    needsValidation: false,
-  },
-  {
-    id: 'signature',
-    title: "Signature",
-    description: "Signature manuscrite sur papier blanc",
-    required: true,
-    needsValidation: false,
-  },
-];
 
 const REJECTION_REASONS: Record<string, { value: string; label: string }[]> = {
   piece_identite: [
@@ -154,6 +114,7 @@ export function DocumentsInscription({ apprenant }: DocumentsInscriptionProps) {
   const [selectedReason, setSelectedReason] = useState<string>('');
   const [customReason, setCustomReason] = useState<string>('');
   const [addDocDialog, setAddDocDialog] = useState(false);
+  const [importMultipleOpen, setImportMultipleOpen] = useState(false);
   const [newDocTitle, setNewDocTitle] = useState('');
   const [newDocDescription, setNewDocDescription] = useState('');
   const fileInputRefs = useRef<{ [key: string]: HTMLInputElement | null }>({});
@@ -246,25 +207,31 @@ export function DocumentsInscription({ apprenant }: DocumentsInscriptionProps) {
       const { data: dbDocs, error } = await supabase
         .from('documents_inscription')
         .select('*')
-        .eq('apprenant_id', apprenant.id);
+        .eq('apprenant_id', apprenant.id)
+        .order('created_at', { ascending: false });
 
       if (error) {
         console.error('Error fetching documents:', error);
         return;
       }
 
-      // Map document types with their upload status from database
+      // Une catégorie peut contenir plusieurs fichiers. Une pièce valide prime
+      // sur un ancien refus ; toutes les lignes restent visibles et conservées.
       const updatedDocuments: DocumentStatus[] = DOCUMENT_TYPES.map(docType => {
-        const dbDoc = dbDocs?.find(d => d.type_document === docType.id);
+        const lignesCategorie = dbDocs?.filter(d => d.type_document === docType.id) ?? [];
+        const dbDoc = choisirDocumentPrincipal(lignesCategorie);
         
         if (dbDoc) {
           return {
             ...docType,
+            dbId: dbDoc.id,
             uploaded: true,
             status: dbDoc.statut as 'valid' | 'rejected' | 'pending',
             rejectionReason: dbDoc.motif_refus || undefined,
             url: dbDoc.url,
             fileName: dbDoc.nom_fichier,
+            fileCount: lignesCategorie.length,
+            files: lignesCategorie.map(d => ({ id: d.id, url: d.url, fileName: d.nom_fichier, status: d.statut })),
           };
         }
         return {
@@ -378,7 +345,8 @@ export function DocumentsInscription({ apprenant }: DocumentsInscriptionProps) {
     const doc = isCustom 
       ? customDocuments.find(d => d.id === docId)
       : documents.find(d => d.id === docId);
-    if (!doc?.fileName) return;
+    const rowId = isCustom ? docId : (doc as DocumentStatus | undefined)?.dbId;
+    if (!doc?.fileName || !rowId) return;
 
     try {
       // Delete from storage
@@ -388,19 +356,11 @@ export function DocumentsInscription({ apprenant }: DocumentsInscriptionProps) {
 
       if (storageError) throw storageError;
 
-      // Delete from database
-      if (isCustom) {
-        await supabase
-          .from('documents_inscription')
-          .delete()
-          .eq('id', docId);
-      } else {
-        await supabase
-          .from('documents_inscription')
-          .delete()
-          .eq('apprenant_id', apprenant.id)
-          .eq('type_document', docId);
-      }
+      // Supprimer uniquement la ligne choisie, jamais les autres fichiers de la catégorie.
+      await supabase
+        .from('documents_inscription')
+        .delete()
+        .eq('id', rowId);
 
       toast.success("Document supprimé");
       await fetchDocuments();
@@ -411,7 +371,7 @@ export function DocumentsInscription({ apprenant }: DocumentsInscriptionProps) {
 
   const handleReject = async () => {
     const doc = documents.find(d => d.id === rejectionDialog.docId);
-    if (!doc?.fileName) return;
+    if (!doc?.fileName || !doc.dbId) return;
 
     const reason = selectedReason === 'other' ? customReason : selectedReason;
     if (!reason) {
@@ -427,8 +387,7 @@ export function DocumentsInscription({ apprenant }: DocumentsInscriptionProps) {
           statut: 'rejected',
           motif_refus: reason,
         })
-        .eq('apprenant_id', apprenant.id)
-        .eq('type_document', rejectionDialog.docId);
+        .eq('id', doc.dbId);
 
       toast.success(`Document refusé : ${reason}`);
       setRejectionDialog({ open: false, docId: '', docTitle: '' });
@@ -590,9 +549,15 @@ export function DocumentsInscription({ apprenant }: DocumentsInscriptionProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <FileCheck className="w-5 h-5" />
-          Documents pour Inscription
+        <CardTitle className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <span className="flex items-center gap-2">
+            <FileCheck className="w-5 h-5" />
+            Documents pour Inscription
+          </span>
+          <Button type="button" variant="outline" size="sm" onClick={() => setImportMultipleOpen(true)}>
+            <Upload className="w-4 h-4 mr-2" />
+            Importer plusieurs documents
+          </Button>
         </CardTitle>
       </CardHeader>
       <CardContent>
@@ -647,7 +612,7 @@ export function DocumentsInscription({ apprenant }: DocumentsInscriptionProps) {
         </div>
 
         {/* Bouton télécharger le document de bienvenue */}
-        <div className="mb-4 p-4 border border-blue-200 rounded-lg bg-blue-50 flex items-center justify-between">
+        <div className="mb-4 p-4 border border-blue-200 rounded-lg bg-blue-50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h4 className="font-medium text-sm">Document de bienvenue</h4>
             <p className="text-xs text-muted-foreground">Récapitulatif d'inscription généré depuis les données de l'apprenant</p>
@@ -682,7 +647,7 @@ export function DocumentsInscription({ apprenant }: DocumentsInscriptionProps) {
           {documents.map((doc) => (
             <div key={doc.id}>
               <div 
-                className={`flex items-center justify-between p-4 border rounded-lg transition-colors ${
+                className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 border rounded-lg transition-colors ${
                   doc.status === 'rejected' 
                     ? 'bg-destructive/10 border-destructive/30' 
                     : doc.status === 'valid' 
@@ -690,8 +655,8 @@ export function DocumentsInscription({ apprenant }: DocumentsInscriptionProps) {
                       : 'bg-muted/30'
                 }`}
               >
-                <div className="flex items-center gap-4">
-                  <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
+                <div className="flex items-start sm:items-center gap-4 min-w-0">
+                  <div className={`w-10 h-10 shrink-0 rounded-lg flex items-center justify-center ${
                     doc.status === 'rejected'
                       ? 'bg-destructive/20'
                       : doc.status === 'valid' 
@@ -706,9 +671,9 @@ export function DocumentsInscription({ apprenant }: DocumentsInscriptionProps) {
                       <XCircle className="w-5 h-5 text-muted-foreground" />
                     )}
                   </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h4 className={`font-medium ${doc.status === 'rejected' ? 'text-destructive' : ''}`}>
+                  <div className="min-w-0">
+                    <div className="flex items-center flex-wrap gap-2">
+                      <h4 className={`font-medium break-words ${doc.status === 'rejected' ? 'text-destructive' : ''}`}>
                         {doc.title}
                       </h4>
                       {doc.required && !doc.uploaded && (
@@ -718,6 +683,19 @@ export function DocumentsInscription({ apprenant }: DocumentsInscriptionProps) {
                     <p className={`text-sm ${doc.status === 'rejected' ? 'text-destructive/70' : 'text-muted-foreground'}`}>
                       {doc.description}
                     </p>
+                    {(doc.fileCount ?? 0) > 1 && (
+                      <div className="mt-2 space-y-1">
+                        <Badge variant="secondary">{doc.fileCount} fichiers conservés</Badge>
+                        <div className="flex flex-wrap gap-1">
+                          {doc.files?.map(file => (
+                            <Button key={file.id} type="button" variant="ghost" size="sm" className="h-7 max-w-full" onClick={() => file.url && openDocument(file.url)} title={file.fileName}>
+                              <Eye className="w-3 h-3 mr-1 shrink-0" />
+                              <span className="truncate max-w-52">{file.fileName}</span>
+                            </Button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                     {doc.status === 'rejected' && doc.rejectionReason && (
                       <p className="text-base text-destructive font-bold mt-2 flex items-center gap-2">
                         <Ban className="w-4 h-4" />
@@ -726,7 +704,7 @@ export function DocumentsInscription({ apprenant }: DocumentsInscriptionProps) {
                     )}
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center justify-end flex-wrap gap-2">
                   {/* Hidden file input */}
                   <input
                     type="file"
@@ -779,21 +757,28 @@ export function DocumentsInscription({ apprenant }: DocumentsInscriptionProps) {
                       >
                         <Trash2 className="w-4 h-4" />
                       </Button>
-                      <Button 
-                        variant="outline" 
-                        size="sm"
-                        onClick={() => handleFileSelect(doc.id)}
-                        disabled={uploadingId === doc.id}
-                      >
-                        {uploadingId === doc.id ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <>
-                            <Upload className="w-4 h-4 mr-2" />
-                            Remplacer
-                          </>
-                        )}
-                      </Button>
+                      {(doc.fileCount ?? 0) > 1 ? (
+                        <Button variant="outline" size="sm" onClick={() => setImportMultipleOpen(true)}>
+                          <Plus className="w-4 h-4 mr-2" />
+                          Ajouter
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleFileSelect(doc.id)}
+                          disabled={uploadingId === doc.id}
+                        >
+                          {uploadingId === doc.id ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <>
+                              <Upload className="w-4 h-4 mr-2" />
+                              Remplacer
+                            </>
+                          )}
+                        </Button>
+                      )}
                     </>
                   ) : (
                     <Button 
@@ -913,10 +898,10 @@ export function DocumentsInscription({ apprenant }: DocumentsInscriptionProps) {
           {customDocuments.map((doc) => (
             <div 
               key={doc.id}
-              className="flex items-center justify-between p-4 border rounded-lg bg-blue-50 border-blue-200"
+              className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 border rounded-lg bg-blue-50 border-blue-200"
             >
-              <div className="flex items-center gap-4">
-                <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-blue-100">
+              <div className="flex items-start sm:items-center gap-4 min-w-0">
+                <div className="w-10 h-10 shrink-0 rounded-lg flex items-center justify-center bg-blue-100">
                   <CheckCircle2 className="w-5 h-5 text-blue-600" />
                 </div>
                 <div>
@@ -924,7 +909,7 @@ export function DocumentsInscription({ apprenant }: DocumentsInscriptionProps) {
                   <p className="text-sm text-muted-foreground">{doc.description}</p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center justify-end flex-wrap gap-2">
                 <Badge variant="outline" className="text-blue-600 border-blue-600">
                   <CheckCircle2 className="w-3 h-3 mr-1" />
                   Reçu
@@ -1173,6 +1158,13 @@ export function DocumentsInscription({ apprenant }: DocumentsInscriptionProps) {
         </Dialog>
 
       </CardContent>
+
+      <ImportDocumentsMultiples
+        open={importMultipleOpen}
+        onOpenChange={setImportMultipleOpen}
+        apprenantId={apprenant.id}
+        onDocumentEnregistre={fetchDocuments}
+      />
 
       {/* Photo Cropper Dialog - en dehors du Card pour éviter les problèmes de z-index */}
       <PhotoCropper
