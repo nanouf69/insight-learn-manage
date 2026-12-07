@@ -46,14 +46,14 @@ export function ToutesFacturesCpf({ lignes, erreur, telecharger }: { lignes: Fac
     <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">{CONSTATS_CPF.map((c) => <p key={c}>{c} : <strong>{visibles.filter((l) => l.constat === c).length}</strong></p>)}</div>
     <p className="text-sm text-muted-foreground">FACTURE uniquement ; avances et avoirs séparés sous les onglets. Classement par date de facture CRM. Écart = montant facturé CRM − règlement CPF, affiché à titre indicatif. Un numéro retrouvé ne suffit pas à conclure « Conforme ».</p>
     {!visibles.length ? <p className="py-3 text-muted-foreground">Aucune facture dans le périmètre et les filtres sélectionnés.</p> : <CpfTableViewport><Table className="min-w-[2600px]">
-      <TableHeader><TableRow>{["Destinataire", "Nom/prénom apprenant", "Numéro dossier CPF", "Numéro original facture CPF", "Numéro original facture CRM", "Date facture CRM", "Date d’émission CPF", "Statut règlement", "Montant règlement CPF", "Écart (facturé CRM − réglé CPF)", "Montant réglé CRM", "Dates de règlement CPF / CRM", "Constat / motifs", "Facture CRM"].map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
+      <TableHeader><TableRow>{["Destinataire", "Nom/prénom apprenant", "Numéro dossier CPF", "Numéro original facture CPF", "Numéro original facture CRM", "Date facture CRM", "Date d’émission CPF", "Montant facturé CRM", "Montant règlement CPF", "Écart (facturé CRM − réglé CPF)", "Montant réglé CRM", "Dates de règlement CPF / CRM", "Constat / motifs", "Facture CRM"].map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
       <TableBody>{visibles.map((l) => <TableRow key={l.cle}>
         <TableCell className="min-w-48 whitespace-pre-wrap">{l.destinataire || "Non renseigné"}{!l.destinataire && <span className="block text-xs text-muted-foreground">Périmètre Caisse des Dépôts ; destinataire absent de l’export.</span>}</TableCell>
         <TableCell>{l.nom || l.prenom ? `${l.prenom} ${l.nom}`.trim() : "Non identifié"}</TableCell>
         <TableCell className="whitespace-pre">CPF : {l.dossierCpf}<span className="block">CRM : {l.dossierCrm || "Non renseigné"}</span></TableCell>
         <TableCell className="whitespace-pre font-medium">{l.numeroCpf}</TableCell><TableCell className="whitespace-pre font-medium">{l.numeroCrm || "Non renseigné"}</TableCell>
         <TableCell className="whitespace-nowrap">{l.dateCrm || "Non renseigné"}</TableCell><TableCell className="whitespace-nowrap">{l.dateCpf}</TableCell>
-        <TableCell>{l.statutReglement || "Non renseigné"}<span className="block text-xs text-muted-foreground">En contrôle : {l.controle || "Non renseigné"}</span></TableCell>
+        <TableCell className="whitespace-nowrap">{euro(l.factureCrm)}</TableCell>
         <TableCell className="whitespace-nowrap">{euro(l.reglementCpf)}</TableCell><EcartCell valeur={ecartFactureCrmReglementCpf(l)} /><TableCell className="whitespace-nowrap">{euro(l.reglementCrm)}</TableCell>
         <TableCell>CPF : {l.dateReglementCpf || "Non disponible"}<span className="block">CRM : {l.dateReglementCrm || "Non disponible / multiple"}</span></TableCell>
         <TableCell className="min-w-64"><strong>{l.constat}</strong><ul className="mt-2 list-disc space-y-1 pl-4 text-sm">{l.motifs.map((m) => <li key={m}>{m}</li>)}</ul></TableCell>
