@@ -46,7 +46,8 @@ Deno.serve(async (req) => {
     }
 
     const safeFile = (fileName || `${numDevis}.pdf`).replace(/[^a-zA-Z0-9._-]/g, "_");
-    const storagePath = `public/${numDevis}_${safeFile}`;
+    // Chaque dépôt garde son propre fichier : un numéro identique ne doit jamais écraser un original.
+    const storagePath = `public/${numDevis}_${crypto.randomUUID()}_${safeFile}`;
     let pdfBytes: Uint8Array = base64ToBytes(pdfBase64);
     let pdfSigneBase64: string | null = null;
     if (hasSigned) {
@@ -66,23 +67,29 @@ Deno.serve(async (req) => {
     for (let attempt = 0; attempt < 3 && !uploadOk; attempt++) {
       const { error: uploadErr } = await supabase.storage
         .from("devis")
-        .upload(storagePath, pdfBytes, { contentType: "application/pdf", upsert: true });
+        .upload(storagePath, pdfBytes, { contentType: "application/pdf", upsert: false });
       if (!uploadErr) uploadOk = true;
       else console.error(`Upload error (essai ${attempt + 1}):`, uploadErr);
     }
 
     const { data: urlData } = supabase.storage.from("devis").getPublicUrl(storagePath);
     const fichierUrl = uploadOk ? (urlData?.publicUrl || "") : "";
+    if (!uploadOk || !fichierUrl) {
+      return new Response(JSON.stringify({ error: "Le PDF n'a pas été enregistré ; aucune fiche n'a été créée." }), {
+        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
 
     // ── Apprenant : trouver ou créer ──
-    const { data: matched } = await supabase
+    const { data: matched, error: matchError } = await supabase
       .from("apprenants")
       .select("id")
       .ilike("nom", String(nom).trim())
       .ilike("prenom", String(prenom).trim())
       .limit(1)
       .maybeSingle();
+    if (matchError) throw new Error(`Lecture de la fiche apprenant impossible : ${matchError.message}`);
 
     let apprenantId: string | null = matched?.id ?? null;
 
@@ -110,13 +117,15 @@ Deno.serve(async (req) => {
         } as any)
         .select("id")
         .single();
-      if (insErr) console.error("Apprenant insert error:", insErr);
+      if (insErr) throw new Error(`Fiche apprenant non enregistrée : ${insErr.message}`);
       apprenantId = newApp?.id ?? null;
+      if (!apprenantId) throw new Error("Fiche apprenant non enregistrée : identifiant absent.");
     }
 
     // ── devis_envois ──
+    let devisId: string | null = null;
     if (apprenantId) {
-      const { data: devisRow } = await supabase.from("devis_envois").insert({
+      const { data: devisRow, error: devisError } = await supabase.from("devis_envois").insert({
         apprenant_id: apprenantId,
         modele: "devis_personnel",
         montant: `${formation.prix} €`,
@@ -126,6 +135,8 @@ Deno.serve(async (req) => {
         signed_at: hasSigned ? new Date().toISOString() : null,
         statut: hasSigned ? "signe" : "telecharge",
       } as any).select("id").single();
+      if (devisError || !devisRow?.id) throw new Error(`Devis non enregistré : ${devisError?.message || "identifiant absent"}`);
+      devisId = devisRow.id;
 
       // ── enrichit la trace Formulaires créée automatiquement (trigger) ──
       if (devisRow?.id) {
@@ -299,7 +310,7 @@ Deno.serve(async (req) => {
     }
 
     return new Response(
-      JSON.stringify({ success: true, apprenantId, fichierUrl, pdfSigneBase64 }),
+      JSON.stringify({ success: true, apprenantId, devisId, fichierUrl, pdfSigneBase64 }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (e: any) {

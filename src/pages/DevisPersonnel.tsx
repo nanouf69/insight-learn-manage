@@ -19,6 +19,7 @@ import { sendAdminNotification } from "@/lib/sendAdminNotification";
 import { buildCanonicalDevisPDF } from "@/lib/pdf/devis-canonical";
 import { dureeDevisElearning } from "@/lib/devisDureesElearning";
 import { devisAvecProgramme } from "@/lib/pdf/devisAvecProgramme";
+import { enregistrerDevisPersonnel } from "@/lib/devisPersonnelPersistence";
 
 /* ─── HELPER: parse "Du 12 au 25 janvier 2026" / "Du 26 octobre au 16 novembre 2026" ─── */
 const FR_MONTHS: Record<string, number> = {
@@ -398,11 +399,8 @@ export default function DevisPersonnel() {
       );
       if (!programmeInclus) toast.warning("Le programme et le calendrier n'ont pas pu être ajoutés au devis.");
       let devisFinal: Blob = devisComplet;
-      setGenerated(true);
-      toast.success(opts.sendEmail ? "Envoi du devis par email..." : "Votre devis a été téléchargé !");
-      setTimeout(() => ribRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 300);
+      setGenerated(false);
 
-      // ── Notify admin (email + alerte système) — fire & forget ──
       const reponsesCritiques = [
         q1PerduPoints === "oui" && "A perdu tous ses points",
         q2CondamneSansPermis === "oui" && "Condamné conduite sans permis",
@@ -410,6 +408,48 @@ export default function DevisPersonnel() {
         q4Condamne6Mois === "oui" && "Condamné +6 mois ferme",
       ].filter(Boolean);
 
+      // Le téléchargement et le message de réussite attendent la preuve d'enregistrement complet.
+      try {
+        const pdfArrayBuffer = await devisComplet.arrayBuffer();
+        let binary = "";
+        const bytes = new Uint8Array(pdfArrayBuffer);
+        const chunk = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunk) {
+          binary += String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + chunk)) as any);
+        }
+        const pdfBase64 = btoa(binary);
+
+        const res = await enregistrerDevisPersonnel(
+          import.meta.env.VITE_SUPABASE_URL,
+          import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+          {
+            civilite, prenom, nom, email, telephone,
+            adresse, codePostal, ville, dateNaissance,
+            numDevis, dateToday, fileName, hasSigned,
+            typeFinancement, financeurNom, financeurSiret,
+            formation: {
+              id: formation.id, label: formation.label, prix: formation.prix, type: formation.type,
+            },
+            dateDebutSouhaitee, creneauSouhaite,
+            reponsesCritiques,
+            pdfBase64,
+          },
+        );
+        // Devis signé : version avec signature + tampon FTRANSPORT posés par le serveur.
+        if (res.pdfSigneBase64) {
+          const raw = atob(res.pdfSigneBase64);
+          const out = new Uint8Array(raw.length);
+          for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+          devisFinal = new Blob([out], { type: "application/pdf" });
+        }
+      } catch (saveErr) {
+        const message = saveErr instanceof Error ? saveErr.message : "Serveur indisponible";
+        console.error("Enregistrement du devis non confirmé:", saveErr);
+        toast.error(`Enregistrement non confirmé : ${message} Aucun message de réussite ne sera affiché sans preuve.`);
+        return;
+      }
+
+      // Notification seulement après confirmation de la fiche, du devis et du PDF.
       sendAdminNotification({
         type_document: "Devis personnel téléchargé",
         nom,
@@ -426,57 +466,14 @@ export default function DevisPersonnel() {
         },
       });
 
-      // ── Persistance serveur (apprenant + devis + session + alerte) via edge function (service_role) ──
-      try {
-        const pdfBlob = devisComplet;
-        const pdfArrayBuffer = await pdfBlob.arrayBuffer();
-        // Convert to base64
-        let binary = "";
-        const bytes = new Uint8Array(pdfArrayBuffer);
-        const chunk = 0x8000;
-        for (let i = 0; i < bytes.length; i += chunk) {
-          binary += String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + chunk)) as any);
-        }
-        const pdfBase64 = btoa(binary);
-
-        const baseUrl = import.meta.env.VITE_SUPABASE_URL;
-        const apikey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-        const resp = await fetch(`${baseUrl}/functions/v1/submit-devis-personnel`, {
-          method: "POST",
-          headers: { apikey, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            civilite, prenom, nom, email, telephone,
-            adresse, codePostal, ville, dateNaissance,
-            numDevis, dateToday, fileName, hasSigned,
-            typeFinancement, financeurNom, financeurSiret,
-            formation: {
-              id: formation.id, label: formation.label, prix: formation.prix, type: formation.type,
-            },
-            dateDebutSouhaitee, creneauSouhaite,
-            reponsesCritiques,
-            pdfBase64,
-          }),
-        });
-        if (!resp.ok) {
-          console.error("submit-devis-personnel failed:", resp.status, await resp.text());
-        } else {
-          // Devis signé : version avec signature + tampon FTRANSPORT posés par le serveur.
-          const res = await resp.json().catch(() => null);
-          if (res?.pdfSigneBase64) {
-            const raw = atob(res.pdfSigneBase64);
-            const out = new Uint8Array(raw.length);
-            for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
-            devisFinal = new Blob([out], { type: "application/pdf" });
-          }
-        }
-      } catch (saveErr) {
-        console.warn("Auto-save devis (edge) failed (non-blocking):", saveErr);
-      }
       if (!opts.sendEmail) {
         const url = URL.createObjectURL(devisFinal);
         const a = document.createElement("a"); a.href = url; a.download = fileName; a.click();
         setTimeout(() => URL.revokeObjectURL(url), 10000);
       }
+      setGenerated(true);
+      toast.success(opts.sendEmail ? "Devis enregistré. Envoi par email..." : "Devis et fiche apprenant enregistrés. Votre PDF est téléchargé.");
+      setTimeout(() => ribRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 300);
 
       // ── Envoi par email (client + copie contact@ftransport.fr) ──
       if (opts.sendEmail) {
