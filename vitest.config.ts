@@ -13,6 +13,6 @@ export default defineConfig({
     poolOptions: { forks: { execArgv: ["--require", path.resolve(__dirname, "./src/test/canvas-absent.cjs")] } },
   },
   resolve: {
-    alias: { "@": path.resolve(__dirname, "./src") },
+    alias: { "@": path.resolve(__dirname, "./src"), "npm:jpeg-js@0.4.4": "jpeg-js" },
   },
 });
