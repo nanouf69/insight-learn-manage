@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import Papa from "papaparse";
 import { COLONNES_CPF, SIRET_CRM, comparerCpf, type ArchiveCpf, type FactureControleCpf } from "@/lib/comptabilite/controleCpf";
 import { detaillerFacturationCpf } from "@/lib/comptabilite/ecartsFacturationCpf";
-import { controlerToutesFacturesCpf, exporterToutesFacturesCpf, filtrerToutesFacturesCpf } from "@/lib/comptabilite/toutesFacturesCpf";
-import { lignesTableauToutesFacturesCpfPdf } from "@/lib/comptabilite/toutesFacturesCpfPdf";
+import { controlerToutesFacturesCpf, ecartFactureCrmReglementCpf, exporterToutesFacturesCpf, filtrerToutesFacturesCpf, trierFacturesCpfParDateCrm } from "@/lib/comptabilite/toutesFacturesCpf";
+import { ecartPdf, lignesTableauToutesFacturesCpfPdf } from "@/lib/comptabilite/toutesFacturesCpfPdf";
 
 const f = (p: Partial<FactureControleCpf> = {}): FactureControleCpf => ({ id: "f1", numero: "0001", client_nom: "Caisse des Dépôts et Consignations", type_financement: null, siretEmetteur: SIRET_CRM, date_emission: "2026-05-15", montant_ttc: 100, montantRegle: 100, dateReglementCrm: "2026-05-16", dossierCpf: "0045", apprenant_id: "eleve", nom: "TEST", prenom: "Alice", ...p });
 const row = (numero = "0001", type = "FACTURE", montant = "100,00", dossier = "0045") => `${dossier};${numero};${type};15/05/2026;${montant};Versé;16/05/2026;N`;
@@ -103,12 +103,20 @@ describe("quatrième onglet : toutes les factures CPF", () => {
     expect(pdf).toHaveLength(2);
     expect(pdf[0][3]).toBe("0001");
     expect(pdf[0][4]).toBe(" 0001 ");
-    expect(pdf[0][7]).toBe("100,00 EUR");
+    expect(pdf[0]).toHaveLength(13);
     expect(pdf[0][8]).toBe("100,00 EUR");
-    expect(pdf[0][9]).toBe("Non disponible");
-    expect(pdf[0][13]).toContain("Écart à vérifier");
-    expect(pdf[0][14]).toBe("f1");
+    expect(pdf[0][9]).toBe("0,00 EUR");
+    expect(pdf[0][12]).toContain("Écart à vérifier");
+    expect(pdf[1][9]).toBe("Non calculable");
     expect(pdf[1][1]).toBe("Non identifié");
+  });
+  it("écart facturé CRM − réglé CPF signé, et tri par date de facture CRM", () => {
+    expect(ecartFactureCrmReglementCpf({ factureCrm: 2960, reglementCpf: 2000.1 })).toBe(959.9);
+    expect(ecartFactureCrmReglementCpf({ factureCrm: 100, reglementCpf: 150 })).toBe(-50);
+    expect(ecartFactureCrmReglementCpf({ factureCrm: null, reglementCpf: 150 })).toBeNull();
+    expect(ecartPdf(959.9)).toBe("+959,90 EUR"); expect(ecartPdf(-50)).toBe("-50,00 EUR");
+    const tri = trierFacturesCpfParDateCrm([{ dateCrm: "", dateCpf: "2026-01-01" }, { dateCrm: "2026-03-02", dateCpf: "2026-03-02" }, { dateCrm: "2026-01-15", dateCpf: "2026-02-01" }]);
+    expect(tri.map((l) => l.dateCrm)).toEqual(["2026-01-15", "2026-03-02", ""]);
   });
   it("ne modifie aucune source et ne change pas les trois anciennes projections", () => {
     const fs = [f()], ar = [a([row(), row("0002")])]; const sources = JSON.stringify([fs, ar]); const avant = [comparerCpf(fs, ar, 2026, SIRET_CRM), detaillerFacturationCpf(fs, ar, 2026, SIRET_CRM)];

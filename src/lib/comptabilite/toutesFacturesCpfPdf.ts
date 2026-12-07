@@ -1,6 +1,6 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import type { FactureCpfControlee } from "./toutesFacturesCpf";
+import { ecartFactureCrmReglementCpf, type FactureCpfControlee } from "./toutesFacturesCpf";
 
 export interface FiltresToutesFacturesCpfPdf {
   constat: string;
@@ -15,21 +15,24 @@ export const ENTETES_TOUTES_FACTURES_CPF_PDF = [
   "Numéro dossier CPF / CRM",
   "Numéro original facture CPF",
   "Numéro original facture CRM",
-  "Dates d’émission CPF / CRM",
-  "Type / statut règlement",
+  "Date facture CRM",
+  "Date d’émission CPF",
+  "Statut règlement",
   "Montant règlement CPF",
-  "Montant facturé CRM",
-  "Montant facturé CPF",
+  "Écart (facturé CRM − réglé CPF)",
   "Montant réglé CRM",
   "Dates de règlement CPF / CRM",
-  "Écart comparable CRM − CPF",
   "Constat / motifs",
-  "ID facture CRM",
 ];
+export const COLONNE_ECART_PDF = 9;
 
 const euroPdf = (valeur: number | null) => valeur === null
   ? "Non disponible"
   : `${valeur.toFixed(2).replace(".", ",")} EUR`;
+
+export const ecartPdf = (valeur: number | null) => valeur === null
+  ? "Non calculable"
+  : `${valeur > 0 ? "+" : valeur < 0 ? "-" : ""}${euroPdf(Math.abs(valeur))}`;
 
 /** Projection d'affichage uniquement : les valeurs et identifiants sources restent inchangés. */
 export function lignesTableauToutesFacturesCpfPdf(lignes: FactureCpfControlee[]): string[][] {
@@ -39,18 +42,14 @@ export function lignesTableauToutesFacturesCpfPdf(lignes: FactureCpfControlee[])
     `CPF : ${l.dossierCpf}\nCRM : ${l.dossierCrm || "Non renseigné"}`,
     l.numeroCpf,
     l.numeroCrm || "Non renseigné",
-    `CPF : ${l.dateCpf}\nCRM : ${l.dateCrm || "Non renseigné"}`,
-    `FACTURE\n${l.statutReglement || "Non renseigné"}\nEn contrôle : ${l.controle || "Non renseigné"}`,
+    l.dateCrm || "Non renseigné",
+    l.dateCpf,
+    `${l.statutReglement || "Non renseigné"}\nEn contrôle : ${l.controle || "Non renseigné"}`,
     euroPdf(l.reglementCpf),
-    euroPdf(l.factureCrm),
-    euroPdf(l.factureCpf),
+    ecartPdf(ecartFactureCrmReglementCpf(l)),
     euroPdf(l.reglementCrm),
     `CPF : ${l.dateReglementCpf || "Non disponible"}\nCRM : ${l.dateReglementCrm || "Non disponible / multiple"}`,
-    l.comparaisons.length
-      ? l.comparaisons.map((c) => `${c.base === "FACTURATION" ? "Facturation" : "Règlements"} : ${c.signe > 0 ? "+" : ""}${euroPdf(c.signe)}\nAbsolu : ${euroPdf(c.absolu)}`).join("\n")
-      : "Non comparable",
     `${l.constat}\n${l.motifs.map((m) => `• ${m}`).join("\n")}`,
-    l.factureId || "Non renseigné",
   ]);
 }
 
@@ -62,7 +61,7 @@ export function telechargerToutesFacturesCpfPdf(lignes: FactureCpfControlee[], f
   const filtresTexte = `Constat : ${filtres.constat || "Tous les constats"} ; statut règlement : ${filtres.statut || "Tous les statuts"} ; émission CPF : ${periode}.`;
   const titre = "FTRANSPORT — Contrôle de toutes les factures CPF";
   const sousTitre = `${lignes.length} facture${lignes.length > 1 ? "s" : ""} CPF distincte${lignes.length > 1 ? "s" : ""} affichée${lignes.length > 1 ? "s" : ""} — FACTURE uniquement.`;
-  const note = "Montants facturés et règlements distincts. Un numéro retrouvé ne suffit pas à conclure « Conforme ».";
+  const note = "Classement par date de facture CRM. Écart = montant facturé CRM − règlement CPF (affichage seul). Un numéro retrouvé ne suffit pas à conclure « Conforme ».";
 
   autoTable(doc, {
     head: [ENTETES_TOUTES_FACTURES_CPF_PDF],
@@ -73,10 +72,16 @@ export function telechargerToutesFacturesCpfPdf(lignes: FactureCpfControlee[], f
     headStyles: { fillColor: [13, 37, 64], textColor: 255, fontStyle: "bold" },
     alternateRowStyles: { fillColor: [246, 248, 251] },
     columnStyles: {
-      0: { cellWidth: 24 }, 1: { cellWidth: 24 }, 2: { cellWidth: 26 }, 3: { cellWidth: 22 },
-      4: { cellWidth: 22 }, 5: { cellWidth: 28 }, 6: { cellWidth: 26 }, 7: { cellWidth: 20 },
-      8: { cellWidth: 20 }, 9: { cellWidth: 20 }, 10: { cellWidth: 20 }, 11: { cellWidth: 27 },
-      12: { cellWidth: 25 }, 13: { cellWidth: 64 }, 14: { cellWidth: 28 },
+      0: { cellWidth: 26 }, 1: { cellWidth: 26 }, 2: { cellWidth: 28 }, 3: { cellWidth: 24 },
+      4: { cellWidth: 24 }, 5: { cellWidth: 22 }, 6: { cellWidth: 22 }, 7: { cellWidth: 28 },
+      8: { cellWidth: 22 }, 9: { cellWidth: 26 }, 10: { cellWidth: 22 }, 11: { cellWidth: 30 },
+      12: { cellWidth: 96 },
+    },
+    didParseCell: (data) => {
+      const texte = String(data.cell.raw ?? "");
+      if (data.section === "body" && data.column.index === COLONNE_ECART_PDF && /^[+-]/.test(texte)) {
+        data.cell.styles.textColor = [200, 0, 0]; data.cell.styles.fontStyle = "bold";
+      }
     },
     rowPageBreak: "avoid",
     margin: { left: 12, right: 12, top: 38, bottom: 14 },

@@ -87,6 +87,17 @@ export function controlerToutesFacturesCpf(factures: FactureControleCpf[], archi
   });
 }
 
+/** Affichage seul : facturé CRM − règlement CPF, en centimes entiers ; n'entre dans aucun constat ni motif. */
+export function ecartFactureCrmReglementCpf(l: Pick<FactureCpfControlee, "factureCrm" | "reglementCpf">): number | null {
+  return l.factureCrm === null || l.reglementCpf === null ? null : (centimesCpf(l.factureCrm) - centimesCpf(l.reglementCpf)) / 100;
+}
+
+/** Ordre chronologique de la date de facture CRM ; sans date CRM : en fin, par date d'émission CPF. */
+export function trierFacturesCpfParDateCrm<T extends Pick<FactureCpfControlee, "dateCrm" | "dateCpf">>(lignes: T[]): T[] {
+  return lignes.map((l, i) => ({ l, i })).sort((a, b) =>
+    (a.l.dateCrm ? 0 : 1) - (b.l.dateCrm ? 0 : 1) || (a.l.dateCrm || a.l.dateCpf).localeCompare(b.l.dateCrm || b.l.dateCpf) || a.i - b.i).map((x) => x.l);
+}
+
 export function filtrerToutesFacturesCpf(lignes: FactureCpfControlee[], filtres: { constat: string; statut: string; debut: string; fin: string }) {
   return lignes.filter((l) => (!filtres.constat || l.constat === filtres.constat) && (!filtres.statut || l.statutsReglement.includes(filtres.statut)) && l.datesCpf.some((d) => (!filtres.debut || d >= filtres.debut) && (!filtres.fin || d <= filtres.fin)));
 }
