@@ -136,7 +136,10 @@ async def main():
    await page.get_by_text('Client facturé à vérifier — hors comparaison (1)',exact=True).click()
    await page.get_by_text('AMBIGU · 2026-02-01 · CDC',exact=False).wait_for()
    await page.get_by_role('tabpanel').get_by_text('Numéro dossier CPF CRM absent',exact=False).wait_for()
-   assert await page.get_by_role('tabpanel').get_by_text('Non comparable',exact=True).count()==387
+   assert await page.get_by_role('tabpanel').get_by_text('Non comparable',exact=True).count()==0
+   assert await page.get_by_role('tabpanel').get_by_role('columnheader',name='Écart (facturé CRM − réglé CPF)',exact=True).count()==1
+   assert await page.get_by_role('tabpanel').get_by_role('columnheader',name='Date facture CRM',exact=True).count()==1
+   assert await page.get_by_role('tabpanel').get_by_role('columnheader',name='Facturé CPF',exact=True).count()==0
    assert await page.get_by_role('tabpanel').get_by_text('Facturé CRM − facturé CPF · 0 comparaisons',exact=True).count()==1
    assert await page.get_by_role('tabpanel').get_by_text('Réglé CRM − réglé CPF · 0 comparaisons',exact=True).count()==1
    await expect(page.get_by_role('tabpanel').get_by_role('columnheader',name='Destinataire',exact=True)).to_be_visible()
