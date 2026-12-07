@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   IMPORT_DOCUMENT_MAX_BYTES,
+  appliquerDispenseRectoVerso,
   choisirDocumentPrincipal,
   empreinteSha256,
   nomFichierImportMultiple,
@@ -45,5 +46,18 @@ describe('import multiple des documents d’inscription', () => {
     const recent = { id: 'valide', statut: 'valid', created_at: '2026-01-02' };
     expect(choisirDocumentPrincipal([ancien, recent])?.id).toBe('valide');
     expect(choisirDocumentPrincipal([recent, ancien])?.id).toBe('valide');
+  });
+
+  it('dispense recto et verso seulement si la pièce d’identité complète est valide', () => {
+    const base = (statut: string, uploaded: boolean) => [
+      { id: 'piece_identite', required: true, uploaded, status: statut },
+      { id: 'piece_identite_recto', required: true, uploaded: false, status: 'pending' },
+      { id: 'piece_identite_verso', required: true, uploaded: false, status: 'pending' },
+      { id: 'permis_conduire', required: true, uploaded: false, status: 'pending' },
+    ];
+    const requis = (docs: { id: string; required: boolean }[]) => docs.filter(d => d.required).map(d => d.id);
+    expect(requis(appliquerDispenseRectoVerso(base('valid', true)))).toEqual(['piece_identite', 'permis_conduire']);
+    expect(requis(appliquerDispenseRectoVerso(base('rejected', true)))).toHaveLength(4);
+    expect(requis(appliquerDispenseRectoVerso(base('pending', false)))).toHaveLength(4);
   });
 });

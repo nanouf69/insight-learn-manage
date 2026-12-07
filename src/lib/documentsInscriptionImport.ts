@@ -81,3 +81,10 @@ export async function empreinteSha256(blob: Blob): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', await bytesDuFichier(blob));
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
+
+/** Une pièce d'identité complète valide dispense du recto et du verso séparés (affichage/compteur seulement). */
+export function appliquerDispenseRectoVerso<T extends { id: string; required: boolean; uploaded: boolean; status: string }>(docs: T[]): T[] {
+  const entiere = docs.find(d => d.id === 'piece_identite');
+  if (!(entiere?.uploaded && entiere.status === 'valid')) return docs;
+  return docs.map(d => (d.id === 'piece_identite_recto' || d.id === 'piece_identite_verso') ? { ...d, required: false } : d);
+}

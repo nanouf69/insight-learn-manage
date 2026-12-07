@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/select";
 import { PhotoCropper } from "./PhotoCropper";
 import { ImportDocumentsMultiples } from "./ImportDocumentsMultiples";
-import { DOCUMENT_CATEGORIES as DOCUMENT_TYPES, choisirDocumentPrincipal } from "@/lib/documentsInscriptionImport";
+import { DOCUMENT_CATEGORIES as DOCUMENT_TYPES, choisirDocumentPrincipal, appliquerDispenseRectoVerso } from "@/lib/documentsInscriptionImport";
 
 interface DocumentsInscriptionProps {
   apprenant: any;
@@ -252,7 +252,7 @@ export function DocumentsInscription({ apprenant }: DocumentsInscriptionProps) {
         fileName: d.nom_fichier,
       }));
 
-      setDocuments(updatedDocuments);
+      setDocuments(appliquerDispenseRectoVerso(updatedDocuments));
       setCustomDocuments(customDocs);
     } catch (error) {
       console.error('Error:', error);
