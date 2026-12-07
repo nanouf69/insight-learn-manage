@@ -774,7 +774,7 @@ ARTICLE 6 - DEDIT ET REMPLACEMENT D'UN PARTICIPANT
 En cas de dedit signifie par le Client a FTRANSPORT au moins 7 jours avant le demarrage de la formation, FTRANSPORT offre au Client la possibilite de repousser l'inscription du Stagiaire a une formation ulterieure ou de le remplacer par un autre participant.
 
 ARTICLE 7 - ANNULATION, ABSENCE OU INTERRUPTION D'UNE FORMATION
-Tout module commence est du dans son integralite.
+7.1 - Abandon par le Client : en cas d'abandon ou d'interruption de la formation par le Client, seules les heures de formation effectivement realisees sont dues, au prorata du prix (article L6353-7 du Code du travail). Si l'abandon n'est pas du a un cas de force majeure dument justifie, FTRANSPORT peut en outre facturer un dedit de 30 % du prix des heures non realisees. Ce dedit est facture directement au Client et ne peut jamais etre mis a la charge d'un financeur (CPF, OPCO, France Travail).
 
 ARTICLE 8 - ASSIDUITE ET CONTROLE DE PRESENCE
 La presence du stagiaire est obligatoire et controlee par une feuille d'emargement signee par demi-journee.

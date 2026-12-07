@@ -138,7 +138,7 @@ En cas de dedit signifie par le Client a FTRANSPORT au moins 7 jours ouvrables a
 En cas de dedit signifie moins de 7 jours ouvrables avant le debut de la formation, FTRANSPORT se reserve le droit de facturer un dedit forfaitaire de 30% du prix total de la formation. Ce dedit ne s'applique pas en cas de force majeure dument justifiee.
 
 ARTICLE 7 - ANNULATION, ABSENCE OU INTERRUPTION D'UNE FORMATION
-7.1 - Annulation par le Client : tout module commence est du dans son integralite. En cas d'abandon ou d'interruption prematuree de la formation par le Client pour un motif autre que la force majeure, le prix de la formation reste integralement du.
+7.1 - Abandon par le Client : en cas d'abandon ou d'interruption de la formation par le Client, seules les heures de formation effectivement realisees sont dues, au prorata du prix (article L6353-7 du Code du travail). Si l'abandon n'est pas du a un cas de force majeure dument justifie, FTRANSPORT peut en outre facturer un dedit de 30 % du prix des heures non realisees. Ce dedit est facture directement au Client et ne peut jamais etre mis a la charge d'un financeur (CPF, OPCO, France Travail).
 7.2 - Annulation par FTRANSPORT : FTRANSPORT se reserve le droit d'annuler ou de reporter une formation en cas de force majeure, d'insuffisance d'inscriptions, d'absence imprevisible d'un formateur ou de tout autre evenement exceptionnel. Dans ce cas, FTRANSPORT s'engage a :
   - Informer les stagiaires dans les meilleurs delais par tout moyen (telephone, email, SMS) ;
   - Proposer une session de remplacement dans un delai raisonnable ;
