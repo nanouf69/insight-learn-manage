@@ -42,8 +42,7 @@ function buildEmail(prenom: string, type: string) {
       <p><strong>📌 Rappel important :</strong><br/>
       Votre formation ${formation} consiste à <strong>réaliser et terminer tous les modules qui vous ont été attribués</strong> : cours, exercices, bilans et examens blancs.</p>
       <p>Sans la réalisation de tous vos modules,
-      <strong>nous serons contraints de vous refuser le passage de l'examen pratique</strong>,
-      sans remboursement possible.</p>
+      <strong>nous serons contraints de vous refuser le passage de l'examen pratique</strong> ; dans ce cas, les conditions d'abandon de nos CGV s'appliquent (heures réalisées dues, dédit de 30 % au maximum).</p>
       <p>👉 <strong>Connectez-vous dès aujourd'hui</strong> avec les identifiants reçus hier par email pour commencer votre premier module.</p>
       <p>Si vous avez perdu vos identifiants ou rencontrez un problème de connexion, répondez simplement à cet email.</p>
       <p>Cordialement,<br/><strong>L'équipe FTRANSPORT</strong></p>

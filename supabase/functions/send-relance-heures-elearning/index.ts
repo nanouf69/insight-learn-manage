@@ -46,7 +46,7 @@ function buildHtml(r: Recipient): string {
   <li>Modules validés : <strong>${r.modulesValides}/${r.modulesTotal}</strong></li>
 </ul>
 <p>📌 <strong>Rappel réglementaire (Qualiopi)</strong> : pour être autorisé à passer l'examen pratique, vous devez impérativement avoir effectué <strong>la totalité des ${r.heuresRequises} heures de formation e-learning</strong>.</p>
-<p>❌ <strong>Sans cela, nous serons contraints de vous refuser le passage de l'examen pratique</strong>, sans remboursement possible.</p>
+<p>❌ <strong>Sans cela, nous serons contraints de vous refuser le passage de l'examen pratique</strong> ; dans ce cas, les conditions d'abandon de nos CGV s'appliquent (heures réalisées dues, dédit de 30 % au maximum).</p>
 <p>👉 Connectez-vous dès maintenant sur votre espace apprenant pour compléter vos heures restantes.</p>
 <p>Si vous avez la moindre difficulté, contactez-nous immédiatement au 04 28 29 60 91.</p>
 <p>Cordialement,<br>L'équipe FTRANSPORT</p>

@@ -106,7 +106,7 @@ D'autre part, en cas d'annulation de la formation par le Client, FTRANSPORT se r
 
 Toutefois ces frais ne seront pas applicables si le futur stagiaire nous en stipule les raisons par le biais d'un certificat medical.
 
-Attention FTRANSPORT n'est pas responsable en cas de non-inscription a l'examen VTC ou Taxi, aucun remboursement ne sera accepte si le candidat n'est pas inscrit a l'examen. Cependant, il pourra participer a une autre session de formation au choix.`
+Attention FTRANSPORT n'est pas responsable en cas de non-inscription a l'examen VTC ou Taxi, si le candidat ne s'est pas inscrit a l'examen de son fait, seules les heures de formation realisees sont dues, majorees le cas echeant du dedit de 30 % prevu en cas d'abandon ; ce dedit n'est jamais mis a la charge d'un financeur. Cependant, il pourra participer a une autre session de formation au choix.`
   },
   {
     titre: "Horaires et accueil",
