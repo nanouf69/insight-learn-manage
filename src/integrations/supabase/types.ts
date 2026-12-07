@@ -13457,6 +13457,14 @@ export type Database = {
         }
         Returns: boolean
       }
+      prerequis_cours_autorise: {
+        Args: { p_apprenant: string }
+        Returns: boolean
+      }
+      prerequis_cours_autorise_utilisateur: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       prerequis_documents_candidats: {
         Args: { p_apprenant: string }
         Returns: {

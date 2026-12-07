@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { validerSignaturePng } from "../_shared/signaturePng.ts";
+import { validerSignatureImage } from "../_shared/signaturePng.ts";
 
 import { corsHeaders as cors } from "npm:@supabase/supabase-js@2/cors";
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, "Content-Type": "application/json" } });
@@ -25,7 +25,7 @@ Deno.serve(async (req) => {
 
     if (body.action === "signer") {
       if (!TYPES_SIGNABLES.has(body.type_document)) return json({ error: "Document non signable ici" }, 400);
-      const v = await validerSignaturePng(body.signature);
+      const v = await validerSignatureImage(body.signature);
       if (!v.ok) return json({ error: "Signature vide ou illisible : dessinez votre signature.", raison: v.raison }, 422);
       const { data, error } = await admin.rpc("prerequis_signer_document", {
         p_apprenant: apprenantId, p_type: body.type_document, p_signature: body.signature, p_largeur: v.largeur, p_hauteur: v.hauteur,
@@ -40,11 +40,11 @@ Deno.serve(async (req) => {
     let verifiees = 0, refusees = 0;
     for (const c of (cands || []) as any[]) {
       if (!c.rempli || c.signe || !c.signature) continue;
-      const v = await validerSignaturePng(c.signature);
+      const v = await validerSignatureImage(c.signature);
       if (!v.ok) { refusees++; continue; }
       const { data: ok, error } = await admin.rpc("prerequis_attester_signature", { p_doc: c.document_id, p_signature: c.signature, p_largeur: v.largeur, p_hauteur: v.hauteur });
       if (error) return json({ error: "Enregistrement de la vérification impossible" }, 500);
-      if (ok) verifiees++;
+      if (ok) verifiees++; else refusees++;
     }
     return json({ statut: "verifie", verifiees, refusees });
   } catch (e) {

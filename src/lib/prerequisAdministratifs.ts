@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 
-/** Server state of the admin prerequisites (RPC prerequis_administratifs_etat); legacy accounts (no parcours_version) are never concerned. */
+/** Server state of admin prerequisites; legacy accounts (no parcours_version) are never concerned, including when server guards are enabled. */
 export type TypePrerequis = "test-competences" | "analyse-besoin" | "projet-professionnel" | "cgv-ri-acceptation" | "dossier-bienvenue";
 export interface EtatPrerequis {
   version: string | null;
@@ -33,6 +33,12 @@ export function coursVerrouilles(parcoursVersion: string | null | undefined, eta
 /** Hide the 4 admin forms from the Introduction only for concerned new-version accounts. */
 export const masquerFormulairesIntroduction = (parcoursVersion: string | null | undefined, etat: EtatPrerequis | undefined) =>
   !!parcoursVersion && etat?.concerne === true;
+
+/** Source unique des activités retirées du numérateur de progression des nouveaux comptes. */
+const FORMULAIRES_ADMINISTRATIFS = new Set(["analyse-besoin", "projet-professionnel", "competences", "cgv", "cgv-reglement"]);
+export function sansFormulairesAdministratifs<T extends { checklistType?: string }>(cours: T[], masquer: boolean): T[] {
+  return masquer ? cours.filter((c) => !c.checklistType || !FORMULAIRES_ADMINISTRATIFS.has(c.checklistType)) : cours;
+}
 
 /** Only the 4 admin forms can be signed alone; the welcome dossier is signed inside its own form (its snapshot holds the signature). */
 export const signatureSeulePossible = (d: { type: TypePrerequis; a_signer?: boolean }) => !!d.a_signer && d.type !== "dossier-bienvenue";

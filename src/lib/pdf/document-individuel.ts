@@ -881,9 +881,10 @@ export function generateDocumentIndividuelPdf(
     const present = sigData && (isImageSignature(sigData) || isBase64(sigData));
     if (present) {
       try {
+        const formatImage = sigData!.startsWith('data:image/') ? doc.getImageProperties(sigData!).fileType : 'PNG';
         doc.addImage(
           sigData!,
-          'PNG',
+          formatImage,
           x + 4,
           yTop + 5,
           colW - 8,

@@ -1,2 +1,3 @@
 # upsert-reponse-apprenant
+- Versioned admin-prerequisite accounts must pass `prerequis_cours_autorise` before any service-role persistence or acknowledgement; legacy NULL versions skip this lookup. Why: service role bypasses RLS and must not acknowledge progress while the new course path is locked.
 - Re-apply a skipped (stale base) question only when the sent value equals that account's latest journaled click (client time, then arrival) and treats skipped keys equal to the stored value as resolved; never for closures, revisionState or v3 lots; why: lost acknowledgements froze multi-answer quizzes while older-device replays must stay ignored.

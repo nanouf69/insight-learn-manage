@@ -2472,6 +2472,27 @@
       "when": 1796410012829,
       "tag": "0352_cma_corrections_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 353,
+      "version": "7",
+      "when": 1796633396194,
+      "tag": "0353_prerequis_protection_cours_progression_jpeg",
+      "breakpoints": true
+    },
+    {
+      "idx": 354,
+      "version": "7",
+      "when": 1796633534400,
+      "tag": "0354_prerequis_autoriser_lecture_service_verrou",
+      "breakpoints": true
+    },
+    {
+      "idx": 355,
+      "version": "7",
+      "when": 1796633709703,
+      "tag": "0355_prerequis_signature_non_reutilisee",
+      "breakpoints": true
     }
   ]
 }

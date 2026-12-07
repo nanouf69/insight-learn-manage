@@ -1,4 +1,9 @@
 # Roadmap — chantiers ouverts (13/11/2026)
+## Finalisation nouveau parcours administratif — 07/12/2026
+- [x] Contenu pédagogique + 11 tables de progression/examen protégés côté serveur ; sauvegarde hors ligne vérifiée avant persistance, formulaires non bloqués, anciens/EDOF intacts.
+- [x] PNG/JPEG réellement décodés, image non réutilisable entre types de documents, reconnaissance email/anciennes fiches visible sans doublon d’archive, PDF et cases de bienvenue vérifiés.
+- [x] 20 SQL + 9 images + 23 autres circuits + 56 frontend PASS ; 6 parcours Chromium fictifs 390/768/1280 et typecheck PASS. Rapport docs/parcours-prerequis-protections-finales-2026-12-07.md. Réel relu : activation false, 0 fiche versionnée, 0 preuve écrite ; fonctions déployées.
+- [ ] Publication frontend et revue réelle CRM administrateur : non effectuées ; activation maintenue désactivée. Tests production volontairement non exécutés, aucune mutation réelle.
 ## Contrôle exhaustif des factures CPF — 04/12 19:24 UTC
 - [x] Quatrième onglet : chaque numéro FACTURE distinct sélectionné, originaux, preuves, constats prudents, filtres et CSV ; aucune écriture financière.
 - [x] 112 tests PASS ; quatre onglets, 336/336 factures fictives, filtres/CSV et dernières colonnes à 320/390/768/1280 PASS ; parcours existant PASS. Rapport docs/controle-toutes-factures-cpf-2026-12-04.md ; frontend non publié, données réelles et session admin non revérifiées.

@@ -329,6 +329,29 @@ export function DocumentsCompletes({ apprenant, onOuvrirRelanceSignatures, onOuv
         };
       });
 
+      // Nouveau parcours : rendre visibles les preuves reconnues sur une ancienne fiche
+      // sans copier le document ni créer un doublon d'archive. La fiche propre prime.
+      let prerequisReconnusDocs: any[] = [];
+      if ((apprenant as any)?.parcours_version) {
+        const { data: etatPrerequis, error: prerequisError } = await supabase.rpc("prerequis_administratifs_etat", { p_apprenant: apprenant.id });
+        if (prerequisError) throw prerequisError;
+        const etats = ((etatPrerequis as any)?.documents || []) as any[];
+        const sourceIds = [...new Set(etats.filter((e) => e.autre_fiche && e.source_apprenant_id).map((e) => e.source_apprenant_id))];
+        let sources: any[] = [];
+        if (sourceIds.length) {
+          const { data, error } = await supabase.from("apprenant_documents_completes" as any).select("*").in("apprenant_id", sourceIds);
+          if (error) throw error;
+          sources = (data as any[]) || [];
+        }
+        const typesPropres = new Set(rawDocs.map((d) => d.type_document));
+        prerequisReconnusDocs = etats.flatMap((e) => {
+          if (!e.autre_fiche || typesPropres.has(e.type)) return [];
+          const d = sources.find((s) => s.apprenant_id === e.source_apprenant_id && s.type_document === e.type);
+          if (!d) return [];
+          return [{ id: `prerequis-source-${d.id}`, type_document: d.type_document, titre: `${d.titre} — preuve reconnue depuis une autre fiche (original conservé)`, donnees: { ...(d.donnees || {}) }, completed_at: d.completed_at }];
+        });
+      }
+
       // Le CRM doit se baser sur les émargements réellement signés, sans dépendre
       // de l'agenda/session : les FC peuvent être créées uniquement avec dates début/fin.
       const emargements = ((emargRes.data as any[]) || []);
@@ -465,7 +488,7 @@ export function DocumentsCompletes({ apprenant, onOuvrirRelanceSignatures, onOuv
         }
       }
 
-      const all = [...baseDocs, ...devisDocs, ...emargDocs, ...weekDocs, ...fournDocs, ...inscriptionDocs];
+      const all = [...baseDocs, ...prerequisReconnusDocs, ...devisDocs, ...emargDocs, ...weekDocs, ...fournDocs, ...inscriptionDocs];
       all.sort((a, b) => new Date(b.completed_at).getTime() - new Date(a.completed_at).getTime());
       return all;
     },

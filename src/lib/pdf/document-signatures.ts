@@ -15,6 +15,7 @@ const SIGNATURE_IMAGE_KEYS = [
   "signatureDataUrl",
   "signature_data_url",
   "onboarding_signature",
+  "signature_stagiaire",
 ];
 
 const SIGNATURE_NAME_KEYS = [

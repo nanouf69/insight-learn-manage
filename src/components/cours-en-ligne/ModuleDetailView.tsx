@@ -1,3 +1,4 @@
+import { sansFormulairesAdministratifs } from "@/lib/prerequisAdministratifs";
 import { isQuestionQrc, qrcReponsesAttendues } from "@/lib/questionQrc";
 import { exerciceVisibleApprenant } from "@/lib/exerciceVisibleApprenant";
 import { ajouterLyonVtc, COURS_LYON_VTC_ID, PDF_LYON_VTC, estPdfLyonVtc } from '@/lib/pratiqueVtcLyonRessource';
@@ -7129,8 +7130,7 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
     const learnerUiStateKey = `module-ui-state:${apprenantId ?? "anonymous"}:${module.id}`;
     const learnerUiStateAnonymousFallbackKey = `module-ui-state:anonymous:${module.id}`;
 
-    const HIDDEN_CHECKLIST_TYPES = ["analyse-besoin", "projet-professionnel", "competences", "cgv", "cgv-reglement"];
-    const activeCours = moduleData.cours.filter(c => c.actif && !(hideFormulaires && c.checklistType && HIDDEN_CHECKLIST_TYPES.includes(c.checklistType)));
+    const activeCours = sansFormulairesAdministratifs(moduleData.cours.filter(c => c.actif), hideFormulaires);
     // Module 11 : l'entrée « H - Exercice complémentaire » (607, définie dans le code, jamais répondue)
     // est remplacée à l'écran par les quiz intégrés en bas du module ; ses questions restent dans le code.
     const activeExercices = moduleData.exercices.filter(e => exerciceVisibleApprenant(Number(moduleData.id), e)) as ExerciceItem[];
