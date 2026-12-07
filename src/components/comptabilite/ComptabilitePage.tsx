@@ -9,6 +9,7 @@ import { ControleExportCpf } from "./ControleExportCpf";
 import { PaiementsPersonnelsTab } from "./PaiementsPersonnelsTab";
 import { ImportDossiersFacturationTab } from "./ImportDossiersFacturationTab";
 import { validerBrouillonImporte } from "@/lib/comptabilite/numeroFacture";
+import { identifierFacturesCpfAbsentes, type ArchiveCpf } from "@/lib/comptabilite/controleCpf";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -148,6 +149,8 @@ const GC_REQUISITION_KEY = "ftransport_gc_requisition";
 
 export function ComptabilitePage() {
   const [controleCpfOpen, setControleCpfOpen] = useState(false);
+  const [archivesCpfListe, setArchivesCpfListe] = useState<ArchiveCpf[] | null>(null);
+  const [erreurLectureCpfListe, setErreurLectureCpfListe] = useState(false);
   const [searchParams] = useSearchParams();
   const factureCibleId = searchParams.get("facture");
   const factureCibleRef = useRef<HTMLTableRowElement>(null);
@@ -970,11 +973,31 @@ export function ComptabilitePage() {
     setRelevesLoading(false);
   }, []);
 
+  const fetchArchivesCpfListe = useCallback(async () => {
+    setErreurLectureCpfListe(false);
+    try {
+      const archives: ArchiveCpf[] = [];
+      for (let from = 0; ; from += 500) {
+        const page = await supabase.from("cpf_exports")
+          .select("id,societe,siret,periode_debut,periode_fin,nom_fichier,csv_original,created_at")
+          .order("id").range(from, from + 499);
+        if (page.error) throw page.error;
+        archives.push(...(page.data ?? []));
+        if ((page.data?.length ?? 0) < 500) break;
+      }
+      setArchivesCpfListe(archives);
+    } catch {
+      setArchivesCpfListe(null);
+      setErreurLectureCpfListe(true);
+    }
+  }, []);
+
   useEffect(() => {
     fetchFactures();
     fetchFournisseurFactures();
     fetchPaiements();
     fetchReleves();
+    fetchArchivesCpfListe();
     const savedRequisition = localStorage.getItem(GC_REQUISITION_KEY);
     if (savedRequisition) {
       setGcRequisitionId(savedRequisition);
@@ -1196,6 +1219,15 @@ export function ComptabilitePage() {
     () => factures.filter((f) => f.statut === "brouillon" && !!f.numero_dossier_cpf && !facturesMasquees.has(f.id)),
     [factures, facturesMasquees],
   );
+
+  const controleAbsencesCpfListe = useMemo(() => {
+    if (!archivesCpfListe) return { ids: new Set<string>(), erreur: erreurLectureCpfListe };
+    try {
+      return { ids: identifierFacturesCpfAbsentes(factures, archivesCpfListe), erreur: false };
+    } catch {
+      return { ids: new Set<string>(), erreur: true };
+    }
+  }, [factures, archivesCpfListe, erreurLectureCpfListe]);
 
   const filteredFactures = useMemo(() => {
     return allFactures.filter((f) => {
@@ -1754,9 +1786,10 @@ export function ComptabilitePage() {
             <Button variant="outline" onClick={() => setControleCpfOpen(true)}>
               Rapprocher l'export CPF (CSV)
             </Button>
-            <ControleExportCpf open={controleCpfOpen} onOpenChange={setControleCpfOpen} />
+            <ControleExportCpf open={controleCpfOpen} onOpenChange={setControleCpfOpen} onArchivesChange={fetchArchivesCpfListe} />
 
           </div>
+          {controleAbsencesCpfListe.erreur && <p role="alert" className="text-sm text-destructive">Contrôle CPF indisponible : aucune facture n’est colorée tant que les exports conservés ne sont pas lisibles.</p>}
 
           <Card>
             <CardContent className="p-0">
@@ -1781,6 +1814,7 @@ export function ComptabilitePage() {
                     const isAvoir = Number(f.montant_ttc) < 0;
                     const isDbFacture = !String(f.id).startsWith("draft-");
                     const rowClickable = isDraft || isDbFacture;
+                    const absenteCpf = controleAbsencesCpfListe.ids.has(f.id);
                     return (
                       <TableRow
                         key={f.id}
@@ -1789,6 +1823,7 @@ export function ComptabilitePage() {
                         className={cn(
                           rowClickable ? (isDraft ? "cursor-pointer hover:bg-amber-50" : "cursor-pointer hover:bg-muted/50") : "",
                           f.id === factureCibleId && "bg-primary/10 outline outline-2 -outline-offset-2 outline-primary",
+                          absenteCpf && "bg-destructive/10 hover:bg-destructive/20",
                         )}
                         onClick={
                           isDraft
@@ -1801,8 +1836,9 @@ export function ComptabilitePage() {
                       >
                         <TableCell className="font-medium">
                           <div className="flex items-center gap-2">
-                            <span>{f.numero}</span>
+                            <span className={cn(absenteCpf && "font-bold text-destructive")}>{f.numero}</span>
                             {isAvoir && <Badge variant="outline" className="border-rose-300 text-rose-700">Avoir</Badge>}
+                            {absenteCpf && <Badge variant="destructive" className="shrink-0 whitespace-nowrap">Absente de l’export CPF</Badge>}
                             {showActions && (
                               <Button
                                 size="sm"

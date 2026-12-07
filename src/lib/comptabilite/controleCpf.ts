@@ -166,6 +166,19 @@ export function comparerCpf(factures: FactureControleCpf[], archives: ArchiveCpf
     totalAvances: avances.reduce((s, l) => s + (l.montantReglement ?? 0), 0),
   };
 }
+export function identifierFacturesCpfAbsentes(factures: FactureControleCpf[], archives: ArchiveCpf[], siret = SIRET_CRM): Set<string> {
+  const annees = [...new Set(archives
+    .filter((a) => a.siret === siret && /^\d{4}-\d{2}-\d{2}$/.test(a.periode_debut))
+    .map((a) => Number(a.periode_debut.slice(0, 4))))];
+  const absentes = new Set<string>();
+  const avecEmetteur = factures.map((f) => ({ ...f, siretEmetteur: siret }));
+  for (const annee of annees) {
+    const resultat = comparerCpf(avecEmetteur, archives, annee, siret);
+    for (const ligne of resultat.crmAbsentes) if (ligne.factureId) absentes.add(ligne.factureId);
+  }
+  return absentes;
+}
+
 export function exporterEcartsCpf(listes: { categorie: string; lignes: EcartCpf[] }[]): string {
   const e = (s: unknown) => `"${String(s ?? "").replace(/"/g, '""')}"`;
   // Neutralise les formules tableur, sans convertir les numéros en nombres ni supprimer les zéros.

@@ -44,7 +44,7 @@ function ListeEcarts({ lignes }: { lignes: EcartCpf[] }) {
     </TableRow>)}</TableBody>
   </Table></CpfTableViewport>;
 }
-export function ControleExportCpf({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+export function ControleExportCpf({ open, onOpenChange, onArchivesChange }: { open: boolean; onOpenChange: (o: boolean) => void; onArchivesChange?: () => void }) {
   const [pleinEcran, setPleinEcran] = useState(false);
   const [annee, setAnnee] = useState(2026);
   const [siret, setSiret] = useState(SIRET_CRM);
@@ -151,6 +151,7 @@ export function ControleExportCpf({ open, onOpenChange }: { open: boolean; onOpe
       if (retour.error || retour.data?.csv_original !== csv || retour.data?.siret !== siret || retour.data?.periode_debut !== debut || retour.data?.periode_fin !== fin)
         throw new Error("Archivage possible mais relecture non confirmée : réessayez la lecture avant un nouvel import.");
       toast.success(`${lignes.length} lignes conservées (${lignes.filter((l) => l.type === "FACTURE").length} FACTURE / ${lignes.filter((l) => l.type === "AVANCE").length} AVANCE)`);
+      onArchivesChange?.();
       setFile(null); setRevision((v) => v + 1);
     } catch (e) { toast.error(e instanceof Error ? e.message : "Import refusé : aucune facture ni paiement modifié."); }
     finally { setBusy(false); }

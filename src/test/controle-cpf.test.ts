@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COLONNES_CPF, SIRET_CRM, comparerCpf, dateCpf, exporterEcartsCpf, lireReglementsCpf, normaliserNumeroCpf, preparerArchiveCpf, type ArchiveCpf, type FactureControleCpf } from "@/lib/comptabilite/controleCpf";
+import { COLONNES_CPF, SIRET_CRM, comparerCpf, dateCpf, exporterEcartsCpf, identifierFacturesCpfAbsentes, lireReglementsCpf, normaliserNumeroCpf, preparerArchiveCpf, type ArchiveCpf, type FactureControleCpf } from "@/lib/comptabilite/controleCpf";
 
 const ligne = (numero = "000123", dossier = "000045", type = "FACTURE", date = "15/05/2026", montant = "100,00") => `${dossier};${numero};${type};${date};${montant};Versé;16/05/2026;N`;
 const csv = (...lignes: string[]) => "\uFEFF" + COLONNES_CPF.join(";") + "\r\n" + lignes.join("\r\n");
@@ -118,4 +118,26 @@ describe("écarts, identité et avances sans mutation", () => {
     const text = exporterEcartsCpf([{ categorie: "CPF_ABSENTE_CRM", lignes: r.cpfAbsentes }]); expect(text).toContain('"000045"'); expect(text).toContain('"\'=HYPERLINK()"'); expect(text).toContain("MONTANT_REGLEMENT_CPF");
   });
   it("accepte le 29 février uniquement en année bissextile", () => { expect(dateCpf("29/02/2024")).toBe("2024-02-29"); expect(dateCpf("29/02/2026")).toBeNull(); });
+});
+
+describe("repérage rouge des factures Caisse des Dépôts absentes", () => {
+  it("retient 20261120015 absente, mais pas 20261120014 présente dans l’export", () => {
+    const presente = facture({ id: "presente", numero: "20261120014", date_emission: "2026-11-20" });
+    const absente = facture({ id: "absente", numero: "20261120015", date_emission: "2026-11-20" });
+    const a = archive(csv(ligne("20261120014", "421444026643", "FACTURE", "20/11/2026")));
+    expect([...identifierFacturesCpfAbsentes([presente, absente], [a])]).toEqual(["absente"]);
+  });
+  it("ne retient ni un autre client ni une date non couverte ; une simple AVANCE ne suffit pas", () => {
+    const autre = facture({ id: "autre", numero: "AUTRE", client_nom: "Client personnel" });
+    const horsPeriode = facture({ id: "hors", numero: "DEC", date_emission: "2026-12-01" });
+    const avance = facture({ id: "avance", numero: "000123" });
+    const a = archive(csv(ligne("000123", "000045", "AVANCE")));
+    const absentes = identifierFacturesCpfAbsentes([autre, horsPeriode, avance], [a]);
+    expect(absentes.has("autre")).toBe(false);
+    expect(absentes.has("hors")).toBe(false);
+    expect(absentes.has("avance")).toBe(true);
+  });
+  it("refuse une archive illisible plutôt que colorer des absences non prouvées", () => {
+    expect(() => identifierFacturesCpfAbsentes([facture()], [archive("archive invalide")])).toThrow();
+  });
 });
