@@ -19,7 +19,7 @@ export const ENTETES_TOUTES_FACTURES_CPF_PDF = [
   "Date d’émission CPF",
   "Statut règlement",
   "Montant règlement CPF",
-  "Écart (facturé CRM − réglé CPF)",
+  "Écart (facturé CRM - réglé CPF)",
   "Montant réglé CRM",
   "Dates de règlement CPF / CRM",
   "Constat / motifs",
@@ -61,7 +61,7 @@ export function telechargerToutesFacturesCpfPdf(lignes: FactureCpfControlee[], f
   const filtresTexte = `Constat : ${filtres.constat || "Tous les constats"} ; statut règlement : ${filtres.statut || "Tous les statuts"} ; émission CPF : ${periode}.`;
   const titre = "FTRANSPORT — Contrôle de toutes les factures CPF";
   const sousTitre = `${lignes.length} facture${lignes.length > 1 ? "s" : ""} CPF distincte${lignes.length > 1 ? "s" : ""} affichée${lignes.length > 1 ? "s" : ""} — FACTURE uniquement.`;
-  const note = "Classement par date de facture CRM. Écart = montant facturé CRM − règlement CPF (affichage seul). Un numéro retrouvé ne suffit pas à conclure « Conforme ».";
+  const note = "Classement par date de facture CRM. Écart = montant facturé CRM moins règlement CPF (affichage seul). Un numéro retrouvé ne suffit pas à conclure « Conforme ».";
 
   autoTable(doc, {
     head: [ENTETES_TOUTES_FACTURES_CPF_PDF],
