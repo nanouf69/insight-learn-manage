@@ -13,8 +13,7 @@ import { CpfTableViewport } from "./CpfTableViewport";
 const euro = (v: number | null) => v === null ? "Non disponible" : new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(v);
 function EcartCell({ valeur }: { valeur: number | null }) {
   if (valeur === null) return <TableCell className="whitespace-nowrap text-muted-foreground">Non calculable</TableCell>;
-  if (valeur === 0) return <TableCell className="whitespace-nowrap">{euro(0)}</TableCell>;
-  return <TableCell className="whitespace-nowrap font-bold text-destructive">{valeur > 0 ? "+" : "−"}{euro(Math.abs(valeur))}</TableCell>;
+  return <TableCell className="whitespace-nowrap font-bold text-destructive">{valeur > 0 ? "+" : valeur < 0 ? "−" : ""}{euro(Math.abs(valeur))}</TableCell>;
 }
 export function ToutesFacturesCpf({ lignes, erreur, telecharger }: { lignes: FactureCpfControlee[]; erreur: string; telecharger: (csv: string, nom: string) => void }) {
   const [constat, setConstat] = useState("tous"), [statut, setStatut] = useState("tous");

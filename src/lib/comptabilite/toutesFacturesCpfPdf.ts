@@ -79,7 +79,7 @@ export function telechargerToutesFacturesCpfPdf(lignes: FactureCpfControlee[], f
     },
     didParseCell: (data) => {
       const texte = String(data.cell.raw ?? "");
-      if (data.section === "body" && data.column.index === COLONNE_ECART_PDF && /^[+-]/.test(texte)) {
+      if (data.section === "body" && data.column.index === COLONNE_ECART_PDF && texte !== "Non calculable") {
         data.cell.styles.textColor = [200, 0, 0]; data.cell.styles.fontStyle = "bold";
       }
     },
