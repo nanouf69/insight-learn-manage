@@ -15,7 +15,7 @@ import { ApercuPdfAttestation } from "./ApercuPdfAttestation";
 import { appelAttestation, chargerAttestations, lienSignature, statutAffiche, type AttestationEnregistree } from "@/lib/attestationFinValidee/serveur";
 import { chargerElementAdmin } from "@/lib/documentAdminElements";
 import { useApercuAttestation } from "./useApercuAttestation";
-import { debutFormation, dureeFormation } from "../../../../supabase/functions/_shared/attestationFinCore";
+import { debutFormation, dureeFormation } from "../../../../supabase/functions/_shared/attestationFinDates";
 
 const h = (n: number) => { const t = Math.round(n * 60); return `${Math.floor(t / 60)}h${String(t % 60).padStart(2, "0")}`; };
 const dfr = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString("fr-FR", { timeZone: "Europe/Paris" }) : "—");

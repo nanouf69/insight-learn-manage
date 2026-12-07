@@ -1,5 +1,5 @@
 import { blocagesSignature, type ContexteSignature } from './contratLocationClauses';
-export { LOCATION_SIGNATURE_ACTIVE } from '../../supabase/functions/_shared/locationSignatureCore';
+export { LOCATION_SIGNATURE_ACTIVE } from '../../supabase/functions/_shared/locationSignatureFlag';
 /** Recipient signs later; neither learner consent nor a departure signature is invented here. */
 export function locationMailBlockers(c: Omit<ContexteSignature, 'edlDepartSigne' | 'consentementSpecifique'>, policeBlockers: string[], active: boolean) {
   return [

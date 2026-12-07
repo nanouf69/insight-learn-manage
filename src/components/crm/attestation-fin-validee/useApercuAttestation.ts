@@ -5,7 +5,7 @@ import { chargerApprenantTauxRealisation } from "@/hooks/useApprenantTauxRealisa
 import { isElearningType } from "@/lib/dossierFormation";
 import { eligibiliteAttestation, libelleMotif } from "@/lib/attestationFinValidee/eligibilite";
 import { dateFinDepuisConnexions, derniereValidationModules } from "@/lib/attestationFinValidee/dateFin";
-import { debutFormation, finFormationCrm } from "../../../../supabase/functions/_shared/attestationFinCore";
+import { debutFormation, finFormationCrm } from "../../../../supabase/functions/_shared/attestationFinDates";
 import type { ModulePdf } from "@/lib/attestationFinValidee/pdf";
 import { modulesExigesDashboard, resolveFormationId } from '@/lib/parcoursModulesDashboard';
 import { elementsRestantAValider } from '@/lib/attestationFinValidee/redactionPresentation';

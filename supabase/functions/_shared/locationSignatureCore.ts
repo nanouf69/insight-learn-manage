@@ -1,7 +1,7 @@
 /** Preview-only rental signing boundary. No database or mail transport is installed. */
 import { validerSignaturePng } from './signaturePng.ts';
 
-export const LOCATION_SIGNATURE_ACTIVE = false;
+export { LOCATION_SIGNATURE_ACTIVE } from './locationSignatureFlag.ts';
 export const LOCATION_MODEL = 'contrat_location';
 export interface LocationFrozen {
   id: string; learnerId: string; recipient: string; fingerprint: string;

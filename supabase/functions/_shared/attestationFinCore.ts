@@ -12,13 +12,10 @@ import {
 } from "./modeleAttestationFin.ts";
 import { validerSignaturePng } from "./signaturePng.ts";
 
-export interface ApprenantAtt {
-  id: string; nom: string | null; prenom: string | null; email: string | null; type_apprenant: string | null;
-  formation_choisie: string | null; modules_autorises: number[] | null; date_debut_formation: string | null;
-  heures_totales: number | null; emails_bloques: boolean | null;
-  date_debut_cours_en_ligne?: string | null; heures_elearning?: number | null;
-  date_fin_cours_en_ligne?: string | null; date_fin_formation?: string | null;
-}
+import type { ApprenantAtt } from "./attestationFinDates.ts";
+import { debutFormation, finFormationCrm, dureeFormation } from "./attestationFinDates.ts";
+export type { ApprenantAtt } from "./attestationFinDates.ts";
+export { debutFormation, finFormationCrm, dureeFormation } from "./attestationFinDates.ts";
 export interface EtatModuleSrv { module_id: number; status_effectif: string | null; preuve_complete: boolean | null; completed_at: string | null }
 export interface DocAtt {
   id: string; token: string; statut: string; apprenant_id: string | null; modele_code: string | null; modele_version: string | null;
@@ -53,15 +50,6 @@ export interface EntreePreparer {
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const parisNow = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "full", timeStyle: "medium" }) + " (heure de Paris)";
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
-
-/** Champs du dossier uniquement : début de formation, sinon début d'accès e-learning ; durée totale, sinon durée e-learning. */
-export const debutFormation = (a: ApprenantAtt, elearning: boolean) => a.date_debut_formation || (elearning ? a.date_debut_cours_en_ligne ?? null : null);
-export const finFormationCrm = (a: ApprenantAtt, elearning: boolean) =>
-  elearning ? a.date_fin_cours_en_ligne || a.date_fin_formation || null : a.date_fin_formation || null;
-export const dureeFormation = (a: ApprenantAtt, elearning: boolean) => {
-  const t = Number(a.heures_totales); if (a.heures_totales != null && Number.isFinite(t) && t > 0) return t;
-  const e = Number(a.heures_elearning); return elearning && a.heures_elearning != null && Number.isFinite(e) && e > 0 ? e : null;
-};
 
 /** Document actif = non révoqué ; un document existant n'est jamais remplacé (pas de doublon, pas de fusion). */
 const actif = (d: DocAtt) => d.statut !== "revoque";
