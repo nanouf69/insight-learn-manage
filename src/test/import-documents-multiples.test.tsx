@@ -20,6 +20,9 @@ vi.mock('@/integrations/supabase/client', () => ({
   },
 }));
 vi.mock('sonner', () => ({ toast: { success: h.success, info: h.info } }));
+vi.mock('@/components/crm/apprenant-sections/LocationPdfPreview', () => ({
+  LocationPdfPreview: ({ url }: { url: string }) => <div data-testid="lecteur-pdf" data-url={url} />,
+}));
 
 const fichier = (nom: string, contenu: string, type = 'application/pdf') => new File([contenu], nom, { type });
 const ouvrir = () => render(<ImportDocumentsMultiples open onOpenChange={vi.fn()} apprenantId="11111111-1111-1111-1111-111111111111" onDocumentEnregistre={h.callback} />);
@@ -112,6 +115,26 @@ describe('file CRM d’import multiple', () => {
     expect(h.upload.mock.calls[0][0]).toBe(h.upload.mock.calls[1][0]);
     expect(h.upload.mock.calls.every(call => call[2]?.upsert === false)).toBe(true);
     expect(h.single).toHaveBeenCalledTimes(2);
+  });
+
+  it('affiche le PDF dans la fenêtre d’import sans ouvrir un onglet bloqué par le navigateur', async () => {
+    const ouvertureOnglet = vi.spyOn(window, 'open').mockImplementation(() => null);
+    ouvrir();
+    await selectionner([fichier('justificatif.pdf', 'PDF FICTIF')]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aperçu' }));
+
+    const visionneuse = screen.getByRole('region', { name: 'Aperçu du document justificatif.pdf' });
+    expect(visionneuse.tagName).toBe('SECTION');
+    expect(screen.getByTestId('lecteur-pdf').getAttribute('data-url')).toContain('blob:justificatif.pdf-');
+    expect(screen.getByText('Aperçu : justificatif.pdf')).toBeTruthy();
+    expect(ouvertureOnglet).not.toHaveBeenCalled();
+    expect(h.upload).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retour aux documents' }));
+    expect(screen.getByRole('button', { name: 'Valider le classement et enregistrer' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Aperçu du document justificatif.pdf' })).toBeNull();
+    ouvertureOnglet.mockRestore();
   });
 
   it('accepte le glisser-déposer, affiche un aperçu et laisse le classement manuel', async () => {
