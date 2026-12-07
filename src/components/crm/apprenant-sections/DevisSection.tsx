@@ -797,7 +797,11 @@ FTRANSPORT s'engage a accueillir les personnes en situation de handicap dans les
 ARTICLE 14 - PROTECTION DES DONNEES PERSONNELLES
 Conformement au RGPD et a la loi n 78-17 du 6 janvier 1978, le Stagiaire dispose d'un droit d'acces, de rectification, de limitation, d'opposition, de portabilite et d'effacement des donnees personnelles le concernant.
 
-ARTICLE 15 - DROIT APPLICABLE ET REGLEMENT DES LITIGES
+ARTICLE 15 - RECLAMATIONS ET MEDIATION
+Toute reclamation relative a la formation peut etre adressee a FTRANSPORT par e-mail (contact@ftransport.fr) ou par courrier. FTRANSPORT s'engage a accuser reception de la reclamation dans un delai de 48 heures et a y repondre dans un delai de 15 jours.
+Conformement aux articles L.612-1 et suivants du Code de la consommation, en cas de litige non resolu apres reclamation ecrite aupres de FTRANSPORT, le Client consommateur peut recourir gratuitement au mediateur de la consommation : CM2C - Centre de la Mediation de la Consommation de Conciliateurs de Justice, 49 rue de Ponthieu, 75008 Paris - www.cm2c.net - secretariat@cm2c.net.
+
+ARTICLE 16 - DROIT APPLICABLE ET REGLEMENT DES LITIGES
 Les presentes conditions generales de vente sont regies par le droit francais. En cas de litige, les parties s'engagent a rechercher une solution amiable. A defaut d'accord, le Client consommateur peut saisir, a son choix, la juridiction du lieu ou il demeurait lors de la conclusion du contrat ou de la survenance du fait dommageable, ou celle du siege de FTRANSPORT (art. R. 631-3 du Code de la consommation). Pour les clients professionnels, les tribunaux de Lyon sont seuls competents.
 
 ---
