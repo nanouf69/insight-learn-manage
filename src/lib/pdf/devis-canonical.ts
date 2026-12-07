@@ -211,6 +211,8 @@ export type CanonicalDevisInput = {
    * true = cochée, false = non cochée, absent = case vide à cocher à la main.
    */
   demandeCommencementAnticipe?: boolean;
+  /** Mention complete « Aucun paiement avant le JJ/MM/AAAA (fin du délai de rétractation) », seulement si la session commence avant la fin du delai. */
+  aucunPaiementAvant?: string;
   /** Devis valant contrat : CGV et page de commencement anticipé remplacées par le contrat. */
   contractPages?: (doc: jsPDF) => void;
 };
@@ -490,6 +492,13 @@ export function buildCanonicalDevisPDF(input: CanonicalDevisInput): jsPDF {
   }
 
   // === RIB ===
+  if (input.aucunPaiementAvant) {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.5);
+    doc.setTextColor(194, 65, 12);
+    doc.text(input.aucunPaiementAvant.normalize("NFD").replace(/[\u0300-\u036f]/g, ""), margin, y);
+    y += 5;
+  }
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8.5);
   doc.setTextColor(30, 58, 138);

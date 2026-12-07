@@ -134,6 +134,8 @@ Deno.serve(async (req) => {
         devis_signe_url: hasSigned ? fichierUrl : null,
         signed_at: hasSigned ? new Date().toISOString() : null,
         statut: hasSigned ? "signe" : "telecharge",
+        // Session choisie, telle qu'écrite sur le devis : sert au badge « début avant fin de rétractation » de la fiche.
+        dates_formation: dateDebutSouhaitee || null,
       } as any).select("id").single();
       if (devisError || !devisRow?.id) throw new Error(`Devis non enregistré : ${devisError?.message || "identifiant absent"}`);
       devisId = devisRow.id;

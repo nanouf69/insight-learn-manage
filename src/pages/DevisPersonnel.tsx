@@ -20,6 +20,7 @@ import { buildCanonicalDevisPDF, DEMANDE_COMMENCEMENT_DEVIS } from "@/lib/pdf/de
 import { dureeDevisElearning } from "@/lib/devisDureesElearning";
 import { devisAvecProgramme } from "@/lib/pdf/devisAvecProgramme";
 import { enregistrerDevisPersonnel } from "@/lib/devisPersonnelPersistence";
+import { alerteRetractation, donneesAlerteCentre, jourParis, texteAucunPaiement, texteBlocageRetractation, texteEncadreRetractation, TYPE_NOTIFICATION_RETRACTATION } from "@/lib/devis/alerteRetractation";
 
 /* ─── HELPER: parse "Du 12 au 25 janvier 2026" / "Du 26 octobre au 16 novembre 2026" ─── */
 const FR_MONTHS: Record<string, number> = {
@@ -341,6 +342,14 @@ export default function DevisPersonnel() {
 
   const formation = FORMATIONS.find(f => f.id === selectedFormation);
 
+  // Signature en ligne aujourd'hui (Paris) : 14 jours. Aucune alerte en e-learning (pas de session) ni avec un financeur.
+  const alerteRetract = formation && !formation.id.includes("elearning") ? alerteRetractation({
+    dateSignature: jourParis(new Date()),
+    dateDebut: dateDebutSouhaitee ? parseFrenchDateRange(dateDebutSouhaitee)?.date_debut ?? null : null,
+    mode: "en_ligne",
+    personnel: typeFinancement === "personnel",
+  }) : null;
+
   const generateDevisPDF = async (opts: { sendEmail?: boolean } = {}) => {
     if (!prenom || !nom) { toast.error("Veuillez renseigner votre nom et prénom"); return; }
     if (!selectedFormation || !formation) { toast.error("Veuillez sélectionner une formation"); return; }
@@ -352,6 +361,8 @@ export default function DevisPersonnel() {
       toast.error("Veuillez renseigner le nom de l'organisme financeur");
       return;
     }
+    // Seule la signature du devis attend : ni le compte ni l'accès aux cours ne sont concernés.
+    if (alerteRetract && hasSigned && !demandeCommencement) { toast.error(texteBlocageRetractation(alerteRetract)); return; }
 
     setGenerating(true);
     try {
@@ -393,6 +404,7 @@ export default function DevisPersonnel() {
         creneau: creneauSouhaite,
         signatureDataUrl,
         demandeCommencementAnticipe: demandeCommencement,
+        aucunPaiementAvant: alerteRetract ? texteAucunPaiement(alerteRetract) : undefined,
       });
 
       const fileName = `Devis_${prenom}_${nom}_${format(new Date(), "ddMMyyyy")}.pdf`;
@@ -436,6 +448,7 @@ export default function DevisPersonnel() {
             },
             dateDebutSouhaitee, creneauSouhaite,
             reponsesCritiques,
+            demandeCommencementAnticipe: demandeCommencement,
             pdfBase64,
           },
         );
@@ -469,6 +482,14 @@ export default function DevisPersonnel() {
           ...(reponsesCritiques.length > 0 ? { alertes: reponsesCritiques } : {}),
         },
       });
+
+      // Devis signé avec une session avant la fin du délai : le centre est averti (notification + e-mail à contact@ftransport.fr).
+      if (alerteRetract && hasSigned) {
+        sendAdminNotification({
+          type_document: TYPE_NOTIFICATION_RETRACTATION, nom, prenom, email, telephone,
+          donnees: { ...donneesAlerteCentre(alerteRetract, { formation: formation.label, caseCochee: demandeCommencement }), numero_devis: numDevis },
+        });
+      }
 
       if (!opts.sendEmail) {
         const url = URL.createObjectURL(devisFinal);
@@ -863,6 +884,13 @@ export default function DevisPersonnel() {
                 <p className="text-sm">
                   Vous disposez du délai de rétractation applicable (10 ou 14 jours) à compter de la signature. Ce droit ne peut pas être supprimé : signer ce devis ne vous y fait pas renoncer.
                 </p>
+                {alerteRetract && (
+                  <div role="alert" data-testid="encadre-retractation" className="rounded-lg border-2 border-orange-400 bg-orange-50 p-3 text-sm text-orange-900 space-y-1">
+                    <p className="font-semibold">{texteEncadreRetractation(alerteRetract)}</p>
+                    <p className="font-bold">{texteAucunPaiement(alerteRetract)}</p>
+                    {hasSigned && !demandeCommencement && <p>{texteBlocageRetractation(alerteRetract)}</p>}
+                  </div>
+                )}
                 <label className="flex items-start gap-3 cursor-pointer" data-testid="demande-commencement-devis">
                   <input
                     type="checkbox"
@@ -874,7 +902,7 @@ export default function DevisPersonnel() {
                   <span className="text-sm leading-relaxed">{DEMANDE_COMMENCEMENT_DEVIS}</span>
                 </label>
                 <p className="text-xs text-muted-foreground">
-                  Case facultative : vous pouvez signer sans la cocher.
+                  {alerteRetract ? "Case facultative : sans elle, choisissez une session qui commence après la fin du délai pour signer." : "Case facultative : vous pouvez signer sans la cocher."}
                 </p>
               </div>
             </CardContent>

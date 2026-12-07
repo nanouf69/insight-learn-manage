@@ -42,6 +42,7 @@ import ExamensBlancsResetTab from "./apprenant-sections/ExamensBlancsResetTab";
 import { ResultatsApprenantTab } from "./apprenant-sections/ResultatsApprenantTab";
 import { AccessDiagnosticTab } from "./apprenant-sections/AccessDiagnosticTab";
 import { CompteStatutBadge } from "./apprenant-sections/CompteStatutBadge";
+import { AlerteRetractationBadge } from "./apprenant-sections/AlerteRetractationBadge";
 import { SuiviEcranTab } from "./apprenant-sections/SuiviEcranTab";
 import ApprenantActivityReport from "@/components/cours-en-ligne/ApprenantActivityReport";
 import CoursPublic from "@/pages/CoursPublic";
@@ -577,6 +578,7 @@ export default function ApprenantDetailPage({ apprenantId, onBack }: ApprenantDe
               <Badge variant="outline">
                 {financementLabels[apprenant.mode_financement || ''] || apprenant.mode_financement || '-'}
               </Badge>
+              <AlerteRetractationBadge apprenantId={apprenant.id} modeFinancement={apprenant.mode_financement} />
               {formatsCours.map((f) => (
                 <Badge key={f} variant="outline" className="gap-1">
                   {f === "Cours du soir" ? <Moon className="w-3 h-3" /> : <Sun className="w-3 h-3" />}

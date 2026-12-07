@@ -26,7 +26,7 @@ Deno.serve(async (req) => {
     const { data, error } = await supabase
       .from("devis_envois")
       .select(
-        "*, apprenants(nom, prenom, email, formation_choisie, adresse, code_postal, ville, telephone, date_naissance, civilite)",
+        "*, apprenants(nom, prenom, email, formation_choisie, adresse, code_postal, ville, telephone, date_naissance, civilite, mode_financement)",
       )
       .eq("token", token)
       .maybeSingle();

@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { appliquerSignatureEmail } from "../_shared/signatureEmail.ts";
+import { objetAlerteCentre, TYPE_NOTIFICATION_RETRACTATION } from "../_shared/alerteRetractation.ts";
 
 
 const corsHeaders = {
@@ -510,7 +511,9 @@ serve(async (req) => {
       });
     }
     const docLabel = formatDocumentLabel(payload.type_document);
-    const subject = `[FTRANSPORT] ${docLabel} – ${payload.prenom || ""} ${(payload.nom || "").toUpperCase()}`;
+    const subject = payload.type_document === TYPE_NOTIFICATION_RETRACTATION
+      ? objetAlerteCentre(payload.nom, payload.prenom)
+      : `[FTRANSPORT] ${docLabel} – ${payload.prenom || ""} ${(payload.nom || "").toUpperCase()}`;
     const html = appliquerSignatureEmail(buildEmailHtml(payload));
 
     const resendRes = await fetch("https://api.resend.com/emails", {

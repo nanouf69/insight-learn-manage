@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { demandeCommencementApplicable, preuveDemandeCommencement } from "../_shared/demandeCommencementAnticipe.ts";
+import { alerteRetractation, financementPersonnel, jourParis, premiereDateFormation, texteBlocageRetractation } from "../_shared/alerteRetractation.ts";
 import { apposerSignatureTampon } from "../_shared/tamponFtransport.ts";
 import { appliquerSignatureEmail } from "../_shared/signatureEmail.ts";
 import { construirePreuveConsentementFormationContinue, estDevisFormationContinue, preuveDemarrageAnticipeFcTaxi, refusConsentementFormationContinue } from "../_shared/devisConsentementFc.ts";
@@ -120,6 +121,17 @@ Deno.serve(async (req) => {
     }
 
     if (!snap && demandeCommencementApplicable(devis as any)) {
+      // Session avant la fin du délai (14 jours, signature en ligne, date serveur) : la demande expresse est requise pour signer.
+      let modeFinancement: string | null = null;
+      if (devis.apprenant_id) {
+        const { data: fiche } = await supabase.from("apprenants").select("mode_financement").eq("id", devis.apprenant_id).maybeSingle();
+        modeFinancement = (fiche as any)?.mode_financement ?? null;
+      }
+      const alerte = alerteRetractation({ dateSignature: jourParis(signedAt), dateDebut: premiereDateFormation(devis.dates_formation), mode: "en_ligne",
+        personnel: financementPersonnel({ organisation_id: devis.organisation_id, mode_financement: modeFinancement }) });
+      if (alerte && formData.get("demande_commencement_anticipe") !== "true") {
+        return new Response(JSON.stringify({ error: texteBlocageRetractation(alerte) }), { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
       // Choix facultatif du client, enregistré coché OU non coché, horodaté serveur.
       consentements = {
         ...(consentements ?? {}),

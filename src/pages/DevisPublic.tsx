@@ -12,6 +12,8 @@ import { contractSections } from "@/lib/contratFormation/text";
 import { DevisFcTaxiSignature } from "@/components/devis/DevisFcTaxiSignature";
 import { modeFcTaxiDepuisModele } from "@/lib/pdf/devis-fc-taxi";
 import { DEMANDE_COMMENCEMENT_TEXTE, demandeCommencementApplicable } from "@/lib/devis/demandeCommencementAnticipe";
+import { alerteRetractation, donneesAlerteCentre, financementPersonnel, jourParis, premiereDateFormation, texteAucunPaiement, texteBlocageRetractation, texteEncadreRetractation, TYPE_NOTIFICATION_RETRACTATION } from "@/lib/devis/alerteRetractation";
+import { sendAdminNotification } from "@/lib/sendAdminNotification";
 import { CONSENTEMENT_FC_ANNULATION, CONSENTEMENT_FC_VERSION, CONSENTEMENTS_SIGNATURE, estDevisFormationContinue } from "@/lib/contratFormation/consentements";
 
 /* ─── DEVIS TYPE CONFIG ─── */
@@ -356,12 +358,22 @@ export default function DevisPublic() {
     setHasSigned(false);
   };
 
+  // Particulier sans contrat ni financeur, signature en ligne : 14 jours à compter de la signature (Paris).
+  const alerteRetract = devis && !parseDevisContratSnapshot(devis.contrat_conditions) && demandeCommencementApplicable(devis) ? alerteRetractation({
+    dateSignature: jourParis(devis.signed_at || new Date()),
+    dateDebut: premiereDateFormation(devis.dates_formation),
+    mode: "en_ligne",
+    personnel: financementPersonnel({ organisation_id: devis.organisation_id, mode_financement: apprenant?.mode_financement }),
+  }) : null;
+
   const handleSendDevis = async () => {
     // Validation
     const contrat = parseDevisContratSnapshot(devis?.contrat_conditions);
     if (!acceptCGV) { toast.error(contrat ? "Veuillez accepter le contrat de formation" : "Veuillez accepter les CGV"); return; }
     if (estDevisFormationContinue(devis) && !consentAnnulationFc) { toast.error("Veuillez confirmer avoir pris connaissance de la procédure écrite de demande d’annulation et de remboursement"); return; }
     if (estDevisFormationContinue(devis) && fcServeurVersion !== CONSENTEMENT_FC_VERSION) { toast.error("La preuve serveur n’est pas encore active : aucun document n’a été envoyé"); return; }
+    // Seule la signature du devis attend : ni le compte ni l'accès aux cours ne sont concernés.
+    if (alerteRetract && !acceptEarlyStart) { toast.error(texteBlocageRetractation(alerteRetract)); return; }
     if (!hasSigned) { toast.error("Veuillez signer le devis"); return; }
     if (!mentionAccord.toLowerCase().includes("lu et approuvé")) { toast.error("Veuillez écrire « Lu et approuvé, Bon pour accord »"); return; }
 
@@ -403,6 +415,13 @@ export default function DevisPublic() {
 
       setUploaded(true);
       toast.success("Devis signé envoyé avec succès !");
+      if (alerteRetract) {
+        sendAdminNotification({
+          type_document: TYPE_NOTIFICATION_RETRACTATION, nom: apprenant?.nom || devis.client_nom || "", prenom: apprenant?.prenom || "",
+          email: apprenant?.email || devis.client_email || undefined, telephone: apprenant?.telephone || devis.client_telephone || undefined,
+          donnees: donneesAlerteCentre(alerteRetract, { formation: devis.formation || devis.modele || "", caseCochee: acceptEarlyStart }),
+        });
+      }
     } catch (err: any) {
       console.error(err);
       toast.error(err.message || "Erreur lors de l'envoi");
@@ -812,6 +831,12 @@ export default function DevisPublic() {
               </label>
             </>) : (<>
             {/* Demande facultative de commencement anticipé (jamais une renonciation) */}
+            {alerteRetract && !dejaSigne && (
+              <div role="alert" data-testid="encadre-retractation" className="rounded border-2 border-orange-400 bg-orange-50 p-3 text-sm text-orange-900 space-y-1">
+                <p className="font-semibold">{texteEncadreRetractation(alerteRetract)}</p>
+                {!acceptEarlyStart && <p>{texteBlocageRetractation(alerteRetract)}</p>}
+              </div>
+            )}
             {demandeCommencementApplicable(devis) && (
             <label className="flex items-start gap-3 border border-yellow-200 rounded p-3 bg-yellow-50 cursor-pointer" data-testid="demande-commencement">
               <input type="checkbox" checked={acceptEarlyStart} onChange={(e) => setAcceptEarlyStart(e.target.checked)} className="w-5 h-5 mt-0.5 accent-blue-600" aria-label="Demande de commencement avant la fin du délai de rétractation" />
@@ -865,6 +890,7 @@ export default function DevisPublic() {
               </div>
             </div>
 
+            {alerteRetract && <p data-testid="aucun-paiement-avant" className="mt-6 rounded border-2 border-orange-400 bg-orange-50 p-3 text-sm font-bold text-orange-900">{texteAucunPaiement(alerteRetract)}</p>}
             {/* RIB */}
             <div className="border rounded-lg p-4 bg-gray-50 space-y-2 mt-6">
               <h3 className="font-bold text-sm text-gray-900">Coordonnées bancaires (RIB)</h3>
