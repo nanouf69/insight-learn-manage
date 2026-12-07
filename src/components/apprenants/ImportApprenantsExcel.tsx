@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Upload, FileSpreadsheet, Loader2, CheckCircle2, XCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { sendInscriptionEmails } from "@/lib/sendInscriptionEmails";
+import { estExportCpf, parseCsv } from "@/lib/importExportCpf";
+import { ImportExportCpfPanel } from "./ImportExportCpfPanel";
 
 interface ParsedRow {
   prenom: string;
@@ -76,11 +78,27 @@ export function ImportApprenantsExcel({ onImported }: { onImported?: () => void 
   const [results, setResults] = useState<RowResult[]>([]);
   const [importing, setImporting] = useState(false);
   const [fileName, setFileName] = useState("");
+  const [cpfTableau, setCpfTableau] = useState<string[][] | null>(null);
 
   const handleFile = async (file: File) => {
     setFileName(file.name);
     setResults([]);
+    setRows([]);
+    setCpfTableau(null);
     const buffer = await file.arrayBuffer();
+    // Export CPF (EDOF) : reconnu par ses en-têtes et enregistré automatiquement,
+    // sans e-mail ni accès (jamais par l'import générique ci-dessous).
+    const tableau = /\.csv$/i.test(file.name)
+      ? parseCsv(new TextDecoder("utf-8").decode(buffer))
+      : (() => {
+          const w = XLSX.read(buffer, { type: "array" });
+          return XLSX.utils.sheet_to_json<string[]>(w.Sheets[w.SheetNames[0]], { header: 1, raw: false, defval: "" })
+            .map((r) => r.map((c) => String(c ?? "")));
+        })();
+    if (estExportCpf(tableau[0] ?? [])) {
+      setCpfTableau(tableau);
+      return;
+    }
     const wb = XLSX.read(buffer, { type: "array" });
     const sheet = wb.Sheets[wb.SheetNames[0]];
     const raw = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" });
@@ -210,6 +228,7 @@ export function ImportApprenantsExcel({ onImported }: { onImported?: () => void 
     setRows([]);
     setResults([]);
     setFileName("");
+    setCpfTableau(null);
   };
 
   return (
@@ -218,7 +237,11 @@ export function ImportApprenantsExcel({ onImported }: { onImported?: () => void 
       onOpenChange={(v) => {
         if (!importing) {
           setOpen(v);
-          if (!v) reset();
+          if (!v) {
+            const recharger = !!cpfTableau;
+            reset();
+            if (recharger) onImported?.();
+          }
         }
       }}
     >
@@ -239,7 +262,8 @@ export function ImportApprenantsExcel({ onImported }: { onImported?: () => void 
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
             Colonnes reconnues : nom, prénom, email, téléphone, adresse, code postal, ville, type, formation, date début,
-            date fin, montant. Chaque apprenant importé reçoit la <strong>lettre de pré-information</strong> et le{" "}
+            date fin, montant. Un <strong>export CPF</strong> est reconnu et enregistré automatiquement dès le dépôt,
+            sans e-mail ni accès. Pour les autres tableurs, chaque apprenant importé reçoit la <strong>lettre de pré-information</strong> et le{" "}
             <strong>dossier de bienvenue</strong>, et ses accès aux cours en ligne sont ouverts aux dates inscrites.
           </p>
 
@@ -254,7 +278,16 @@ export function ImportApprenantsExcel({ onImported }: { onImported?: () => void 
             disabled={importing}
           />
 
-          {rows.length > 0 && (
+          {cpfTableau && (
+            <ImportExportCpfPanel
+              key={fileName}
+              tableau={cpfTableau}
+              fileName={fileName}
+              onRunning={setImporting}
+            />
+          )}
+
+          {!cpfTableau && rows.length > 0 && (
             <div className="rounded-lg border">
               <div className="flex items-center justify-between border-b px-3 py-2 text-sm">
                 <span className="font-medium">
@@ -302,13 +335,22 @@ export function ImportApprenantsExcel({ onImported }: { onImported?: () => void 
           )}
 
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setOpen(false)} disabled={importing}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setOpen(false);
+                const recharger = !!cpfTableau;
+                reset();
+                if (recharger) onImported?.();
+              }}
+              disabled={importing}
+            >
               Fermer
             </Button>
-            <Button onClick={handleImport} disabled={importing || rows.length === 0} className="gap-2">
+            {!cpfTableau && <Button onClick={handleImport} disabled={importing || rows.length === 0} className="gap-2">
               {importing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
               {importing ? "Import en cours..." : `Importer ${rows.length} apprenant(s)`}
-            </Button>
+            </Button>}
           </div>
         </div>
       </DialogContent>
