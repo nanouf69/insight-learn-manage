@@ -1,0 +1,100 @@
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+import type { FactureCpfControlee } from "./toutesFacturesCpf";
+
+export interface FiltresToutesFacturesCpfPdf {
+  constat: string;
+  statut: string;
+  debut: string;
+  fin: string;
+}
+
+export const ENTETES_TOUTES_FACTURES_CPF_PDF = [
+  "Destinataire",
+  "Nom/prénom apprenant",
+  "Numéro dossier CPF / CRM",
+  "Numéro original facture CPF",
+  "Numéro original facture CRM",
+  "Dates d’émission CPF / CRM",
+  "Type / statut règlement",
+  "Montant règlement CPF",
+  "Montant facturé CRM",
+  "Montant facturé CPF",
+  "Montant réglé CRM",
+  "Dates de règlement CPF / CRM",
+  "Écart comparable CRM − CPF",
+  "Constat / motifs",
+  "ID facture CRM",
+];
+
+const euroPdf = (valeur: number | null) => valeur === null
+  ? "Non disponible"
+  : `${valeur.toFixed(2).replace(".", ",")} EUR`;
+
+/** Projection d'affichage uniquement : les valeurs et identifiants sources restent inchangés. */
+export function lignesTableauToutesFacturesCpfPdf(lignes: FactureCpfControlee[]): string[][] {
+  return lignes.map((l) => [
+    l.destinataire || "Non renseigné",
+    l.nom || l.prenom ? `${l.prenom} ${l.nom}`.trim() : "Non identifié",
+    `CPF : ${l.dossierCpf}\nCRM : ${l.dossierCrm || "Non renseigné"}`,
+    l.numeroCpf,
+    l.numeroCrm || "Non renseigné",
+    `CPF : ${l.dateCpf}\nCRM : ${l.dateCrm || "Non renseigné"}`,
+    `FACTURE\n${l.statutReglement || "Non renseigné"}\nEn contrôle : ${l.controle || "Non renseigné"}`,
+    euroPdf(l.reglementCpf),
+    euroPdf(l.factureCrm),
+    euroPdf(l.factureCpf),
+    euroPdf(l.reglementCrm),
+    `CPF : ${l.dateReglementCpf || "Non disponible"}\nCRM : ${l.dateReglementCrm || "Non disponible / multiple"}`,
+    l.comparaisons.length
+      ? l.comparaisons.map((c) => `${c.base === "FACTURATION" ? "Facturation" : "Règlements"} : ${c.signe > 0 ? "+" : ""}${euroPdf(c.signe)}\nAbsolu : ${euroPdf(c.absolu)}`).join("\n")
+      : "Non comparable",
+    `${l.constat}\n${l.motifs.map((m) => `• ${m}`).join("\n")}`,
+    l.factureId || "Non renseigné",
+  ]);
+}
+
+export function telechargerToutesFacturesCpfPdf(lignes: FactureCpfControlee[], filtres: FiltresToutesFacturesCpfPdf) {
+  const doc = new jsPDF({ orientation: "landscape", format: "a3", compress: true });
+  const periode = filtres.debut || filtres.fin
+    ? `${filtres.debut || "sans début"} au ${filtres.fin || "sans fin"}`
+    : "toutes les dates couvertes";
+  const filtresTexte = `Constat : ${filtres.constat || "Tous les constats"} ; statut règlement : ${filtres.statut || "Tous les statuts"} ; émission CPF : ${periode}.`;
+  const titre = "FTRANSPORT — Contrôle de toutes les factures CPF";
+  const sousTitre = `${lignes.length} facture${lignes.length > 1 ? "s" : ""} CPF distincte${lignes.length > 1 ? "s" : ""} affichée${lignes.length > 1 ? "s" : ""} — FACTURE uniquement.`;
+  const note = "Montants facturés et règlements distincts. Un numéro retrouvé ne suffit pas à conclure « Conforme ».";
+
+  autoTable(doc, {
+    head: [ENTETES_TOUTES_FACTURES_CPF_PDF],
+    body: lignesTableauToutesFacturesCpfPdf(lignes),
+    startY: 38,
+    theme: "grid",
+    styles: { fontSize: 6, cellPadding: 1.2, overflow: "linebreak", valign: "top" },
+    headStyles: { fillColor: [13, 37, 64], textColor: 255, fontStyle: "bold" },
+    alternateRowStyles: { fillColor: [246, 248, 251] },
+    columnStyles: {
+      0: { cellWidth: 24 }, 1: { cellWidth: 24 }, 2: { cellWidth: 26 }, 3: { cellWidth: 22 },
+      4: { cellWidth: 22 }, 5: { cellWidth: 28 }, 6: { cellWidth: 26 }, 7: { cellWidth: 20 },
+      8: { cellWidth: 20 }, 9: { cellWidth: 20 }, 10: { cellWidth: 20 }, 11: { cellWidth: 27 },
+      12: { cellWidth: 25 }, 13: { cellWidth: 64 }, 14: { cellWidth: 28 },
+    },
+    rowPageBreak: "avoid",
+    margin: { left: 12, right: 12, top: 38, bottom: 14 },
+    didDrawPage: () => {
+      doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.setTextColor(13, 37, 64);
+      doc.text(titre, 12, 10);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(45, 55, 65);
+      doc.text(sousTitre, 12, 16);
+      doc.text(doc.splitTextToSize(filtresTexte, 396), 12, 22);
+      doc.setFontSize(7); doc.setTextColor(80, 80, 80);
+      doc.text(note, 12, 32);
+    },
+  });
+
+  const pages = doc.getNumberOfPages();
+  for (let page = 1; page <= pages; page += 1) {
+    doc.setPage(page); doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(90, 90, 90);
+    doc.text(`Page ${page} / ${pages}`, 408, 291, { align: "right" });
+  }
+  doc.save("controle-toutes-factures-CPF.pdf");
+}

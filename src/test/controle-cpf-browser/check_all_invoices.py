@@ -1,6 +1,7 @@
 import asyncio,csv,json
 from pathlib import Path
 from urllib.parse import urlparse
+from pypdf import PdfReader
 from playwright.async_api import async_playwright,expect
 OUT=Path('/tmp/browser/toutes-cpf')
 HEADER='NUMERO_DOSSIER;NUMERO_FACTURE;TYPE FACTURE;DATE_EMISSION_FACTURE;MONTANT_REGLEMENT;STATUT_REGLEMENT;DATE_REGLEMENT;DOSSIER EN CONTROLE O/N'
@@ -66,17 +67,30 @@ async def main():
    assert rows[0]['MONTANT_REGLEMENT_CPF']=='100.00' and rows[0]['MONTANT_FACTURE_CRM']=='500.00'
    assert rows[0]['ECART_REGLEMENTS_CRM_MOINS_CPF']=='Non comparable' and rows[0]['MONTANT_FACTURE_CPF']=='Non disponible'
    assert rows[1]['DESTINATAIRE']=='Non renseigné' and rows[1]['NUMERO_FACTURE_CRM']=='Non renseigné'
-   # Constat et périodes : le CSV suit exactement les filtres.
+   if w==1280:
+    async with page.expect_download() as d:await panel.get_by_role('button',name='Télécharger les factures affichées en PDF',exact=True).click()
+    path=OUT/'all-invoices.pdf';await (await d.value).save_as(str(path))
+    assert path.stat().st_size>1000
+    reader=PdfReader(str(path));text='\n'.join((p.extract_text() or '') for p in reader.pages)
+    assert '000000' in text and '000335' in text and 'Facture CRM manquante' in text
+    print(f'PDF intégral : {len(reader.pages)} pages, {path.stat().st_size} octets, première et dernière facture présentes.')
+   # Constat et périodes : le CSV et le PDF suivent exactement les filtres.
    await page.get_by_label('Constat',exact=True).click();await page.get_by_role('option',name='Facture CRM retrouvée',exact=True).click()
    await expect(panel.get_by_text('1 / 336 factures CPF distinctes',exact=True)).to_be_visible()
    async with page.expect_download() as d:await panel.get_by_role('button',name='Exporter toutes les factures affichées CSV',exact=True).click()
    path=OUT/f'filtered-{w}.csv';await (await d.value).save_as(str(path))
    with path.open(encoding='utf-8-sig',newline='') as f:assert len(list(csv.DictReader(f,delimiter=';')))==1
+   async with page.expect_download() as d:await panel.get_by_role('button',name='Télécharger les factures affichées en PDF',exact=True).click()
+   path=OUT/f'filtered-{w}.pdf';await (await d.value).save_as(str(path))
+   reader=PdfReader(str(path));text='\n'.join((p.extract_text() or '') for p in reader.pages)
+   assert '000000' in text and '000001' not in text and '1 facture CPF distincte affichée' in text
    await page.get_by_label('Émission CPF — du',exact=True).fill('2026-06-01')
    await expect(panel.get_by_text('0 / 336 factures CPF distinctes',exact=True)).to_be_visible()
+   await expect(panel.get_by_role('button',name='Télécharger les factures affichées en PDF',exact=True)).to_be_disabled()
    await page.get_by_label('Émission CPF — au',exact=True).fill('2026-05-01')
    await expect(panel.get_by_role('alert')).to_have_text('La fin de période doit être postérieure ou égale au début.')
    await expect(panel.get_by_role('button',name='Exporter toutes les factures affichées CSV',exact=True)).to_be_disabled()
+   await expect(panel.get_by_role('button',name='Télécharger les factures affichées en PDF',exact=True)).to_be_disabled()
    await page.get_by_label('Émission CPF — du',exact=True).fill('');await page.get_by_label('Émission CPF — au',exact=True).fill('')
    await page.get_by_label('Constat',exact=True).click();await page.get_by_role('option',name='Tous les constats',exact=True).click()
    await page.get_by_label('Statut règlement CPF',exact=True).click();await page.get_by_role('option',name='Versé',exact=True).click()

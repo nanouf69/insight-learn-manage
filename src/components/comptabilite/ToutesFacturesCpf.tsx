@@ -4,8 +4,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Download, ExternalLink } from "lucide-react";
+import { Download, ExternalLink, FileDown } from "lucide-react";
 import { CONSTATS_CPF, exporterToutesFacturesCpf, filtrerToutesFacturesCpf, type FactureCpfControlee } from "@/lib/comptabilite/toutesFacturesCpf";
+import { telechargerToutesFacturesCpfPdf } from "@/lib/comptabilite/toutesFacturesCpfPdf";
+import { toast } from "sonner";
 import { CpfTableViewport } from "./CpfTableViewport";
 
 const euro = (v: number | null) => v === null ? "Non disponible" : new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(v);
@@ -15,6 +17,18 @@ export function ToutesFacturesCpf({ lignes, erreur, telecharger }: { lignes: Fac
   const periodeInvalide = !!debut && !!fin && debut > fin;
   const visibles = useMemo(() => periodeInvalide ? [] : filtrerToutesFacturesCpf(lignes, { constat: constat === "tous" ? "" : constat, statut: statut === "tous" ? "" : statut, debut, fin }), [lignes, constat, statut, debut, fin, periodeInvalide]);
   const statuts = [...new Set(lignes.flatMap((l) => l.statutsReglement))].filter(Boolean).sort();
+  const exporterPdf = () => {
+    try {
+      telechargerToutesFacturesCpfPdf(visibles, {
+        constat: constat === "tous" ? "" : constat,
+        statut: statut === "tous" ? "" : statut,
+        debut,
+        fin,
+      });
+    } catch {
+      toast.error("Le PDF n’a pas pu être créé. Aucune facture ni aucun paiement n’a été modifié.");
+    }
+  };
   return <div className="min-w-0 space-y-4 py-3">
     {erreur && <p role="alert" className="text-destructive">{erreur}</p>}
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -24,7 +38,7 @@ export function ToutesFacturesCpf({ lignes, erreur, telecharger }: { lignes: Fac
       <div><Label htmlFor="toutes-cpf-fin">Émission CPF — au</Label><Input id="toutes-cpf-fin" type="date" value={fin} onChange={(e) => setFin(e.target.value)} /></div>
     </div>
     {periodeInvalide && <p role="alert" className="text-destructive">La fin de période doit être postérieure ou égale au début.</p>}
-    <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold">{visibles.length} / {lignes.length} factures CPF distinctes</p><Button variant="outline" disabled={periodeInvalide} onClick={() => telecharger(exporterToutesFacturesCpf(visibles), "controle-toutes-factures-CPF.csv")}><Download className="mr-2 h-4 w-4" />Exporter toutes les factures affichées CSV</Button></div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold">{visibles.length} / {lignes.length} factures CPF distinctes</p><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={periodeInvalide} onClick={() => telecharger(exporterToutesFacturesCpf(visibles), "controle-toutes-factures-CPF.csv")}><Download className="mr-2 h-4 w-4" />Exporter toutes les factures affichées CSV</Button><Button variant="outline" disabled={periodeInvalide || !visibles.length} onClick={exporterPdf}><FileDown className="mr-2 h-4 w-4" />Télécharger les factures affichées en PDF</Button></div></div>
     <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">{CONSTATS_CPF.map((c) => <p key={c}>{c} : <strong>{visibles.filter((l) => l.constat === c).length}</strong></p>)}</div>
     <p className="text-sm text-muted-foreground">FACTURE uniquement ; avances et avoirs séparés sous les onglets. Montants facturés et règlements restent distincts. Un numéro retrouvé ne suffit pas à conclure « Conforme ».</p>
     {!visibles.length ? <p className="py-3 text-muted-foreground">Aucune facture dans le périmètre et les filtres sélectionnés.</p> : <CpfTableViewport><Table className="min-w-[3000px]">
