@@ -1281,6 +1281,27 @@ export function ComptabilitePage() {
     });
   }, [allFactures, facturesMasquees, search, filterStatut, filterFinancement, filterTypeFlux, filterAnnee, apprenantNames, filterDoublons, doublonsParId]);
 
+  // Affichage progressif : la liste complète (2 000+ lignes) figeait l'écran. Recherche, filtres,
+  // compteurs, totaux et export portent toujours sur toutes les factures.
+  const PAS_LISTE_FACTURES = 100;
+  const [limiteListeFactures, setLimiteListeFactures] = useState(PAS_LISTE_FACTURES);
+  useEffect(() => { setLimiteListeFactures(PAS_LISTE_FACTURES); }, [search, filterStatut, filterFinancement, filterTypeFlux, filterAnnee, filterDoublons]);
+  const portionAffichee = (list: Facture[]) => {
+    const cible = factureCibleId ? list.findIndex((f) => f.id === factureCibleId) : -1;
+    return list.slice(0, Math.max(limiteListeFactures, cible + 1));
+  };
+  const suiteListe = (list: Facture[]) => {
+    const affichees = portionAffichee(list).length;
+    if (affichees >= list.length) return null;
+    return (
+      <div className="flex flex-wrap items-center justify-center gap-2 border-t p-3 text-sm text-muted-foreground">
+        <span>{affichees} affichées sur {list.length}</span>
+        <Button size="sm" variant="outline" onClick={() => setLimiteListeFactures((n) => Math.max(n, affichees) + PAS_LISTE_FACTURES)}>Afficher {Math.min(PAS_LISTE_FACTURES, list.length - affichees)} de plus</Button>
+        <Button size="sm" variant="ghost" onClick={() => setLimiteListeFactures(Number.MAX_SAFE_INTEGER)}>Tout afficher</Button>
+      </div>
+    );
+  };
+
   useEffect(() => {
     if (loading || activeTab !== "factures" || !factureCibleId) return;
     const frame = requestAnimationFrame(() => {
@@ -2065,9 +2086,10 @@ export function ComptabilitePage() {
                         ) : (
                           <Table>
                             <TableHeader>{headerRow(true)}</TableHeader>
-                            <TableBody>{renderRows(ventes, true)}</TableBody>
+                            <TableBody>{renderRows(portionAffichee(ventes), true)}</TableBody>
                           </Table>
                         )}
+                        {suiteListe(ventes)}
                       </div>
 
                       {/* ACHATS */}
@@ -2087,9 +2109,10 @@ export function ComptabilitePage() {
                         ) : (
                           <Table>
                             <TableHeader>{headerRow(false)}</TableHeader>
-                            <TableBody>{renderRows(achats, false)}</TableBody>
+                            <TableBody>{renderRows(portionAffichee(achats), false)}</TableBody>
                           </Table>
                         )}
+                        {suiteListe(achats)}
                       </div>
                     </div>
                   );
