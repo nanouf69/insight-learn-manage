@@ -2507,6 +2507,13 @@
       "when": 1796668811083,
       "tag": "0357_import_dossiers_factures_brouillons",
       "breakpoints": true
+    },
+    {
+      "idx": 358,
+      "version": "7",
+      "when": 1796723862775,
+      "tag": "0358_emargement_feuille_vide",
+      "breakpoints": true
     }
   ]
 }

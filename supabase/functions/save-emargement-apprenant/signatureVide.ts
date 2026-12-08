@@ -16,3 +16,19 @@ export function signatureVide(dataUrl: string): boolean {
     return true;
   } catch { return true; }
 }
+
+/**
+ * Image VIERGE certaine : PNG RGBA entièrement transparent. Règle stricte, réservée au déblocage
+ * d'une feuille déjà enregistrée : image illisible ou portant le moindre trait = jamais vierge.
+ */
+export function signatureVierge(dataUrl: string): boolean {
+  const m = /^data:image\/png;base64,([a-z0-9+/=\s]+)$/i.exec((dataUrl || "").trim());
+  if (!m) return false;
+  try {
+    const bin = Uint8Array.from(atob(m[1].replace(/\s/g, "")), c => c.charCodeAt(0));
+    const img = decode(bin);
+    if (img.channels !== 4 || img.data.length === 0) return false;
+    for (let i = 3; i < img.data.length; i += 4) if (img.data[i] > 0) return false;
+    return true;
+  } catch { return false; }
+}

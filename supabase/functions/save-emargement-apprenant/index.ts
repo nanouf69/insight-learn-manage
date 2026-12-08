@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { traiterRegularisation } from "./regularisation.ts";
-import { signatureVide } from "./signatureVide.ts";
+import { signatureVide, signatureVierge } from "./signatureVide.ts";
 import { dateSignatureAutorisee, SIGNATURE_PASSEE_REFUSEE } from "./dateSignature.ts";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
@@ -158,7 +158,24 @@ Deno.serve(async (req) => {
     if (existingError) return json({ error: existingError.message, code: existingError.code }, 400);
 
     const existing = existingRows?.[0];
-    const hasFilledSignature = Boolean(String(existing?.signature_data_url || "").trim()) || existing?.absent === true;
+    // Feuille visible dont l'image enregistrée est VIERGE (aucun trait) : ce n'est pas une signature.
+    // L'image est archivée à l'identique puis complétée par la signature de l'élève (heure réelle), en une transaction.
+    const ancienneImage = String(existing?.signature_data_url || "");
+    if (existing?.masque === false && existing?.absent !== true && ancienneImage.trim() && signatureVierge(ancienneImage)) {
+      if (absent) return json({ success: false, code: "feuille_vierge",
+        error: "Une feuille sans signature est enregistrée pour ce créneau. Signez-le, ou contactez le centre pour une absence." }, 409);
+      const { error: completerError } = await supabase.rpc("emargement_completer_feuille_vide", {
+        p_emargement_id: existing.id, p_image_vierge: ancienneImage, p_signature: signature, p_auteur: user.id,
+        p_user_agent: row.user_agent, p_confirme_lieu: row.confirme_presence_lieu, p_confirme_identite: row.confirme_identite,
+      });
+      if (completerError) return json({ success: false, error: completerError.message, code: completerError.code }, completerError.code === "P0541" ? 403 : 400);
+      const { data: relu, error: reluError } = await lireFeuilleVisible();
+      if (reluError) return json({ success: false, error: "Émargement non confirmé : vérification impossible", code: "relecture_emargement" }, 503);
+      if (relu?.[0]?.id !== existing.id || relu[0].signature_data_url !== signature) return json({ success: false,
+        error: "Aucune feuille visible signée ne confirme cet émargement. Contactez le centre.", code: "emargement_non_confirme" }, 409);
+      return json({ success: true, complete: true });
+    }
+    const hasFilledSignature = Boolean(ancienneImage.trim()) || existing?.absent === true;
     if (existing?.masque === false && hasFilledSignature) return json({ success: true, duplicate: true });
 
     if (!existing) {

@@ -8,6 +8,7 @@ import { PRATIQUE_HORAIRES, type CreneauKey } from "@/lib/agendaSlots";
 import { getPratiqueDates } from "@/lib/pratiqueEmargements";
 import { SIGNATURE_NAOUFAL_DATA_URL } from "@/lib/signatureNaoufal";
 import { lireSignaturesDossier, indexerEmargements, creneauxManquants } from '@/lib/emargementLecture';
+import { signatureTracee, signatureVierge } from '@/lib/signatureVierge';
 import { lireFenetresEmargement, fenetresDues } from '@/lib/emargementFenetres';
 import cachetAsset from "@/assets/cachet-ftransport.png.asset.json";
 import { autorisationsPourCreneau, EMARGEMENT_TARDIF_ACTIF, signatureTardive, type AutorisationTardive } from '@/lib/emargementTardif';
@@ -100,7 +101,7 @@ const formatShortDate = (iso?: string | null) => {
 };
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const hasValidSignature = (r?: EmargementRow) => Boolean(r?.signature_data_url?.trim()) || r?.absent === true;
+const hasValidSignature = (r?: EmargementRow) => signatureTracee(r?.signature_data_url) || r?.absent === true;
 
 type GroupedEmargements = {
   matin?: EmargementRow;
@@ -162,7 +163,7 @@ export const buildEmargementHTML = (
     .map(([date, { matin, apresMidi, soir, soir1, soir2, expectedSet }]) => {
       const jourLabel = capitalize(formatDateFR(date));
       const sigImg = (r: EmargementRow | undefined, creneau: CreneauKey, expectedSlot = false) => {
-        const cell = r?.absent === true ? `<span>Absence déclarée</span>` : r?.signature_data_url
+        const cell = r?.absent === true ? `<span>Absence déclarée</span>` : signatureTracee(r?.signature_data_url)
           ? `<img src="${r.signature_data_url}" alt="Signature" style="max-height:55px;max-width:95%;"/>`
           : expectedSlot ? missingSignatureCell(date, creneau) : "";
         const versions = (options?.versions ?? []).filter(v => v.id !== r?.id && v.date_emargement === date && normalizeCreneauKey(v.demi_journee) === creneau);
@@ -646,9 +647,9 @@ export default function EmargementsSignesViewer({ apprenantId, completed, onComp
                           <span className="text-[10px] text-muted-foreground italic">Non signé</span>
                         )}
                       </div>
-                      {r?.absent !== true && signatureTardive(date, r?.signed_at) && <p className="text-xs text-muted-foreground mb-2">Signé tardivement le {new Date(r?.signed_at ?? '').toLocaleString('fr-FR', { timeZone: 'Europe/Paris' })}</p>}
+                      {r?.absent !== true && signatureTracee(r?.signature_data_url) && signatureTardive(date, r?.signed_at) && <p className="text-xs text-muted-foreground mb-2">Signé tardivement le {new Date(r?.signed_at ?? '').toLocaleString('fr-FR', { timeZone: 'Europe/Paris' })}</p>}
                       <div className="border rounded bg-white flex items-center justify-center h-[90px]">
-                        {r?.signature_data_url ? (
+                        {signatureTracee(r?.signature_data_url) ? (
                           <img
                             src={r.signature_data_url}
                             alt={`Signature ${label}`}
@@ -670,6 +671,7 @@ export default function EmargementsSignesViewer({ apprenantId, completed, onComp
                           <span className="text-[10px] text-muted-foreground italic">Signature manquante</span>
                         )}
                       </div>
+                      {signatureVierge(r?.signature_data_url) && r?.absent !== true && <p className="mt-1 text-xs text-amber-800">Une feuille a été enregistrée sans aucun trait de signature le {new Date(r?.signed_at ?? '').toLocaleString('fr-FR', { timeZone: 'Europe/Paris' })} : ce créneau reste à signer.</p>}
                       {rows.filter(v => v.id !== r?.id && v.date_emargement === date && normalizeCreneauKey(v.demi_journee) === key).map(v => <div key={v.id} className="mt-2 border-t pt-2 text-xs text-muted-foreground">Version conservée — {new Date(v.signed_at).toLocaleString('fr-FR', { timeZone: 'Europe/Paris' })}{v.signature_data_url && <img src={v.signature_data_url} alt="Signature conservée" className="max-h-20 object-contain" />}</div>)}
                       {canSign && !hasValidSignature(r) && expectedSet?.has(key) && apprenantId && isWithinFormation(date) && (
                         <Button

@@ -1,12 +1,13 @@
 import type { CreneauKey } from "@/lib/agendaSlots";
+import { signatureTracee } from "@/lib/signatureVierge";
 
 export interface CreneauAttendu { date: string; creneau: CreneauKey }
 export interface LigneEmargement { date_emargement: string; demi_journee: string; signature_data_url?: string | null; absent?: boolean | null }
 
-/** Créneau traité = signature réelle enregistrée OU absence déclarée (jamais une ligne vide). */
+/** Créneau traité = signature réelle enregistrée OU absence déclarée (jamais une ligne vide ni une image vierge). */
 export function clesTraitees(rows: LigneEmargement[]): Set<string> {
   return new Set(rows
-    .filter((r) => Boolean(String(r.signature_data_url || "").trim()) || r.absent === true)
+    .filter((r) => signatureTracee(r.signature_data_url) || r.absent === true)
     .map((r) => `${r.date_emargement}|${r.demi_journee}`));
 }
 

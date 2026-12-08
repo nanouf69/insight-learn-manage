@@ -72,6 +72,7 @@ export function SignaturesManquantesDialog({ open, onClose, dossiers, erreur, ch
       <div className="min-w-0">
         <p className="font-medium capitalize">{dateLongue(c.date)}</p>
         <p className="text-sm text-muted-foreground">{creneauLabel(c.creneau)} · {c.horaire}{c.pratique ? " · formation pratique" : ""}</p>
+        {c.feuilleViergeLe && c.etat === "a_signer" && <p className="text-xs text-amber-800" data-testid="feuille-vierge">Feuille enregistrée sans aucun trait de signature{heureReelle(c.feuilleViergeLe) ? ` le ${heureReelle(c.feuilleViergeLe)}` : ""} : ce créneau reste à signer.</p>}
       </div>
       {c.etat === "a_signer" ? (
         <Button size="sm" onClick={() => setCible({ c, n: Date.now() })} disabled={chargement}>

@@ -3,6 +3,7 @@ import type { CreneauKey } from '@/lib/agendaSlots';
 import { maintenantParis } from '@/lib/heureParis';
 import { lireFenetresEmargement, horaireFenetre, type FenetreEmargement } from '@/lib/emargementFenetres';
 import { lireSignaturesDossier, indexerEmargements, cleCreneauEmargement, type LigneEmargement } from '@/lib/emargementLecture';
+import { signatureTracee, signatureVierge } from '@/lib/signatureVierge';
 
 /**
  * Liste persistante des créneaux de l'élève : seul le serveur décide ce qui est prévu et
@@ -23,6 +24,8 @@ export interface CreneauEleve {
   /** Heure réelle du dépôt enregistrée par le serveur (signature ou absence). */
   signeLe: string | null;
   ouvreLe: string;
+  /** Une feuille a été enregistrée à cette date avec une image vierge (aucun trait) : elle reste à signer. */
+  feuilleViergeLe: string | null;
 }
 
 export interface DossierCreneaux { apprenantId: string; lie: boolean; creneaux: CreneauEleve[] }
@@ -43,7 +46,8 @@ export function etatCreneauxDossier(
     if (vus.has(cle)) continue;
     vus.add(cle);
     const ligne = index.get(cle);
-    const signe = Boolean(ligne?.signature_data_url?.trim());
+    const signe = signatureTracee(ligne?.signature_data_url);
+    const vierge = !signe && ligne?.absent !== true && signatureVierge(ligne?.signature_data_url);
     const absence = !signe && ligne?.absent === true;
     // Un créneau futur non encore ouvert par le serveur n'est jamais listé comme manquant.
     if (!signe && !absence && !f.ouverte && f.date_cours > aujourdhui) continue;
@@ -51,6 +55,7 @@ export function etatCreneauxDossier(
       apprenantId, lie, date: f.date_cours, creneau: f.creneau, horaire: horaireFenetre(f), pratique: f.pratique,
       etat: signe ? 'signe' : absence ? 'absence' : f.ouverte ? 'a_signer' : 'pas_encore_ouvert',
       signeLe: signe || absence ? ligne?.signed_at ?? null : null, ouvreLe: f.ouvre_le,
+      feuilleViergeLe: vierge ? ligne?.signed_at ?? null : null,
     });
   }
   return out.sort((a, b) => a.date.localeCompare(b.date) || (ORDRE[a.creneau] ?? 9) - (ORDRE[b.creneau] ?? 9));

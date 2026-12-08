@@ -43,10 +43,10 @@ function fixture(initial: Row[], race?: "masked" | "visible" | "zero-update" | "
     }),
   };
   let handler: ((request: Request) => Promise<Response>) | undefined;
-  new Function("createClient", "Deno", "traiterRegularisation", "signatureVide", "corsHeaders", js)(
+  new Function("createClient", "Deno", "traiterRegularisation", "signatureVide", "signatureVierge", "corsHeaders", js)(
     () => client,
     { env: { get: () => "synthetic-service-value" }, serve: (h: typeof handler) => { handler = h; } },
-    () => { throw new Error("No regularisation permitted"); }, () => false, {},
+    () => { throw new Error("No regularisation permitted"); }, () => false, () => false, {},
   );
   return { rows, mutations, client, request: async () => {
     if (!handler) throw new Error("Missing handler");

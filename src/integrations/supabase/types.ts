@@ -4809,6 +4809,52 @@ export type Database = {
         }
         Relationships: []
       }
+      emargement_feuilles_vides_archive: {
+        Row: {
+          ancien_signed_at: string | null
+          ancienne_empreinte: string
+          ancienne_ligne: NonNullable<Json>
+          ancienne_signature_data_url: string
+          apprenant_id: string
+          completee_le: string
+          completee_par: string
+          date_emargement: string
+          demi_journee: string
+          emargement_id: string
+          id: string
+          pixels_traces: number
+        }
+        ComputedFields: never
+        Insert: {
+          ancien_signed_at?: string | null
+          ancienne_empreinte: string
+          ancienne_ligne: NonNullable<Json>
+          ancienne_signature_data_url: string
+          apprenant_id: string
+          completee_le?: string
+          completee_par: string
+          date_emargement: string
+          demi_journee: string
+          emargement_id: string
+          id?: string
+          pixels_traces?: number
+        }
+        Update: {
+          ancien_signed_at?: string | null
+          ancienne_empreinte?: string
+          ancienne_ligne?: NonNullable<Json>
+          ancienne_signature_data_url?: string
+          apprenant_id?: string
+          completee_le?: string
+          completee_par?: string
+          date_emargement?: string
+          demi_journee?: string
+          emargement_id?: string
+          id?: string
+          pixels_traces?: number
+        }
+        Relationships: []
+      }
       emargement_regularisations: {
         Row: {
           apprenant_id: string
@@ -12903,6 +12949,18 @@ export type Database = {
       eb_reponses_renseignees: { Args: { _r: Json }; Returns: boolean }
       emargement_annuler_refus: {
         Args: { p_emargement_id: string; p_raison: string }
+        Returns: Json
+      }
+      emargement_completer_feuille_vide: {
+        Args: {
+          p_auteur: string
+          p_confirme_identite: boolean
+          p_confirme_lieu: boolean
+          p_emargement_id: string
+          p_image_vierge: string
+          p_signature: string
+          p_user_agent: string
+        }
         Returns: Json
       }
       emargement_controle_creneau: {

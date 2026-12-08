@@ -1,5 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import type { CreneauKey } from '@/lib/agendaSlots';
+import { signatureTracee } from '@/lib/signatureVierge';
 
 export interface LigneEmargement {
   id: string;
@@ -17,7 +18,8 @@ export function normaliserCreneauEmargement(value: string): CreneauKey | null {
   if (v === 'soir-2') return 'soir_2';
   return v === 'matin' || v === 'soir' ? v : null;
 }
-export const emargementRenseigne = (r?: LigneEmargement) => Boolean(r?.signature_data_url?.trim()) || r?.absent === true;
+/** Renseigné = signature réellement tracée ou absence déclarée ; une image vierge enregistrée n'est pas une signature. */
+export const emargementRenseigne = (r?: LigneEmargement) => signatureTracee(r?.signature_data_url) || r?.absent === true;
 
 /** Stable read projection only: never infer a dossier from a name or a signature timestamp. */
 export function indexerEmargements(rows: LigneEmargement[]) {
