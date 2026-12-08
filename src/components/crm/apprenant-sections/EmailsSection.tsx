@@ -1572,6 +1572,15 @@ export function EmailsSection({ apprenant }: EmailsSectionProps) {
                     }} 
                   />
                 )}
+                {selectedEmail.has_attachments && (
+                  <div className="flex items-start gap-2 rounded-md border border-border bg-muted p-3 text-sm" role="status">
+                    <Paperclip className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <div>
+                      <p className="font-medium">Pièces jointes envoyées</p>
+                      <p className="text-muted-foreground">Les fichiers n’ont pas été conservés dans cet historique : ils ne peuvent pas être consultés ici.</p>
+                    </div>
+                  </div>
+                )}
                 <div className="flex flex-wrap justify-end gap-2 pt-2 border-t">
                   <EmailVersSmsDialog email={selectedEmail} telephone={apprenant.telephone ?? ''} nom={`${apprenant.prenom ?? ''} ${apprenant.nom ?? ''}`} />
                   {selectedEmail.type === 'sent' && (
