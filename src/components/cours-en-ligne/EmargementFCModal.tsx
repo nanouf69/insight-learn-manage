@@ -247,8 +247,9 @@ export const EmargementFCModal = ({
       }
 
       // Formation pratique : matin + après-midi signés en une seule fois.
+      let dejaEnregistre = 0;
       for (const c of allCreneaux) {
-        await saveEmargement({
+        const resultat = await saveEmargement({
           apprenant_id: apprenantId,
           user_id: userId,
           date_emargement: effectiveDate,
@@ -260,10 +261,18 @@ export const EmargementFCModal = ({
           confirme_presence_lieu: confirmPresenceLieu,
           confirme_identite: identityConfirmed,
         });
+        if (resultat?.duplicate === true) dejaEnregistre++;
       }
-      toast({
+      // Créneau déjà renseigné sur le serveur : l'enregistrement existant est conservé tel quel.
+      if (dejaEnregistre === allCreneaux.length) toast({
+        title: "Créneau déjà enregistré",
+        description: "Une signature ou une absence existait déjà pour ce créneau : elle est conservée, rien n'a été remplacé.",
+      });
+      else toast({
         title: "Émargement validé",
-        description: isMultiCreneau
+        description: isRattrapage
+          ? "Signature enregistrée à l'heure réelle de votre dépôt, pour la date du cours indiquée."
+          : isMultiCreneau
           ? `Signatures ${allCreneaux.map((c) => creneauLabel(c).toLowerCase()).join(" et ")} enregistrées. Bonne formation !`
           : `Signature ${creneauLabel(demi).toLowerCase()} enregistrée. Bonne formation !`,
       });
@@ -466,6 +475,12 @@ export const EmargementFCModal = ({
                 ✅ <strong>Une seule signature</strong> valide toute la journée.
               </>
             )}
+            {isRattrapage && (
+              <span data-testid="mention-heure-reelle">
+                <br />
+                La date ci-dessus est celle du cours. <strong>L'heure enregistrée sera l'heure réelle de votre dépôt</strong> (maintenant) : rien n'est antidaté.
+              </span>
+            )}
           </AlertDescription>
         </Alert>
 
@@ -505,15 +520,17 @@ export const EmargementFCModal = ({
                 required
               />
               <span className="text-base text-amber-900">
-                <strong>Je confirme que je suis bien au lieu de formation</strong>{" "}
-                {isMultiCreneau
+                <strong>{isRattrapage ? "Je confirme avoir été réellement présent au lieu de formation" : "Je confirme que je suis bien au lieu de formation"}</strong>{" "}
+                {isRattrapage
+                  ? `le ${dateLabel}, ${isMultiCreneau ? "toute la journée (matin et après-midi)" : `pour ce créneau (${creneauLabel(demi)} — ${horaire(demi)})`}.`
+                  : isMultiCreneau
                   ? "pour toute la journée (matin et après-midi)."
                   : `pour ce créneau (${creneauLabel(demi)} — ${horaire(demi)}).`}
               </span>
             </label>
             <p className="text-xs text-muted-foreground flex items-start gap-2">
               <ShieldCheck className="w-4 h-4 mt-0.5 shrink-0" />
-              En signant et en cochant la case, vous attestez sur l'honneur de votre présence effective sur le lieu de formation.
+              En signant et en cochant la case, vous attestez sur l'honneur de votre présence effective sur le lieu de formation{isRattrapage ? " à la date du cours" : ""}.
             </p>
           </div>
         ) : (

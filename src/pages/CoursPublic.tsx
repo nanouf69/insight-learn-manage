@@ -77,6 +77,7 @@ import { PresenceCheckModal } from "@/components/cours-en-ligne/PresenceCheckMod
 import { IdentityConfirmModal } from "@/components/cours-en-ligne/IdentityConfirmModal";
 import { ApprenantChatWidget } from "@/components/chat/ApprenantChatWidget";
 import { EmargementFCModal, isFormationContinue } from "@/components/cours-en-ligne/EmargementFCModal";
+import { SignaturesManquantesDialog, useCreneauxEmargement } from "@/components/cours-en-ligne/SignaturesManquantes";
 import { isPresentielType, getExpectedEmargements, type CreneauKey } from "@/lib/agendaSlots";
 import { calculerAccesCours } from "@/lib/accesCoursFenetre";
 import { lireExtensionAcces } from '@/lib/crmActionsEleve';
@@ -1590,6 +1591,10 @@ const CoursPublic = ({ embedded, apprenantOverride }: CoursPublicProps) => {
   }, [identityConfirmed, alreadyConnected, showPresenceModal, showInactivityModal, cleAuth, embedded, selectedModule, isInExam, emargementFCStatus, emargementCreneau, emargementDate, emargementApprenantId, apprenant?.id]);
   // Nouvelle authentification du même compte (sans remontage) : relire les feuilles dues.
   useEffect(() => { if (cleAuth) setEmargementRefreshTick((t) => t + 1); }, [cleAuth]);
+  // Accès persistant « Signer les créneaux manquants » : liste serveur (dossier du compte +
+  // dossiers liés par l'administration), relue à la connexion, au retour sur l'onglet et après signature.
+  const creneauxEleve = useCreneauxEmargement({ userId: user?.id, apprenantId: apprenant?.id, actif: !embedded && !!user && !!apprenant?.id, cleAuth, rafraichir: emargementRefreshTick });
+  const [showCreneauxManquants, setShowCreneauxManquants] = useState(false);
 
 
   // Track section navigation (Accueil / Examens / Notes) so the activity report
@@ -1965,22 +1970,42 @@ const CoursPublic = ({ embedded, apprenantOverride }: CoursPublicProps) => {
   // Règle définitive (30/09) : une signature manquante ne bloque jamais l'accès.
   // Rappel non bloquant affiché dans l'espace élève (bandeau + bouton Signer).
   const signatureEnAttente = needsEmargement && emargementFCStatus !== "checking" && emargementFCStatus !== "erreur";
-  const bandeauSignature = signatureEnAttente ? (
+  // La liste serveur prime : tout créneau ouvert et vide garde un accès visible, même après
+  // fermeture de la fenêtre automatique, dans un module ou au retour d'un examen.
+  const nbCreneauxASigner = creneauxEleve.aSigner.length;
+  const nbPasses = creneauxEleve.lu ? creneauxEleve.aSigner.filter((c) => c.date < maintenantParis().dateISO).length : emargementEnRetard;
+  const erreurFeuilles = creneauxEleve.erreur ?? (emargementFCStatus === "erreur" && (isFC || isPres || emargementPratiquePending) ? "connexion ou serveur indisponible" : null);
+  const signatureBloquee = !identityConfirmed || alreadyConnected || showPresenceModal || showInactivityModal || isInExam;
+  const bandeauSignature = !embedded && (nbCreneauxASigner > 0 || signatureEnAttente) ? (
     <div data-testid="bandeau-signature-en-attente" className="fixed inset-x-0 bottom-0 z-40 bg-amber-100 border-t border-amber-300 text-amber-900 pb-[env(safe-area-inset-bottom)] shadow-lg">
       <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm">
-        <span>📝 <strong>Signature en attente</strong> — merci de signer votre feuille d'émargement (obligatoire pour votre dossier de formation).{emargementEnRetard > 0 ? ` ${emargementEnRetard} créneau${emargementEnRetard > 1 ? "x" : ""} passé${emargementEnRetard > 1 ? "s" : ""} non signé${emargementEnRetard > 1 ? "s" : ""} : la date du cours est conservée et l'heure réelle de signature est enregistrée.` : ""}</span>
-        <Button size="sm" disabled={!identityConfirmed || alreadyConnected || showPresenceModal || showInactivityModal || isInExam} onClick={() => setShowSignatureModal(true)}>Signer</Button>
+        <span>📝 <strong>Signature en attente</strong> — merci de signer votre feuille d'émargement (obligatoire pour votre dossier de formation).{nbPasses > 0 ? ` ${nbPasses} créneau${nbPasses > 1 ? "x" : ""} passé${nbPasses > 1 ? "s" : ""} non signé${nbPasses > 1 ? "s" : ""} : la date du cours est conservée et l'heure réelle de signature est enregistrée.` : ""}</span>
+        <Button size="sm" data-testid="bouton-creneaux-manquants" disabled={signatureBloquee} onClick={() => { setShowCreneauxManquants(true); void creneauxEleve.recharger(); }}>Signer les créneaux manquants{nbCreneauxASigner > 0 ? ` (${nbCreneauxASigner})` : ""}</Button>
       </div>
     </div>
-  ) : emargementFCStatus === "erreur" && (isFC || isPres || emargementPratiquePending) ? (
+  ) : !embedded && erreurFeuilles ? (
     <div data-testid="bandeau-signature-erreur" className="fixed inset-x-0 bottom-0 z-40 bg-amber-100 border-t border-amber-300 text-amber-900 pb-[env(safe-area-inset-bottom)] shadow-lg">
       <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm">
-        <span>⚠️ Impossible de vérifier vos feuilles d'émargement pour le moment (connexion ou serveur indisponible).</span>
-        <Button size="sm" variant="outline" onClick={() => setEmargementRefreshTick((t) => t + 1)}>Réessayer</Button>
+        <span>⚠️ Impossible de vérifier vos feuilles d'émargement pour le moment : {erreurFeuilles}. Rien n'indique que tout est signé.</span>
+        <Button size="sm" variant="outline" onClick={() => { setEmargementRefreshTick((t) => t + 1); void creneauxEleve.recharger(); }}>Réessayer</Button>
       </div>
     </div>
   ) : null;
-  const modalSignature = signatureEnAttente && showSignatureModal && !isInExam && !showPresenceModal && !showInactivityModal && (embedded || (identityConfirmed && !alreadyConnected)) && emargementFCStatus === "needed" && emargementCreneau ? (
+  const listeCreneauxManquants = showCreneauxManquants && !signatureBloquee && !embedded && user && apprenant?.id ? (
+    <SignaturesManquantesDialog
+      open
+      onClose={() => setShowCreneauxManquants(false)}
+      dossiers={creneauxEleve.dossiers}
+      erreur={creneauxEleve.erreur}
+      chargement={creneauxEleve.chargement}
+      lu={creneauxEleve.lu}
+      onRecharger={creneauxEleve.recharger}
+      onSigne={() => setEmargementRefreshTick((t) => t + 1)}
+      userId={effectiveUserId!}
+      apprenant={{ nom: apprenant.nom, prenom: apprenant.prenom, type_apprenant: apprenant.type_apprenant, formation_choisie: apprenant.formation_choisie }}
+    />
+  ) : null;
+  const modalSignature = signatureEnAttente && showSignatureModal && !showCreneauxManquants && !isInExam && !showPresenceModal && !showInactivityModal && (embedded || (identityConfirmed && !alreadyConnected)) && emargementFCStatus === "needed" && emargementCreneau ? (
     <EmargementFCModal
       key={`${emargementDate || "today"}|${emargementCreneau}`}
       apprenantId={emargementApprenantId || apprenant!.id!}
@@ -2056,6 +2081,7 @@ const CoursPublic = ({ embedded, apprenantOverride }: CoursPublicProps) => {
       <div className={`min-h-screen bg-background${bandeauSignature ? " pb-28" : ""}`}>
         {bandeauSignature}
         {modalSignature}
+        {listeCreneauxManquants}
         <ErrorBoundary>
           <StableModuleDetailView
             key={`${apprenant?.id ?? "preview"}:${selectedModule.id}`}
@@ -2406,6 +2432,7 @@ const CoursPublic = ({ embedded, apprenantOverride }: CoursPublicProps) => {
     <div className={`${embedded ? "" : "min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-slate-50"}${bandeauSignature ? " pb-28" : ""}`}>
        {bandeauSignature}
        {modalSignature}
+       {listeCreneauxManquants}
        {/* Top navbar */}
        <nav className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-white shadow-lg">
          <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2 px-4 py-3">
