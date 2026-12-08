@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useQuery, QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { MODULES_DATA } from "@/components/cours-en-ligne/formations-data";
+import { lireDerogationsModules, ouvrirAccesModule } from "@/lib/moduleAccessDerogation";
 
 interface ResetCoursTabProps {
   apprenant: any;
@@ -224,6 +225,13 @@ export function ResetCoursTab({ apprenant, queryClient }: ResetCoursTabProps) {
     enabled: hasAccount,
   });
 
+  // Accès ouverts individuellement (droit d'accès seul, jamais une validation)
+  const { data: accesOuverts = [], isError: accesOuvertsErreur } = useQuery({
+    queryKey: ["reset-acces-ouverts", apprenant.id],
+    queryFn: () => lireDerogationsModules(apprenant.id),
+    enabled: hasAccount,
+  });
+
   // Fetch quiz results count per module
   const { data: quizResults = [] } = useQuery({
     queryKey: ["reset-quiz-results", apprenant.id],
@@ -310,30 +318,19 @@ export function ResetCoursTab({ apprenant, queryClient }: ResetCoursTabProps) {
     const mod = MODULES_DATA.find((m) => m.id === moduleId);
     const moduleLabel = getDisplayLabel(moduleId, mod?.nom || "Module");
     const confirmed = window.confirm(
-      `Débloquer le module "${moduleLabel}" pour ${apprenant.prenom} ${apprenant.nom} ?\n\nCela marquera le module comme complété (déblocage manuel) afin de permettre l'accès aux modules suivants.`
+      `Ouvrir l'accès au module "${moduleLabel}" pour ${apprenant.prenom} ${apprenant.nom} ?\n\nL'élève pourra entrer dans ce module sans avoir terminé les précédents. Le module reste « Non fait » tant qu'il ne l'a pas réellement terminé : aucune réponse, note ou progression n'est modifiée.`
     );
     if (!confirmed) return;
 
     setUnlockingModule(moduleId);
     try {
-      const { error } = await supabase
-        .from("apprenant_module_completion")
-        .upsert(
-          {
-            apprenant_id: apprenant.id,
-            module_id: moduleId,
-            score_obtenu: 0,
-            score_max: 0,
-            status: "completed",
-            progress: 100,
-            completed_at: new Date().toISOString(),
-          },
-          { onConflict: "apprenant_id,module_id" }
-        );
-      if (error) throw error;
-
-      queryClient.invalidateQueries({ queryKey: ["reset-completions"] });
-      toast.success(`Module "${moduleLabel}" débloqué`);
+      const cree = await ouvrirAccesModule(
+        apprenant.id,
+        moduleId,
+        "Accès ouvert par l'administration depuis la fiche apprenant, sans validation pédagogique",
+      );
+      queryClient.invalidateQueries({ queryKey: ["reset-acces-ouverts", apprenant.id] });
+      toast.success(cree ? `Accès ouvert au module "${moduleLabel}"` : `L'accès au module "${moduleLabel}" était déjà ouvert`);
     } catch (error: any) {
       toast.error("Erreur : " + error.message);
     } finally {
@@ -438,16 +435,19 @@ export function ResetCoursTab({ apprenant, queryClient }: ResetCoursTabProps) {
                         ) : (
                           <Badge variant="outline">Non fait</Badge>
                         )}
+                        {!isCompleted && accesOuverts.includes(mod.id) && (
+                          <Badge variant="secondary" className="ml-2">Accès ouvert</Badge>
+                        )}
                       </TableCell>
                       <TableCell className="text-center">
                         <div className="flex items-center justify-center gap-2">
-                          {!isCompleted && (
+                          {!isCompleted && !accesOuverts.includes(mod.id) && (
                             <Button
                               variant="outline"
                               size="sm"
-                              disabled={unlockingModule === mod.id}
+                              disabled={unlockingModule === mod.id || accesOuvertsErreur}
                               onClick={() => unlockModule(mod.id)}
-                              title="Débloquer manuellement ce module (marque comme complété)"
+                              title="Ouvrir l'accès à ce module pour cet élève, sans le marquer terminé"
                             >
                               {unlockingModule === mod.id ? (
                                 <RotateCcw className="w-3 h-3 mr-1 animate-spin" />

@@ -34,3 +34,15 @@ export function matieresRestantesAvecDerogation(
   const remaining = matieres.filter(m => !submitted.has(m.id)).map(m => m.id);
   return remaining.length ? remaining : null;
 }
+
+/** Admin grant of access to one module, append-only: never writes a completion.
+ * Returns false when the access was already open (nothing written).
+ */
+export async function ouvrirAccesModule(apprenantId: string, moduleId: number, motif: string): Promise<boolean> {
+  const { error } = await supabase.from('module_acces_derogations')
+    .insert({ apprenant_id: apprenantId, module_id: moduleId, motif });
+  if (error && error.code !== '23505') throw error;
+  const ouverts = await lireDerogationsModules(apprenantId);
+  if (!ouverts.includes(moduleId)) throw new Error("Ouverture non confirmée par le serveur");
+  return !error;
+}
