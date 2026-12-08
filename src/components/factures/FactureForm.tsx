@@ -1,3 +1,4 @@
+import { Link as RouterLink } from "react-router-dom";
 import { useState, useEffect, useRef, useMemo, useDeferredValue } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
@@ -926,6 +927,9 @@ export function FactureForm() {
         <div>
           <h2 className="text-2xl font-bold">Création de Facture</h2>
           <p className="text-muted-foreground">Format conforme à votre modèle de facturation</p>
+          <Button asChild variant="link" className="h-auto p-0 mt-1">
+            <RouterLink to="/?section=comptabilite&onglet=import-dossiers">Créer des factures en brouillon depuis un fichier Excel/CSV →</RouterLink>
+          </Button>
         </div>
         <div className="flex gap-2">
           <Button onClick={handleSaveDraft} variant="outline"><Save className="w-4 h-4 mr-2" />Brouillon</Button>
