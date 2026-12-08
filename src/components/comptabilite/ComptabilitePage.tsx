@@ -8,7 +8,8 @@ import { PrelevementsTab } from "./PrelevementsTab";
 import { ControleExportCpf } from "./ControleExportCpf";
 import { PaiementsPersonnelsTab } from "./PaiementsPersonnelsTab";
 import { ImportDossiersFacturationTab } from "./ImportDossiersFacturationTab";
-import { validerBrouillonImporte } from "@/lib/comptabilite/numeroFacture";
+import { validerBrouillonImporte, lireProchainNumeroFacture, numerosPrevisionnels } from "@/lib/comptabilite/numeroFacture";
+import { useQuery } from "@tanstack/react-query";
 import { identifierFacturesCpfAbsentes, type ArchiveCpf } from "@/lib/comptabilite/controleCpf";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -1220,6 +1221,13 @@ export function ComptabilitePage() {
     [factures, facturesMasquees],
   );
 
+  // Numéros prévus des brouillons importés (lecture seule), à la suite de la dernière facture.
+  const prochainNumeroFacture = useQuery({ queryKey: ["prochain-numero-facture", brouillonsImportes.length], queryFn: lireProchainNumeroFacture, staleTime: 0, enabled: brouillonsImportes.length > 0 });
+  const numerosPrevusBrouillons = useMemo(
+    () => numerosPrevisionnels(prochainNumeroFacture.data, brouillonsImportes.map((b) => b.id)),
+    [prochainNumeroFacture.data, brouillonsImportes],
+  );
+
   const controleAbsencesCpfListe = useMemo(() => {
     if (!archivesCpfListe) return { ids: new Set<string>(), erreur: erreurLectureCpfListe };
     try {
@@ -1836,7 +1844,9 @@ export function ComptabilitePage() {
                       >
                         <TableCell className="font-medium">
                           <div className="flex items-center gap-2">
-                            <span className={cn(absenteCpf && "font-bold text-destructive")}>{f.numero}</span>
+                            {numerosPrevusBrouillons[f.id]
+                              ? <span title={`Numéro provisoire du brouillon : ${f.numero}`}>{numerosPrevusBrouillons[f.id]}<span className="block text-xs font-normal text-muted-foreground">Numéro prévu — brouillon</span></span>
+                              : <span className={cn(absenteCpf && "font-bold text-destructive")}>{f.numero}</span>}
                             {isAvoir && <Badge variant="outline" className="border-rose-300 text-rose-700">Avoir</Badge>}
                             {absenteCpf && <Badge variant="destructive" className="shrink-0 whitespace-nowrap">Absente de l’export CPF</Badge>}
                             {showActions && (
