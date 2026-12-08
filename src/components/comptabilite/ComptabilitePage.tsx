@@ -170,6 +170,9 @@ function CopierNom({ nom }: { nom: string }) {
   );
 }
 
+// Adresse proposée quand aucun mail de destinataire n'est connu (demande du dirigeant, 08/12) ; reste modifiable avant enregistrement.
+const EMAIL_FACTURE_PAR_DEFAUT = "naoufal.guenichi@yahoo.fr";
+
 export function ComptabilitePage() {
   const [controleCpfOpen, setControleCpfOpen] = useState(false);
   const [archivesCpfListe, setArchivesCpfListe] = useState<ArchiveCpf[] | null>(null);
@@ -278,8 +281,8 @@ export function ComptabilitePage() {
         if (!actif || controller.signal.aborted) return;
         if (email) toast.dismiss(avisId);
         if (!emailFactureModifie.current) {
-          setEditFactureForm(form => ({ ...form, client_email: email }));
-          setEmailFactureErreur(!email);
+          setEditFactureForm(form => ({ ...form, client_email: email || EMAIL_FACTURE_PAR_DEFAUT }));
+          setEmailFactureErreur(false);
         }
       } catch {
         if (actif && !controller.signal.aborted) {
@@ -402,7 +405,7 @@ export function ComptabilitePage() {
       numero_convention: (f as any).numero_convention || "",
       apprenant_id: (f as any).apprenant_id || "",
       type_prestation: f.type_prestation || "",
-      client_email: f.client_email || "",
+      client_email: f.client_email || EMAIL_FACTURE_PAR_DEFAUT,
     });
     setApprenantSearch("");
     loadApprenantOptions();
