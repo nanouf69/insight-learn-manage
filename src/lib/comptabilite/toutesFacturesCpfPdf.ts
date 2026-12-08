@@ -20,7 +20,6 @@ export const ENTETES_TOUTES_FACTURES_CPF_PDF = [
   "Montant facturé CRM",
   "Montant règlement CPF",
   "Écart (facturé CRM - réglé CPF)",
-  "Montant réglé CRM",
   "Dates de règlement CPF / CRM",
   "Constat / motifs",
 ];
@@ -44,7 +43,7 @@ export function moisDesDates(ligne: string): string {
 }
 /** Ajoute, au-dessus de chaque ligne contenant une date, une ligne portant le mois. */
 export const avecMoisAuDessus = (texte: string) => texte.split("\n").flatMap((l) => { const m = moisDesDates(l); return m ? [m, l] : [l]; }).join("\n");
-export const COLONNES_DATES_PDF = [5, 7, 10];
+export const COLONNES_DATES_PDF = [5, 7, 9];
 const LIGNE_MOIS = new RegExp(`^(?:${MOIS_FRANCAIS.join("|")})(?: / (?:${MOIS_FRANCAIS.join("|")}))*$`);
 
 /** Projection d'affichage uniquement : les valeurs et identifiants sources restent inchangés. */
@@ -59,7 +58,6 @@ export function lignesTableauToutesFacturesCpfPdf(lignes: FactureCpfControlee[])
     euroPdf(l.factureCrm),
     `${euroPdf(l.reglementCpf)}\n${texteVersementBancaire(l.versementsBanque ?? null, l.reglementCpf)}`,
     ecartPdf(ecartFactureCrmReglementCpf(l)),
-    euroPdf(l.reglementCrm),
     `CPF : ${l.dateReglementCpf || "Non disponible"}\nCRM : ${l.dateReglementCrm || "Non disponible / multiple"}\n${texteDateBanque(l.versementsBanque ?? null)}`,
     `${l.constat}\n${l.motifs.map((m) => `• ${m}`).join("\n")}`,
   ]);
@@ -86,8 +84,8 @@ export function telechargerToutesFacturesCpfPdf(lignes: FactureCpfControlee[], f
     columnStyles: {
       0: { cellWidth: 26 }, 1: { cellWidth: 26 }, 2: { cellWidth: 28 }, 3: { cellWidth: 24 },
       4: { cellWidth: 24 }, 5: { cellWidth: 22 }, 6: { cellWidth: 28 },
-      7: { cellWidth: 30 }, 8: { cellWidth: 26 }, 9: { cellWidth: 22 }, 10: { cellWidth: 30 },
-      11: { cellWidth: 110 },
+      7: { cellWidth: 30 }, 8: { cellWidth: 26 }, 9: { cellWidth: 30 },
+      10: { cellWidth: 132 },
     },
     didParseCell: (data) => {
       const texte = String(data.cell.raw ?? "");

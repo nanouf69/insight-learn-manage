@@ -103,10 +103,10 @@ describe("quatrième onglet : toutes les factures CPF", () => {
     expect(pdf).toHaveLength(2);
     expect(pdf[0][3]).toBe("0001");
     expect(pdf[0][4]).toBe(" 0001 ");
-    expect(pdf[0]).toHaveLength(12);
+    expect(pdf[0]).toHaveLength(11);
     expect(pdf[0][7]).toBe("100,00 EUR\nDate de versement non vérifiée (rapprochement non lu)");
     expect(pdf[0][8]).toBe("0,00 EUR");
-    expect(pdf[0][11]).toContain("Écart à vérifier");
+    expect(pdf[0][10]).toContain("Écart à vérifier");
     expect(pdf[1][8]).toBe("Non calculable");
     expect(pdf[1][4]).toBe("Pas de facture"); expect(pdf[1][5]).toBe("Pas de facture");
     expect(pdf[1][1]).toBe("Non identifié");
