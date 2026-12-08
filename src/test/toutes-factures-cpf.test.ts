@@ -103,12 +103,20 @@ describe("quatrième onglet : toutes les factures CPF", () => {
     expect(pdf).toHaveLength(2);
     expect(pdf[0][3]).toBe("0001");
     expect(pdf[0][4]).toBe(" 0001 ");
-    expect(pdf[0]).toHaveLength(13);
-    expect(pdf[0][8]).toBe("100,00 EUR\nDate de versement non vérifiée (rapprochement non lu)");
-    expect(pdf[0][9]).toBe("0,00 EUR");
-    expect(pdf[0][12]).toContain("Écart à vérifier");
-    expect(pdf[1][9]).toBe("Non calculable");
+    expect(pdf[0]).toHaveLength(12);
+    expect(pdf[0][7]).toBe("100,00 EUR\nDate de versement non vérifiée (rapprochement non lu)");
+    expect(pdf[0][8]).toBe("0,00 EUR");
+    expect(pdf[0][11]).toContain("Écart à vérifier");
+    expect(pdf[1][8]).toBe("Non calculable");
+    expect(pdf[1][4]).toBe("Pas de facture"); expect(pdf[1][5]).toBe("Pas de facture");
     expect(pdf[1][1]).toBe("Non identifié");
+  });
+  it("facture CRM liée à une fiche sans dossier CPF saisi : le nom de la fiche s'affiche, signalé, sans devenir une identité prouvée", () => {
+    const l = controle([f({ dossierCpf: "", apprenant_id: "eleve", nom: "FICTIF", prenom: "Isam" } as any)])[0];
+    expect(l).toMatchObject({ nom: "", apprenantId: null, nomFiche: "FICTIF", prenomFiche: "Isam" }); expect(l.constat).not.toBe("Conforme");
+    expect(lignesTableauToutesFacturesCpfPdf([l])[0][1]).toBe("Isam FICTIF\n(Fiche liée à la facture CRM)");
+    const sansFiche = controle([f({ dossierCpf: "", apprenant_id: null, nom: "X", prenom: "Y" } as any)])[0];
+    expect(lignesTableauToutesFacturesCpfPdf([sansFiche])[0][1]).toBe("Non identifié");
   });
   it("écart facturé CRM − réglé CPF signé, et tri par date de facture CRM", () => {
     expect(ecartFactureCrmReglementCpf({ factureCrm: 2960, reglementCpf: 2000.1 })).toBe(959.9);
@@ -148,7 +156,7 @@ describe("date de versement bancaire sous le montant CPF", () => {
   it("le constat et l'écart ne dépendent pas du versement bancaire", () => {
     const l = controle()[0];
     expect({ ...l, versementsBanque: [{ date: "2026-05-20", montant: 1 }] }.constat).toBe(l.constat);
-    expect(lignesTableauToutesFacturesCpfPdf([{ ...l, versementsBanque: [{ date: "2026-05-20", montant: 100 }] }])[0][8]).toBe("100,00 EUR\nVersé sur le compte le 20/05/2026");
+    expect(lignesTableauToutesFacturesCpfPdf([{ ...l, versementsBanque: [{ date: "2026-05-20", montant: 100 }] }])[0][7]).toBe("100,00 EUR\nVersé sur le compte le 20/05/2026");
   });
 });
 import { attribuerVersementsBancairesCpf, texteDateBanque } from "@/lib/comptabilite/versementsBancairesCpf";

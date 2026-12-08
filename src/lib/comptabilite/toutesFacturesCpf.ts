@@ -7,6 +7,8 @@ export type ConstatCpf = typeof CONSTATS_CPF[number];
 export interface FactureCpfControlee {
   cle: string; numeroCpf: string; numeroCrm: string; dossierCpf: string; dossierCrm: string;
   destinataire: string | null; nom: string; prenom: string; apprenantId: string | null; factureId: string | null;
+  /** Affichage seul : apprenant de la fiche liée à la facture CRM, même si le dossier CPF n'est pas rapproché ; n'entre dans aucun constat. */
+  nomFiche?: string; prenomFiche?: string;
   dateCpf: string; datesCpf: string[]; dateCrm: string; dateReglementCpf: string; dateReglementCrm: string;
   reglementCpf: number | null; factureCpf: number | null; factureCrm: number | null; reglementCrm: number | null;
   statutReglement: string; statutsReglement: string[]; controle: string; constat: ConstatCpf; motifs: string[];
@@ -50,6 +52,7 @@ export function controlerToutesFacturesCpf(factures: FactureControleCpf[], archi
       cle, numeroCpf: uniques(os.flatMap((o) => [...o.numeros])).join(" / "), numeroCrm: uniques(fs.map((f) => f.numero)).join(" / "),
       dossierCpf: uniques(os.flatMap((o) => [...o.dossiers])).join(" / "), dossierCrm: f?.dossierCpf ?? "",
       destinataire: f?.client_nom || null, nom: identite ? f?.nom ?? "" : "", prenom: identite ? f?.prenom ?? "" : "", apprenantId: identite ? f?.apprenant_id ?? null : null,
+      nomFiche: f?.apprenant_id ? f.nom ?? "" : "", prenomFiche: f?.apprenant_id ? f.prenom ?? "" : "",
       factureId: f?.id ?? null, dateCpf: uniques(ls.map((l) => l.date)).join(" / "), datesCpf: uniques(ls.map((l) => l.date)), dateCrm: f?.date_emission ?? "",
       dateReglementCpf: uniques(ls.map((l) => l.dateReglement ?? "")).join(" / "), dateReglementCrm: f?.dateReglementCrm ?? "",
       reglementCpf: os.length === 1 ? valeur(l.montantReglement) : null, factureCpf: os.length === 1 ? valeur(l.montantFacture) : null,
@@ -89,6 +92,15 @@ export function controlerToutesFacturesCpf(factures: FactureControleCpf[], archi
   });
 }
 
+/** Affichage seul : identité prouvée par le dossier CPF, sinon apprenant de la fiche liée à la facture CRM (signalé comme tel). */
+export function nomApprenantAffiche(l: Pick<FactureCpfControlee, "nom" | "prenom" | "nomFiche" | "prenomFiche">): { texte: string; source: "dossier" | "fiche" | null } {
+  const prouve = `${l.prenom} ${l.nom}`.trim(); if (prouve) return { texte: prouve, source: "dossier" };
+  const fiche = `${l.prenomFiche ?? ""} ${l.nomFiche ?? ""}`.trim();
+  return fiche ? { texte: fiche, source: "fiche" } : { texte: "Non identifié", source: null };
+}
+export const MENTION_FICHE_FACTURE = "Fiche liée à la facture CRM";
+export const PAS_DE_FACTURE_CRM = "Pas de facture";
+
 /** Affichage seul : facturé CRM − règlement CPF, en centimes entiers ; n'entre dans aucun constat ni motif. */
 export function ecartFactureCrmReglementCpf(l: Pick<FactureCpfControlee, "factureCrm" | "reglementCpf">): number | null {
   return l.factureCrm === null || l.reglementCpf === null ? null : (centimesCpf(l.factureCrm) - centimesCpf(l.reglementCpf)) / 100;
@@ -108,6 +120,6 @@ export function exporterToutesFacturesCpf(lignes: FactureCpfControlee[]) {
   const cell = (v: unknown) => { const s = String(v ?? ""); return `"${(/^[=+\-@\t\r]/.test(s) && !/^-?\d+\.\d{2}$/.test(s) ? "'" + s : s).replace(/"/g, '""')}"`; };
   const euro = (v: number | null) => v === null ? "Non disponible" : v.toFixed(2);
   const entete = ["DESTINATAIRE", "NOM_APPRENANT", "PRENOM_APPRENANT", "DOSSIER_CPF", "DOSSIER_CRM", "NUMERO_FACTURE_CPF", "NUMERO_FACTURE_CRM", "DATE_EMISSION_CPF", "DATE_EMISSION_CRM", "TYPE", "MONTANT_REGLEMENT_CPF", "MONTANT_FACTURE_CRM", "MONTANT_FACTURE_CPF", "MONTANT_REGLE_CRM", "ECART_FACTURE_CRM_MOINS_REGLEMENT_CPF", "DATE_REGLEMENT_CPF", "DATE_REGLEMENT_CRM", "STATUT_REGLEMENT", "DOSSIER_EN_CONTROLE", "ECART_FACTURATION_CRM_MOINS_CPF", "ECART_REGLEMENTS_CRM_MOINS_CPF", "CONSTAT", "MOTIFS", "ID_FACTURE_CRM", "ID_APPRENANT_CRM", "OBSERVATIONS", "REPETITIONS_INTERNES"];
-  return "\uFEFF" + [entete, ...lignes.map((l) => [l.destinataire || "Non renseigné", l.nom || "Non identifié", l.prenom, l.dossierCpf, l.dossierCrm || "Non renseigné", l.numeroCpf, l.numeroCrm || "Non renseigné", l.dateCpf, l.dateCrm, "FACTURE", euro(l.reglementCpf), euro(l.factureCrm), euro(l.factureCpf), euro(l.reglementCrm), (() => { const e = ecartFactureCrmReglementCpf(l); return e === null ? "Non calculable" : e.toFixed(2); })(), l.dateReglementCpf, l.dateReglementCrm, l.statutReglement, l.controle,
+  return "\uFEFF" + [entete, ...lignes.map((l) => [l.destinataire || "Non renseigné", l.nom || l.nomFiche || "Non identifié", l.nom ? l.prenom : l.prenomFiche ?? "", l.dossierCpf, l.dossierCrm || "Non renseigné", l.numeroCpf, l.numeroCrm || "Non renseigné", l.dateCpf, l.dateCrm, "FACTURE", euro(l.reglementCpf), euro(l.factureCrm), euro(l.factureCpf), euro(l.reglementCrm), (() => { const e = ecartFactureCrmReglementCpf(l); return e === null ? "Non calculable" : e.toFixed(2); })(), l.dateReglementCpf, l.dateReglementCrm, l.statutReglement, l.controle,
     ...(["FACTURATION", "REGLEMENTS"] as const).map((base) => { const c = l.comparaisons.find((c) => c.base === base); return c ? c.signe.toFixed(2) : "Non comparable"; }), l.constat, l.motifs.join(" | "), l.factureId ?? "", l.apprenantId ?? "", l.observations, l.repetitions])].map((r) => r.map(cell).join(";")).join("\r\n");
 }

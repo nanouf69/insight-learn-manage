@@ -42,7 +42,13 @@ async def main():
    await expect(panel.get_by_text('336 / 336 factures CPF distinctes',exact=True)).to_be_visible()
    assert await panel.get_by_role('cell',name='Facture CRM manquante',exact=False).count()==335
    assert await panel.get_by_role('cell',name='Facture CRM retrouvée',exact=False).count()==1
-   assert await panel.get_by_role('cell',name='Non identifié',exact=True).count()==336
+   assert await panel.get_by_role('cell',name='Non identifié',exact=True).count()==335
+   await expect(panel.get_by_role('cell',name='Alice TEST',exact=False)).to_contain_text('Fiche liée à la facture CRM')
+   assert await panel.get_by_role('columnheader',name='Date d’émission CPF',exact=True).count()==0
+   pas=panel.get_by_role('cell',name='Pas de facture',exact=True)
+   assert await pas.count()==670
+   assert await pas.first.evaluate('(e)=>getComputedStyle(e).color')=='rgb(220, 38, 38)'
+   await pas.first.screenshot(path=str(OUT/f'pas-de-facture-{w}.png'))
    assert await panel.get_by_text('Versé sur le compte le 20/05/2026',exact=True).count()==1
    assert await panel.get_by_text('Versement non retrouvé dans le rapprochement',exact=True).count()==335
    # Chaque colonne atteignable, en-tête fixe, dernière facture accessible.
@@ -108,7 +114,7 @@ async def main():
    state['fail']=False;await page.get_by_role('button',name='Actualiser',exact=True).click();await page.get_by_role('tab',name='Contrôle de toutes les factures CPF (336)',exact=True).wait_for()
    await page.get_by_label('Année civile',exact=True).fill('2025');await page.get_by_text('Aucun export conservé pour cette année et ce SIRET.',exact=True).wait_for();assert await page.get_by_role('tab').count()==0
    assert not errors,errors;assert not blocked,blocked
-   print(f'PASS {w}px : 336/336 factures, 335 absentes + 1 retrouvée, 15 colonnes/dernier lien et ligne, quatre onglets, CSV intégral/filtré, filtres/année/erreurs, plein écran, aucun appel écriture ni erreur JS.')
+   print(f'PASS {w}px : 336/336 factures, 335 absentes + 1 retrouvée, colonnes/dernier lien et ligne, quatre onglets, CSV intégral/filtré, filtres/année/erreurs, plein écran, aucun appel écriture ni erreur JS.')
    await context.close()
   await browser.close()
 asyncio.run(main())

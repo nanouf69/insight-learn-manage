@@ -1,6 +1,6 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { ecartFactureCrmReglementCpf, type FactureCpfControlee } from "./toutesFacturesCpf";
+import { ecartFactureCrmReglementCpf, nomApprenantAffiche, MENTION_FICHE_FACTURE, PAS_DE_FACTURE_CRM, type FactureCpfControlee } from "./toutesFacturesCpf";
 import { texteDateBanque, texteVersementBancaire } from "./versementsBancairesCpf";
 
 export interface FiltresToutesFacturesCpfPdf {
@@ -17,7 +17,6 @@ export const ENTETES_TOUTES_FACTURES_CPF_PDF = [
   "Numéro original facture CPF",
   "Numéro original facture CRM",
   "Date facture CRM",
-  "Date d’émission CPF",
   "Montant facturé CRM",
   "Montant règlement CPF",
   "Écart (facturé CRM - réglé CPF)",
@@ -25,7 +24,8 @@ export const ENTETES_TOUTES_FACTURES_CPF_PDF = [
   "Dates de règlement CPF / CRM",
   "Constat / motifs",
 ];
-export const COLONNE_ECART_PDF = 9;
+export const COLONNE_ECART_PDF = 8;
+export const COLONNES_FACTURE_CRM_PDF = [4, 5];
 
 const euroPdf = (valeur: number | null) => valeur === null
   ? "Non disponible"
@@ -39,12 +39,11 @@ export const ecartPdf = (valeur: number | null) => valeur === null
 export function lignesTableauToutesFacturesCpfPdf(lignes: FactureCpfControlee[]): string[][] {
   return lignes.map((l) => [
     l.destinataire || "Non renseigné",
-    l.nom || l.prenom ? `${l.prenom} ${l.nom}`.trim() : "Non identifié",
+    (() => { const n = nomApprenantAffiche(l); return n.source === "fiche" ? `${n.texte}\n(${MENTION_FICHE_FACTURE})` : n.texte; })(),
     `CPF : ${l.dossierCpf}\nCRM : ${l.dossierCrm || "Non renseigné"}`,
     l.numeroCpf,
-    l.numeroCrm || "Non renseigné",
-    l.dateCrm || "Non renseigné",
-    l.dateCpf,
+    l.numeroCrm || PAS_DE_FACTURE_CRM,
+    l.dateCrm || (l.numeroCrm ? "Non renseigné" : PAS_DE_FACTURE_CRM),
     euroPdf(l.factureCrm),
     `${euroPdf(l.reglementCpf)}\n${texteVersementBancaire(l.versementsBanque ?? null, l.reglementCpf)}`,
     ecartPdf(ecartFactureCrmReglementCpf(l)),
@@ -74,13 +73,16 @@ export function telechargerToutesFacturesCpfPdf(lignes: FactureCpfControlee[], f
     alternateRowStyles: { fillColor: [246, 248, 251] },
     columnStyles: {
       0: { cellWidth: 26 }, 1: { cellWidth: 26 }, 2: { cellWidth: 28 }, 3: { cellWidth: 24 },
-      4: { cellWidth: 24 }, 5: { cellWidth: 22 }, 6: { cellWidth: 22 }, 7: { cellWidth: 28 },
-      8: { cellWidth: 30 }, 9: { cellWidth: 26 }, 10: { cellWidth: 22 }, 11: { cellWidth: 30 },
-      12: { cellWidth: 88 },
+      4: { cellWidth: 24 }, 5: { cellWidth: 22 }, 6: { cellWidth: 28 },
+      7: { cellWidth: 30 }, 8: { cellWidth: 26 }, 9: { cellWidth: 22 }, 10: { cellWidth: 30 },
+      11: { cellWidth: 110 },
     },
     didParseCell: (data) => {
       const texte = String(data.cell.raw ?? "");
       if (data.section === "body" && data.column.index === COLONNE_ECART_PDF && texte !== "Non calculable") {
+        data.cell.styles.textColor = [200, 0, 0]; data.cell.styles.fontStyle = "bold";
+      }
+      if (data.section === "body" && COLONNES_FACTURE_CRM_PDF.includes(data.column.index) && texte === PAS_DE_FACTURE_CRM) {
         data.cell.styles.textColor = [200, 0, 0]; data.cell.styles.fontStyle = "bold";
       }
     },
