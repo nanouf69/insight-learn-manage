@@ -42,7 +42,7 @@ import { lignesFactureCommune } from "@/lib/comptabilite/factureCommune";
 import { apprenantsRattachesFacture, type RattachementFacture } from "@/lib/comptabilite/rattachementsFacture";
 import { RattachementsFacture } from "./RattachementsFacture";
 import { DestinataireSuppressionFacture } from "./DestinataireSuppressionFacture";
-import { PRESTATIONS_FACTURE, notificationFacture } from '@/lib/comptabilite/prestationsFacture';
+import { PRESTATIONS_FACTURE, notificationFacture, seulDestinataireChange } from '@/lib/comptabilite/prestationsFacture';
 import { lireDestinataireFacture } from '@/lib/comptabilite/destinataireFacture';
 import { lignesDestinataireBrouillon } from '@/lib/comptabilite/adresseFacture';
 import { evenementCorbeille, snapshotCorbeille, suppressionsActives, type TraceCorbeilleFacture } from '@/lib/comptabilite/corbeilleFactures';
@@ -450,7 +450,11 @@ export function ComptabilitePage() {
       toast.success("Facture mise à jour — ancienne version conservée");
       setEditingFacture(null);
       await fetchFactures();
-      if(confirmation.statut_envoi !== 'sans_envoi') await envoyerRevision(confirmation);
+      // Adresse seule modifiée : la facture est inchangée, aucun mail « remplace l’ancienne » ne part tout seul.
+      if(confirmation.statut_envoi !== 'sans_envoi') {
+        if(seulDestinataireChange(confirmation.avant, confirmation.apres)) toast.info('Adresse du destinataire enregistrée — aucun mail envoyé, la facture n’a pas changé.');
+        else await envoyerRevision(confirmation);
+      }
     } catch (e: any) {
       console.error(e);
       toast.error(`Erreur : ${e.message ?? e}`);
@@ -2923,7 +2927,7 @@ export function ComptabilitePage() {
           </div>
           <DialogFooter>
             <p className="text-xs text-muted-foreground flex-1">
-              {editFactureForm.statut==='annulee' ? 'Un mail « Facture annulée » sera envoyé au destinataire.' : editFactureForm.statut==='brouillon' ? 'Le brouillon sera enregistré sans envoi.' : 'La nouvelle facture sera envoyée et indiquera qu’elle remplace l’ancienne.'}
+              {editFactureForm.statut==='annulee' ? 'Un mail « Facture annulée » sera envoyé au destinataire.' : editFactureForm.statut==='brouillon' ? 'Le brouillon sera enregistré sans envoi.' : 'Si la facture change, la nouvelle version sera envoyée et indiquera qu’elle remplace l’ancienne. Si seule l’adresse change, aucun mail ne part.'}
             </p>
             <Button variant="outline" onClick={() => setEditingFacture(null)} disabled={savingFactureEdit}>
               Annuler

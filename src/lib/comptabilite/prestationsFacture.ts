@@ -1,1 +1,1 @@
-export { PRESTATIONS_FACTURE, notificationFacture, envoiFactureAutorise } from '../../../supabase/functions/_shared/factureRevisionRegles';
+export { PRESTATIONS_FACTURE, notificationFacture, envoiFactureAutorise, seulDestinataireChange } from '../../../supabase/functions/_shared/factureRevisionRegles';

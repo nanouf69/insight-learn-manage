@@ -19,3 +19,14 @@ export function notificationFacture(avant: {numero: string}, apres: {numero: str
 }
 
 export function envoiFactureAutorise(statut: string) { return statut === 'a_envoyer'; }
+
+/** True when a saved version differs from the previous one only by the recorded recipient address:
+ *  the invoice itself is unchanged, so no "replaces the old invoice" mail must leave automatically. */
+export function seulDestinataireChange(avant: unknown, apres: unknown): boolean {
+  if (!avant || !apres || typeof avant !== 'object' || typeof apres !== 'object') return false;
+  const a = avant as Record<string, unknown>, b = apres as Record<string, unknown>;
+  const ignore = new Set(['client_email', 'updated_at']);
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)].filter(k => !ignore.has(k)));
+  for (const k of keys) if (JSON.stringify(a[k] ?? null) !== JSON.stringify(b[k] ?? null)) return false;
+  return true;
+}
