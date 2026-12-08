@@ -148,6 +148,28 @@ const moyensPaiement = ["Virement", "Chèque", "Espèces", "Carte bancaire", "Pr
 
 const GC_REQUISITION_KEY = "ftransport_gc_requisition";
 
+/** Copie le nom de l'apprenant seul, sans ouvrir la facture. */
+function CopierNom({ nom }: { nom: string }) {
+  const texte = String(nom ?? "").trim();
+  if (!texte) return null;
+  return (
+    <button
+      type="button"
+      className="ml-1 inline-flex h-5 w-5 items-center justify-center rounded align-middle text-muted-foreground hover:bg-primary/10 hover:text-primary"
+      title="Copier le nom"
+      aria-label={`Copier le nom ${texte}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        navigator.clipboard.writeText(texte)
+          .then(() => toast.success(`Nom « ${texte} » copié`))
+          .catch(() => toast.error("Copie impossible : sélectionnez le nom à la main"));
+      }}
+    >
+      <Copy className="h-3 w-3" />
+    </button>
+  );
+}
+
 export function ComptabilitePage() {
   const [controleCpfOpen, setControleCpfOpen] = useState(false);
   const [archivesCpfListe, setArchivesCpfListe] = useState<ArchiveCpf[] | null>(null);
@@ -1897,10 +1919,10 @@ export function ComptabilitePage() {
                         <TableCell>
                           <div>{f.client_nom}</div>
                           {lignesFactureCommune(f).map(l => <div key={l.apprenant_id} className="text-xs text-muted-foreground mt-0.5">{l.stagiaire} — {formatMontant(Number(l.montant_ht))}</div>)}
-                          {(f.rattachements ?? []).map(l => <div key={l.apprenant_id} className="text-xs text-muted-foreground mt-0.5">👤 {l.nom_apprenant}</div>)}
+                          {(f.rattachements ?? []).map(l => <div key={l.apprenant_id} className="text-xs text-muted-foreground mt-0.5">👤 {l.nom_apprenant}<CopierNom nom={l.nom_apprenant} /></div>)}
                           {f.apprenant_id && apprenantNames[f.apprenant_id] && (
                             <div className="text-xs text-muted-foreground mt-0.5">
-                              👤 {apprenantNames[f.apprenant_id]}
+                              👤 {apprenantNames[f.apprenant_id]}<CopierNom nom={apprenantNames[f.apprenant_id]} />
                             </div>
                           )}
                         </TableCell>
