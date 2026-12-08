@@ -26,3 +26,5 @@ dist-ssr
 .claude
 .env
 supabase/.temp
+__pycache__/
+*.pyc
