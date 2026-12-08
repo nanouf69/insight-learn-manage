@@ -35,6 +35,18 @@ export const ecartPdf = (valeur: number | null) => valeur === null
   ? "Non calculable"
   : `${valeur > 0 ? "+" : valeur < 0 ? "-" : ""}${euroPdf(Math.abs(valeur))}`;
 
+const MOIS_FRANCAIS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+/** Mois (en toutes lettres) des dates AAAA-MM-JJ ou JJ/MM/AAAA d'une ligne ; "" si aucune date. Affichage seul. */
+export function moisDesDates(ligne: string): string {
+  const mois = [...ligne.matchAll(/\b(?:\d{4}-(\d{2})-\d{2}|\d{2}\/(\d{2})\/\d{4})\b/g)]
+    .map((d) => MOIS_FRANCAIS[Number(d[1] ?? d[2]) - 1]).filter(Boolean);
+  return [...new Set(mois)].join(" / ");
+}
+/** Ajoute, au-dessus de chaque ligne contenant une date, une ligne portant le mois. */
+export const avecMoisAuDessus = (texte: string) => texte.split("\n").flatMap((l) => { const m = moisDesDates(l); return m ? [m, l] : [l]; }).join("\n");
+export const COLONNES_DATES_PDF = [5, 7, 10];
+const LIGNE_MOIS = new RegExp(`^(?:${MOIS_FRANCAIS.join("|")})(?: / (?:${MOIS_FRANCAIS.join("|")}))*$`);
+
 /** Projection d'affichage uniquement : les valeurs et identifiants sources restent inchangés. */
 export function lignesTableauToutesFacturesCpfPdf(lignes: FactureCpfControlee[]): string[][] {
   return lignes.map((l) => [
@@ -65,7 +77,7 @@ export function telechargerToutesFacturesCpfPdf(lignes: FactureCpfControlee[], f
 
   autoTable(doc, {
     head: [ENTETES_TOUTES_FACTURES_CPF_PDF],
-    body: lignesTableauToutesFacturesCpfPdf(lignes),
+    body: lignesTableauToutesFacturesCpfPdf(lignes).map((ligne) => ligne.map((c, i) => COLONNES_DATES_PDF.includes(i) ? avecMoisAuDessus(c) : c)),
     startY: 38,
     theme: "grid",
     styles: { fontSize: 6, cellPadding: 1.2, overflow: "linebreak", valign: "top" },
@@ -85,6 +97,22 @@ export function telechargerToutesFacturesCpfPdf(lignes: FactureCpfControlee[], f
       if (data.section === "body" && COLONNES_FACTURE_CRM_PDF.includes(data.column.index) && texte === PAS_DE_FACTURE_CRM) {
         data.cell.styles.textColor = [200, 0, 0]; data.cell.styles.fontStyle = "bold";
       }
+    },
+    // Mois en vert au-dessus des dates : la ligne du mois est retirée du texte noir puis redessinée en vert.
+    willDrawCell: (data) => {
+      if (data.section !== "body" || !COLONNES_DATES_PDF.includes(data.column.index)) return;
+      const mois: Record<number, string> = {};
+      data.cell.text = data.cell.text.map((t, i) => { if (LIGNE_MOIS.test(t.trim())) { mois[i] = t.trim(); return ""; } return t; });
+      (data.cell as unknown as { _mois?: Record<number, string> })._mois = mois;
+    },
+    didDrawCell: (data) => {
+      const mois = (data.cell as unknown as { _mois?: Record<number, string> })._mois;
+      if (!mois || Object.keys(mois).length === 0) return;
+      const pos = data.cell.getTextPos();
+      const taille = data.cell.styles.fontSize;
+      const interligne = (taille / doc.internal.scaleFactor) * 1.15;
+      doc.setFont("helvetica", "bold"); doc.setFontSize(taille); doc.setTextColor(21, 128, 61);
+      for (const [i, m] of Object.entries(mois)) doc.text(m, pos.x, pos.y + Number(i) * interligne, { baseline: "top" });
     },
     rowPageBreak: "avoid",
     margin: { left: 12, right: 12, top: 38, bottom: 14 },

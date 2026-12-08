@@ -7,18 +7,15 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Download, ExternalLink, FileDown } from "lucide-react";
 import { CONSTATS_CPF, exporterToutesFacturesCpf, ecartFactureCrmReglementCpf, filtrerToutesFacturesCpf, trierFacturesCpfParDateCrm, nomApprenantAffiche, MENTION_FICHE_FACTURE, PAS_DE_FACTURE_CRM, type FactureCpfControlee } from "@/lib/comptabilite/toutesFacturesCpf";
 import { texteDateBanque, texteVersementBancaire } from "@/lib/comptabilite/versementsBancairesCpf";
-import { telechargerToutesFacturesCpfPdf } from "@/lib/comptabilite/toutesFacturesCpfPdf";
+import { telechargerToutesFacturesCpfPdf, moisDesDates } from "@/lib/comptabilite/toutesFacturesCpfPdf";
 import { toast } from "sonner";
 import { CpfTableViewport } from "./CpfTableViewport";
 
 const euro = (v: number | null) => v === null ? "Non disponible" : new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(v);
-const moisFrancais = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 function DateAvecMois({ texte }: { texte: string }) {
   return <>{texte.split("\n").map((ligne, index) => {
-    const mois = [...ligne.matchAll(/\b(?:\d{4}-(\d{2})-\d{2}|\d{2}\/(\d{2})\/\d{4})\b/g)]
-      .map((date) => moisFrancais[Number(date[1] ?? date[2]) - 1])
-      .filter(Boolean);
-    return <span className="block" key={index}>{ligne}{mois.length > 0 && <span className="block text-xs text-muted-foreground">{[...new Set(mois)].join(" / ")}</span>}</span>;
+    const mois = moisDesDates(ligne);
+    return <span className="block" key={index}>{mois && <span className="block text-xs font-bold text-green-700">{mois}</span>}<span>{ligne}</span></span>;
   })}</>;
 }
 function EcartCell({ valeur }: { valeur: number | null }) {
