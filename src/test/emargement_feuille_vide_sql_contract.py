@@ -6,7 +6,7 @@ AS=['setpriv','--reuid=1000','--regid=1000','--clear-groups']
 A='11111111-1111-1111-1111-111111111111'; U='22222222-2222-2222-2222-222222222222'; S='33333333-3333-3333-3333-333333333333'
 V1='aaaaaaaa-0000-0000-0000-000000000003'; INK='aaaaaaaa-0000-0000-0000-000000000002'
 TABLES=['apprenants','sessions','session_apprenants','agenda_blocs','reservations_pratique','planning_pratique_config','emargement_regularisations','emargements_fc','emargement_dossiers_lies']
-FUNCS=['pratique_creneaux_planifies','est_dossier_lie_emargement','emargement_fenetre_ouverte','emargement_theorie_inscrite','emargement_pratique_matin_signe','emargement_creneaux_reels','emargement_controle_creneau','emargement_fenetres_eleve','garde_emargement_fenetre','presentiel_signature_valide']
+FUNCS=['presentiel_signature_valide','pratique_creneaux_planifies','est_dossier_lie_emargement','emargement_fenetre_ouverte','emargement_theorie_inscrite','emargement_pratique_matin_signe','emargement_creneaux_reels','emargement_controle_creneau','emargement_fenetres_eleve','garde_emargement_fenetre']
 VIERGE='data:image/png;base64,'+'V'*300; TRACE='data:image/png;base64,'+'T'*300; NOUVELLE='data:image/png;base64,'+'N'*300
 FIN='2CZqFIIAAQIECBAgQOABapcAwbzSp88AAAAASUVORK5CYII='; VIDE_CONNUE='data:image/png;base64,'+'A'*(3782-22-len(FIN))+FIN
 def live(q): return subprocess.check_output(['psql','-X','-At','-v','ON_ERROR_STOP=1','-c',q],text=True).strip()

@@ -1,3 +1,4 @@
+import { aImageSignatureEmargement } from "@/lib/preuveSignatureEmargement";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -59,13 +60,14 @@ export function EmargementsFinFormation({ onNavigateToApprenant }: Props) {
       // 3. Signatures existantes
       const { data: signes, error: errS } = await supabase
         .from("emargements_fc")
-        .select("apprenant_id, date_emargement, demi_journee, absent").filter("masque", "eq", false)
+        .select("apprenant_id, date_emargement, demi_journee, absent, signature_data_url").filter("masque", "eq", false)
         .in("apprenant_id", ids);
       if (errS) throw errS;
 
       const signedKeys = new Set<string>();
       for (const s of (signes || []) as any[]) {
         if (!s.date_emargement || !s.demi_journee) continue;
+        if (s.absent !== true && !aImageSignatureEmargement(s)) continue; // image vide ou invalide = créneau à signer
         signedKeys.add(`${s.apprenant_id}|${s.date_emargement}|${s.demi_journee}`);
       }
 

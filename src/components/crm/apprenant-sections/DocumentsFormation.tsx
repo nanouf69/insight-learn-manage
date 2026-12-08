@@ -1,3 +1,4 @@
+import { aImageSignatureEmargement } from '@/lib/preuveSignatureEmargement';
 import { useState, useRef } from "react";
 import { FileText, Download, CheckCircle2, Mail, ClipboardList, Upload, Eye, CalendarDays, BarChart3, Send, PenTool } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -286,7 +287,7 @@ export function DocumentsFormation({ apprenant, premiereActivite, derniereActivi
       .eq('apprenant_id', apprenant.id)
       .eq('masque', false);
     if (emError) throw emError; // erreur de lecture : aucune date inventée
-    const dates = (em || []).filter((e: any) => e.signature_data_url && e.absent !== true).map((e: any) => String(e.date_emargement).slice(0, 10)).sort();
+    const dates = (em || []).filter((e: any) => aImageSignatureEmargement(e) && e.absent !== true).map((e: any) => String(e.date_emargement).slice(0, 10)).sort();
     const datesSignatures = dates.length ? { debut: dates[0], fin: dates[dates.length - 1] } : null;
     const pratiqueDurations = await fetchPratiqueSlotDetails(apprenant.id);
     return generateAttestationFinFormation(apprenant, sessions, [], pratiqueDurations, { datesSignatures, returnBlob });

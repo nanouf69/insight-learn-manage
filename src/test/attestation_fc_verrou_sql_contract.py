@@ -3,7 +3,7 @@ Fonctions recopiées en LECTURE SEULE depuis le catalogue réel ; aucune écritu
 Usage : python3 src/test/attestation_fc_verrou_sql_contract.py"""
 import os, subprocess, tempfile, unittest, json, shutil
 
-FNS = ['attestation_fc_controle', 'attestation_fc_autorisee', 'garde_attestation_fc_emargements']
+FNS = ['presentiel_signature_valide', 'attestation_fc_controle', 'attestation_fc_autorisee', 'garde_attestation_fc_emargements']
 def live(q): return subprocess.check_output(['psql', '-X', '-At', '-v', 'ON_ERROR_STOP=1', '-c', q], text=True).strip()
 SIG = 'data:image/png;base64,' + 'A' * 400
 AS = ['setpriv', '--reuid=1000', '--regid=1000', '--clear-groups']
@@ -20,10 +20,11 @@ class Contrat(unittest.TestCase):
         cls.sql("""CREATE ROLE authenticated; CREATE ROLE anon; CREATE ROLE service_role;
           CREATE SCHEMA auth; CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ select nullif(current_setting('test.uid', true),'')::uuid $$;
           CREATE TABLE apprenants (id uuid primary key, auth_user_id uuid);
-          CREATE TABLE sessions (id uuid primary key default gen_random_uuid(), nom text, date_debut date, date_fin date);
+          CREATE TABLE sessions (id uuid primary key default gen_random_uuid(), nom text, date_debut date, date_fin date, heure_debut text, heure_fin text);
           CREATE TABLE session_apprenants (apprenant_id uuid, session_id uuid, liste_attente boolean default false);
           CREATE TABLE emargements_fc (apprenant_id uuid, date_emargement date, demi_journee text, signature_data_url text, signed_at timestamptz, absent boolean default false, masque boolean default false);
-          CREATE TABLE documents_inscription (id uuid primary key default gen_random_uuid(), apprenant_id uuid, type_document text, url text);
+          CREATE TABLE documents_inscription (id uuid primary key default gen_random_uuid(), apprenant_id uuid, type_document text, url text, statut text);
+          CREATE TABLE fc_signatures_papier (apprenant_id uuid, session_id uuid, document_id uuid, date_presence date, creneau text, heures numeric);
           CREATE TABLE user_roles (user_id uuid, role text);
           CREATE FUNCTION has_role(u uuid, r text) RETURNS boolean LANGUAGE sql AS $$ select exists(select 1 from user_roles where user_id=u and role=r) $$;""")
         for d_ in defs: cls.sql(d_)
@@ -57,6 +58,11 @@ class Contrat(unittest.TestCase):
             self.assertEqual((r['signes'], r['requis'], len(r['manquants'])), (n, 4, 4 - n))
             self.assertEqual(r['autorise'], n == 4)
             self.assertEqual(self.depot().returncode == 0, n == 4, f'{n} signatures')
+    def test_image_vide_connue_jamais_comptee(self):
+        # Même forme que le PNG vide relevé (3782 caractères, fin connue) : refusé par presentiel_signature_valide.
+        fin = '2CZqFIIAAQIECBAgQOABapcAwbzSp88AAAAASUVORK5CYII='; vide = 'data:image/png;base64,' + 'A' * (3782 - 22 - len(fin)) + fin
+        self.signer(self.QUATRE[:3]); self.signer(self.QUATRE[3:], sig=vide); r = self.ctrl()
+        self.assertEqual((r['signes'], r['autorise'], len(r['manquants'])), (3, False, 1)); self.assertNotEqual(self.depot().returncode, 0)
     def test_manquants_nommes(self):
         self.signer(self.QUATRE[:3]); self.assertEqual(self.ctrl()['manquants'], [{'date': '2026-07-22', 'creneau': 'apres_midi'}])
     def test_feuille_vierge_absence_masquee_non_synchronisee_refusees(self):

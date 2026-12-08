@@ -2514,6 +2514,13 @@
       "when": 1796723862775,
       "tag": "0358_emargement_feuille_vide",
       "breakpoints": true
+    },
+    {
+      "idx": 359,
+      "version": "7",
+      "when": 1796724712314,
+      "tag": "0359_emargement_validateur_signature_unique",
+      "breakpoints": true
     }
   ]
 }

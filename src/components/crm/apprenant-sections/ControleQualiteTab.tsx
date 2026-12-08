@@ -1,3 +1,4 @@
+import { aImageSignatureEmargement } from "@/lib/preuveSignatureEmargement";
 import { requiredElearningHours } from "@/lib/elearningRequiredHours";
 import { chargerJalonsReleve, JalonsReleveIndisponibles } from "@/lib/pdf/releveJalonsOption";
 import { useQuery } from "@tanstack/react-query";
@@ -980,7 +981,7 @@ export function ControleQualiteTab({ apprenant }: Props) {
         (e) =>
           pratiqueDates.has(String(e.date_emargement || "").slice(0, 10)) &&
           e.absent !== true &&
-          Boolean(e.signature_data_url?.trim()),
+          aImageSignatureEmargement(e), // image vide ou invalide = non signée
       );
     },
   });
