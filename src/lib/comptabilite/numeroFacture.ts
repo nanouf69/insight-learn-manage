@@ -8,7 +8,7 @@ const FACTURE_COUNTER_START = 20260423037;
 // Réserve un numéro définitif uniquement au moment de la comptabilisation,
 // en se basant sur le max réel présent en base + 1 (numéros purement numériques),
 // avec vérification d'unicité pour ne jamais réutiliser un numéro déjà enregistré.
-export const reserveNumeroFacture = async (): Promise<string> => {
+const prochainNumeroLibre = async (): Promise<number> => {
   let baseLocal = FACTURE_COUNTER_START;
   try {
     const stored = localStorage.getItem(FACTURE_COUNTER_KEY);
@@ -52,10 +52,30 @@ export const reserveNumeroFacture = async (): Promise<string> => {
     }
     next += 1;
   }
+  return next;
+};
 
+export const reserveNumeroFacture = async (): Promise<string> => {
+  const next = await prochainNumeroLibre();
   try { localStorage.setItem(FACTURE_COUNTER_KEY, String(next + 1)); } catch {}
   return String(next);
 };
+
+/**
+ * Lecture seule : prochain numéro que la validation attribuerait maintenant, à la suite des
+ * factures existantes. Ne réserve rien et n'avance aucun compteur.
+ */
+export const lireProchainNumeroFacture = async (): Promise<string> => String(await prochainNumeroLibre());
+
+/**
+ * Numéros prévisionnels dans l'ordre de validation (une facture = le numéro suivant).
+ * Affichage seul : le numéro définitif reste celui réservé au moment de la validation.
+ */
+export function numerosPrevisionnels(prochain: string | null | undefined, ids: string[]): Record<string, string> {
+  const depart = /^\d+$/.test(prochain ?? "") ? parseInt(prochain as string, 10) : NaN;
+  if (isNaN(depart)) return {};
+  return Object.fromEntries(ids.map((id, i) => [id, String(depart + i)]));
+}
 
 const collision = (e: { code?: string; message?: string } | null) =>
   !!e && (e.code === "23505" || /duplicate key|unique constraint/i.test(e.message || ""));

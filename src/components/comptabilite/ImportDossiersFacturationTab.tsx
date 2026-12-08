@@ -15,7 +15,7 @@ import { AlertTriangle, CheckCheck, Eye, FileSpreadsheet, Loader2, Pencil, Uploa
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { PRESTATIONS_FACTURE } from "@/lib/comptabilite/prestationsFacture";
-import { validerBrouillonImporte } from "@/lib/comptabilite/numeroFacture";
+import { validerBrouillonImporte, lireProchainNumeroFacture, numerosPrevisionnels } from "@/lib/comptabilite/numeroFacture";
 import {
   CHAMPS_DOSSIER, LIBELLES_CATEGORIE, associerColonnes, champsObligatoiresManquants, classerLignes,
   financeurCompteFormation, lignesACreer, lignesDepuisTableau, normaliser, tableauDepuisFichier,
@@ -135,6 +135,13 @@ export function ImportDossiersFacturationTab({ brouillons, onApercu, onModifier,
   const [confirmerValidation, setConfirmerValidation] = useState(false);
   const [validation, setValidation] = useState(false);
   const champ = useRef<HTMLInputElement>(null);
+  // Numéros prévus : lecture seule, à la suite de la dernière facture enregistrée.
+  const prochainNumero = useQuery({ queryKey: ["prochain-numero-facture", brouillons.length], queryFn: lireProchainNumeroFacture, staleTime: 0, enabled: brouillons.length > 0 });
+  const numerosPrevus = useMemo(() => {
+    const ordre = selection.size ? brouillons.filter((b) => selection.has(b.id)) : brouillons;
+    return numerosPrevisionnels(prochainNumero.data, ordre.map((b) => b.id));
+  }, [prochainNumero.data, brouillons, selection]);
+  const listePrevus = Object.values(numerosPrevus);
 
   const financeur = useMemo(() => (contexte.data ? financeurCompteFormation(contexte.data.organismes) : null), [contexte.data]);
 
@@ -225,7 +232,7 @@ export function ImportDossiersFacturationTab({ brouillons, onApercu, onModifier,
     setValidation(false); setConfirmerValidation(false); setSelection(new Set());
     if (reussies.length) toast.success(`${reussies.length} facture(s) validée(s) : ${reussies.join(", ")}`);
     if (echecs.length) toast.error(`${echecs.length} brouillon(s) non validé(s) — ${echecs.join(" ; ")}`, { duration: 15000 });
-    await Promise.all([client.invalidateQueries({ queryKey: ["import-dossiers-contexte"] }), onChange()]);
+    await Promise.all([client.invalidateQueries({ queryKey: ["import-dossiers-contexte"] }), client.invalidateQueries({ queryKey: ["prochain-numero-facture"] }), onChange()]);
   };
 
   return (
@@ -408,6 +415,19 @@ export function ImportDossiersFacturationTab({ brouillons, onApercu, onModifier,
               </Button>
             </div>
           )}
+          {listePrevus.length > 0 && (
+            <div data-testid="numeros-prevus" className="rounded-md border border-primary/30 bg-primary/5 p-3 text-sm">
+              <p className="font-medium">
+                {listePrevus.length === 1
+                  ? <>Numéro de facture prévu : {listePrevus[0]}</>
+                  : <>Numéros de facture prévus : du {listePrevus[0]} au {listePrevus[listePrevus.length - 1]} ({listePrevus.length} factures)</>}
+              </p>
+              <p className="text-muted-foreground">
+                Ils suivent la dernière facture enregistrée. {selection.size ? "Calculés pour les brouillons sélectionnés, dans l'ordre de la liste." : "Calculés si tous les brouillons sont validés dans l'ordre de la liste."} Ces numéros sont indicatifs : ils ne sont attribués qu'à la validation et peuvent se décaler si une autre facture est créée entre-temps.
+              </p>
+            </div>
+          )}
+          {prochainNumero.isError && <p className="text-sm text-destructive">Numéros prévus indisponibles (lecture impossible).</p>}
           {brouillons.map((b) => (
             <div key={b.id} data-testid="brouillon-importe" className="flex flex-col gap-2 rounded-md border p-3 sm:flex-row sm:items-center">
               <div className="flex flex-1 items-start gap-3 min-w-0">
@@ -415,6 +435,7 @@ export function ImportDossiersFacturationTab({ brouillons, onApercu, onModifier,
                 <div className="min-w-0 text-sm">
                   <div className="font-medium break-words">{b.import_dossier?.stagiaire || "Apprenant"} — {euro(Number(b.montant_ttc))}</div>
                   <div className="text-muted-foreground break-all">Dossier n° {b.numero_dossier_cpf} · {b.type_prestation || "Formation à préciser"} · {b.client_nom?.trim()}</div>
+                  {numerosPrevus[b.id] && <div data-testid="numero-prevu" className="font-medium text-primary">N° de facture prévu : {numerosPrevus[b.id]}</div>}
                 </div>
               </div>
               <div className="flex gap-2">
