@@ -12,6 +12,15 @@ import { toast } from "sonner";
 import { CpfTableViewport } from "./CpfTableViewport";
 
 const euro = (v: number | null) => v === null ? "Non disponible" : new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(v);
+const moisFrancais = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+function DateAvecMois({ texte }: { texte: string }) {
+  return <>{texte.split("\n").map((ligne, index) => {
+    const mois = [...ligne.matchAll(/\b(?:\d{4}-(\d{2})-\d{2}|\d{2}\/(\d{2})\/\d{4})\b/g)]
+      .map((date) => moisFrancais[Number(date[1] ?? date[2]) - 1])
+      .filter(Boolean);
+    return <span className="block" key={index}>{ligne}{mois.length > 0 && <span className="block text-xs text-muted-foreground">{[...new Set(mois)].join(" / ")}</span>}</span>;
+  })}</>;
+}
 function EcartCell({ valeur }: { valeur: number | null }) {
   if (valeur === null) return <TableCell className="whitespace-nowrap text-muted-foreground">Non calculable</TableCell>;
   return <TableCell className="whitespace-nowrap font-bold text-destructive">{valeur > 0 ? "+" : valeur < 0 ? "−" : ""}{euro(Math.abs(valeur))}</TableCell>;
@@ -53,10 +62,10 @@ export function ToutesFacturesCpf({ lignes, erreur, telecharger }: { lignes: Fac
         <TableCell>{(() => { const n = nomApprenantAffiche(l); return <>{n.texte}{n.source === "fiche" && <span className="block text-xs text-muted-foreground">{MENTION_FICHE_FACTURE}</span>}</>; })()}</TableCell>
         <TableCell className="whitespace-pre">CPF : {l.dossierCpf}<span className="block">CRM : {l.dossierCrm || "Non renseigné"}</span></TableCell>
         <TableCell className="whitespace-pre font-medium">{l.numeroCpf}</TableCell><TableCell className={`whitespace-pre font-medium ${l.numeroCrm ? "" : "font-bold text-red-600"}`}>{l.numeroCrm || PAS_DE_FACTURE_CRM}</TableCell>
-        <TableCell className={`whitespace-nowrap ${l.numeroCrm ? "" : "font-bold text-red-600"}`}>{l.dateCrm || (l.numeroCrm ? "Non renseigné" : PAS_DE_FACTURE_CRM)}</TableCell>
+        <TableCell className={`whitespace-nowrap ${l.numeroCrm ? "" : "font-bold text-red-600"}`}><DateAvecMois texte={l.dateCrm || (l.numeroCrm ? "Non renseigné" : PAS_DE_FACTURE_CRM)} /></TableCell>
         <TableCell className="whitespace-nowrap">{euro(l.factureCrm)}</TableCell>
-        <TableCell className="whitespace-nowrap">{euro(l.reglementCpf)}<span className={`block whitespace-pre-line text-xs ${l.versementsBanque?.length ? "font-semibold" : "text-muted-foreground"}`}>{texteVersementBancaire(l.versementsBanque ?? null, l.reglementCpf)}</span></TableCell><EcartCell valeur={ecartFactureCrmReglementCpf(l)} /><TableCell className="whitespace-nowrap">{euro(l.reglementCrm)}</TableCell>
-        <TableCell>CPF : {l.dateReglementCpf || "Non disponible"}<span className="block">CRM : {l.dateReglementCrm || "Non disponible / multiple"}</span><span className={`block ${l.versementsBanque?.length ? "font-semibold" : "text-muted-foreground"}`}>{texteDateBanque(l.versementsBanque ?? null)}</span></TableCell>
+        <TableCell className="whitespace-nowrap">{euro(l.reglementCpf)}<span className={`block whitespace-pre-line text-xs ${l.versementsBanque?.length ? "font-semibold" : "text-muted-foreground"}`}><DateAvecMois texte={texteVersementBancaire(l.versementsBanque ?? null, l.reglementCpf)} /></span></TableCell><EcartCell valeur={ecartFactureCrmReglementCpf(l)} /><TableCell className="whitespace-nowrap">{euro(l.reglementCrm)}</TableCell>
+        <TableCell><DateAvecMois texte={`CPF : ${l.dateReglementCpf || "Non disponible"}`} /><DateAvecMois texte={`CRM : ${l.dateReglementCrm || "Non disponible / multiple"}`} /><span className={`block ${l.versementsBanque?.length ? "font-semibold" : "text-muted-foreground"}`}><DateAvecMois texte={texteDateBanque(l.versementsBanque ?? null)} /></span></TableCell>
         <TableCell className="min-w-64"><strong>{l.constat}</strong><ul className="mt-2 list-disc space-y-1 pl-4 text-sm">{l.motifs.map((m) => <li key={m}>{m}</li>)}</ul></TableCell>
         <TableCell>{l.factureId ? <Button variant="link" className="h-auto whitespace-normal p-0 text-left" asChild><a href={`/?section=comptabilite&onglet=factures&facture=${encodeURIComponent(l.factureId)}`} target="_blank" rel="noopener noreferrer"><ExternalLink className="mr-1 h-4 w-4 shrink-0" />Ouvrir la facture CRM</a></Button> : "Non renseigné"}</TableCell>
       </TableRow>)}</TableBody>
