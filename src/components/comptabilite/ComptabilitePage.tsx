@@ -31,7 +31,7 @@ import {
   Download, Filter, Receipt, CreditCard, Banknote, BarChart3,
   Building2, RefreshCw, Link2, ExternalLink, ArrowDownLeft, ArrowUpRight,
   CalendarIcon, CheckCheck, FileText, Upload, Trash2, Eye, FolderOpen,
-  Pencil, Check, X
+  Pencil, Check, X, Copy
 } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -1847,6 +1847,22 @@ export function ComptabilitePage() {
                             {numerosPrevusBrouillons[f.id]
                               ? <span title={`Numéro provisoire du brouillon : ${f.numero}`}>{numerosPrevusBrouillons[f.id]}<span className="block text-xs font-normal text-muted-foreground">Numéro prévu — brouillon</span></span>
                               : <span className={cn(absenteCpf && "font-bold text-destructive")}>{f.numero}</span>}
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-6 w-6 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10 shrink-0"
+                              title="Copier le numéro de facture"
+                              aria-label={`Copier le numéro ${numerosPrevusBrouillons[f.id] ?? f.numero}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const numero = String(numerosPrevusBrouillons[f.id] ?? f.numero ?? "");
+                                navigator.clipboard.writeText(numero)
+                                  .then(() => toast.success(`Numéro ${numero} copié`))
+                                  .catch(() => toast.error("Copie impossible : sélectionnez le numéro à la main"));
+                              }}
+                            >
+                              <Copy className="h-3.5 w-3.5" />
+                            </Button>
                             {isAvoir && <Badge variant="outline" className="border-rose-300 text-rose-700">Avoir</Badge>}
                             {absenteCpf && <Badge variant="destructive" className="shrink-0 whitespace-nowrap">Absente de l’export CPF</Badge>}
                             {showActions && (
