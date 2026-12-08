@@ -1260,14 +1260,17 @@ export function ComptabilitePage() {
   }, [factures, archivesCpfListe, erreurLectureCpfListe]);
 
   const filteredFactures = useMemo(() => {
+    const sansAccents = (t: string) => (t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const motsRecherche = sansAccents(search).split(/\s+/).filter(Boolean);
     return allFactures.filter((f) => {
       if (facturesMasquees.has(f.id)) return false;
-      const matchSearch =
-        lignesFactureCommune(f).some(l => l.stagiaire.toLowerCase().includes(search.toLowerCase())) ||
-        (f.rattachements ?? []).some(l => l.nom_apprenant.toLowerCase().includes(search.toLowerCase())) ||
-        f.numero.toLowerCase().includes(search.toLowerCase()) ||
-        f.client_nom.toLowerCase().includes(search.toLowerCase()) ||
-        (f.apprenant_id ? (apprenantNames[f.apprenant_id] || "").toLowerCase().includes(search.toLowerCase()) : false);
+      const texteFacture = sansAccents([
+        ...lignesFactureCommune(f).map(l => l.stagiaire),
+        ...(f.rattachements ?? []).map(l => l.nom_apprenant),
+        f.numero, f.client_nom,
+        f.apprenant_id ? (apprenantNames[f.apprenant_id] || "") : "",
+      ].join(" "));
+      const matchSearch = motsRecherche.every((mot) => texteFacture.includes(mot));
       const matchStatut = filterStatut === "all" || f.statut === filterStatut;
       const matchFinancement = filterFinancement === "all" || f.type_financement === filterFinancement;
       const isAchat = f.type_financement === "fournisseur";
@@ -1775,9 +1778,9 @@ export function ComptabilitePage() {
         {/* === TOUTES LES FACTURES === */}
         <TabsContent value="factures" className="space-y-4">
           <div className="flex flex-wrap items-center gap-3">
-            <div className="relative flex-1 min-w-[200px]">
+            <div className="relative w-full">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input placeholder="Rechercher par numéro ou client..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
+              <Input placeholder="Rechercher par nom de l'apprenant, numéro de facture ou client..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
             </div>
             <Select value={filterAnnee} onValueChange={setFilterAnnee}>
               <SelectTrigger className="w-[140px]"><SelectValue placeholder="Année" /></SelectTrigger>
