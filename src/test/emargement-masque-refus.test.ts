@@ -16,7 +16,7 @@ function fixture(initial: Row[], race?: "masked" | "visible" | "zero-update" | "
   const mutations: string[] = [];
   let reads = 0;
   const client = { auth: { getUser: vi.fn(async () => ({ data: { user: { id: "synthetic-user" } }, error: null })) },
-    rpc: vi.fn(async (name: string) => ({ data: name === "has_role" ? false : { autorise: true }, error: null })),
+    rpc: vi.fn(async (name: string) => ({ data: name === "has_role" ? false : name === "presentiel_signature_valide" ? true : { autorise: true }, error: null })),
     from: vi.fn((table: string) => {
       const filters: Record<string, unknown> = {};
       let action: string | null = null;

@@ -1,4 +1,5 @@
 import { decode } from 'fast-png';
+import { aImageSignatureEmargement } from '@/lib/preuveSignatureEmargement';
 
 /**
  * Image de signature VIERGE : PNG entièrement transparent (aucun pixel tracé).
@@ -8,7 +9,7 @@ import { decode } from 'fast-png';
  */
 const cache = new Map<string, boolean>();
 
-export function signatureVierge(dataUrl?: string | null): boolean {
+export function signatureTransparente(dataUrl?: string | null): boolean {
   const s = (dataUrl ?? '').trim();
   if (!s) return false;
   const connu = cache.get(s);
@@ -30,5 +31,16 @@ export function signatureVierge(dataUrl?: string | null): boolean {
   return vierge;
 }
 
-/** Signature réellement tracée : texte présent ET image non vierge. */
+/**
+ * Feuille enregistrée SANS signature valide : texte présent mais refusé par le validateur du centre
+ * (même règle que public.presentiel_signature_valide : format image + images vides connues), ou PNG
+ * entièrement transparent. Ce créneau reste « à signer » ; une absence se lit séparément (absent = true).
+ */
+export function signatureVierge(dataUrl?: string | null): boolean {
+  const s = dataUrl ?? '';
+  if (!s.trim()) return false;
+  return !aImageSignatureEmargement({ signature_data_url: s }) || signatureTransparente(s);
+}
+
+/** Signature valide : texte présent, acceptée par le validateur du centre et portant au moins un trait. */
 export const signatureTracee = (dataUrl?: string | null): boolean => Boolean((dataUrl ?? '').trim()) && !signatureVierge(dataUrl);

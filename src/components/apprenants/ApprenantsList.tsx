@@ -1,3 +1,4 @@
+import { aImageSignatureEmargement } from "@/lib/preuveSignatureEmargement";
 import { useState } from "react";
 import { Search, Filter, MoreVertical, Mail, Phone, MapPin, User, UserCheck, Trash2, Pencil, Loader2, ChevronDown, AlertTriangle, Calendar } from "lucide-react";
 import { isPresentielType, getCurrentCreneau, type AgendaBloc, type CreneauKey } from "@/lib/agendaSlots";
@@ -423,12 +424,13 @@ export function ApprenantsList() {
       const ids = presentielApprenants.map(a => a.id);
       const { data: signedRows } = await supabase
         .from('emargements_fc')
-        .select('apprenant_id, demi_journee').filter("masque", "eq", false)
+        .select('apprenant_id, demi_journee, signature_data_url, absent').filter("masque", "eq", false)
         .eq('date_emargement', todayStr)
         .in('apprenant_id', ids);
 
       const signedMap = new Map<string, Set<string>>();
       (signedRows || []).forEach((r: any) => {
+        if (r.absent !== true && !aImageSignatureEmargement(r)) return; // image vide ou invalide = non signé
         if (!signedMap.has(r.apprenant_id)) signedMap.set(r.apprenant_id, new Set());
         signedMap.get(r.apprenant_id)!.add(r.demi_journee);
       });

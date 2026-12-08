@@ -9,7 +9,8 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 import { etatCreneauxDossier, creneauxASigner } from "@/lib/emargementManquants";
 import { clesTraitees } from "@/lib/emargementDu";
 import { creneauxManquants } from "@/lib/emargementLecture";
-import { signatureVierge, signatureTracee } from "@/lib/signatureVierge";
+import { signatureVierge, signatureTracee, signatureTransparente } from "@/lib/signatureVierge";
+import { aImageSignatureEmargement } from "@/lib/preuveSignatureEmargement";
 
 const png = (trait: boolean) => {
   const data = new Uint8Array(60 * 20 * 4);
@@ -67,11 +68,13 @@ describe("parcours élève : créneaux passés à feuille vierge (3, 4 et 5 nove
 const js = ts.transpileModule(readFileSync("supabase/functions/save-emargement-apprenant/index.ts", "utf8").replace(/^import .*;\s*$/gm, ""),
   { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
 function serveur() {
-  const rows = lignes(); const archive: any[] = []; const dossiersLus: string[] = []; const ecrituresDirectes: string[] = [];
+  const rows: any[] = lignes(); const archive: any[] = []; const validations: string[] = []; const dossiersLus: string[] = []; const ecrituresDirectes: string[] = [];
   const client = {
     auth: { getUser: async () => ({ data: { user: { id: COMPTE } }, error: null }) },
     rpc: async (name: string, a: any) => {
       if (name === "has_role") return { data: false, error: null };
+      // Même règle que public.presentiel_signature_valide (miroir vérifié contre la base par le contrat SQL).
+      if (name === "presentiel_signature_valide") { validations.push(a.u); return { data: aImageSignatureEmargement({ signature_data_url: a.u }), error: null }; }
       if (name === "emargement_controle_creneau") { dossiersLus.push(a.p_apprenant_id); return { data: { autorise: a.p_date < "2026-12-08" }, error: null }; }
       if (name === "emargement_completer_feuille_vide") {
         const o = rows.find(r => r.id === a.p_emargement_id);
@@ -100,13 +103,13 @@ function serveur() {
   let handler: any;
   new Function("createClient", "Deno", "traiterRegularisation", "signatureVide", "signatureVierge", "corsHeaders", js)(
     () => client, { env: { get: () => "valeur-fictive" }, serve: (h: any) => { handler = h; } },
-    () => { throw new Error("régularisation interdite"); }, () => false, signatureVierge, {});
+    () => { throw new Error("régularisation interdite"); }, () => false, signatureTransparente, {});
   const signer = async (c: { apprenantId: string; date: string; creneau: string }, signature = NOUVELLE, absent = false) => {
     const res = await handler(new Request("https://exemple.invalid/t", { method: "POST", headers: { Authorization: "Bearer jeton-fictif", "Content-Type": "application/json" },
       body: JSON.stringify({ apprenant_id: c.apprenantId, date_emargement: c.date, demi_journee: c.creneau, signature_data_url: absent ? null : signature, absent, justificatif_url: absent ? "j" : undefined, confirme_identite: true, confirme_presence_lieu: true }) }));
     return { status: res.status, body: await res.json() };
   };
-  return { rows, archive, dossiersLus, ecrituresDirectes, signer };
+  return { rows, archive, dossiersLus, ecrituresDirectes, validations, signer };
 }
 
 describe("sauvegarde serveur d'un créneau passé à feuille vierge", () => {
@@ -136,3 +139,61 @@ describe("sauvegarde serveur d'un créneau passé à feuille vierge", () => {
     expect(JSON.stringify(s.rows)).toBe(avant);
   });
 });
+
+// Régression 08/12 (2) — le PNG vide réellement relevé (3782 caractères, fin connue) n'est pas décodé ici :
+// c'est le validateur du centre (presentiel_signature_valide) qui le déclare invalide. Image fictive de même forme.
+const FIN_3782 = "2CZqFIIAAQIECBAgQOABapcAwbzSp88AAAAASUVORK5CYII=";
+const VIDE_CONNUE = "data:image/png;base64," + "A".repeat(3782 - 22 - FIN_3782.length) + FIN_3782;
+describe("validateur du centre : PNG vide connu", () => {
+  const creneau = { apprenantId: DOSSIER, date: "2026-11-04", creneau: "matin" };
+  const avecVideConnue = () => { const s = serveur(); s.rows.find(r => r.date_emargement === "2026-11-04" && r.demi_journee === "matin")!.signature_data_url = VIDE_CONNUE; return s; };
+  it("validateur FAUX sur le PNG vide, VRAI sur une vraie signature ; l'ancienne règle « non vide » le prenait pour signé", () => {
+    expect(VIDE_CONNUE).toHaveLength(3782);
+    expect(Boolean(VIDE_CONNUE.trim())).toBe(true); // ancienne règle fautive
+    expect(aImageSignatureEmargement({ signature_data_url: VIDE_CONNUE })).toBe(false);
+    expect(aImageSignatureEmargement({ signature_data_url: TRACEE })).toBe(true);
+    expect(signatureTransparente(VIDE_CONNUE)).toBe(false); // non décodable : seul le validateur tranche
+    expect(signatureTracee(VIDE_CONNUE)).toBe(false);
+    expect(signatureVierge(VIDE_CONNUE)).toBe(true);
+    expect(signatureTracee("pas-une-image")).toBe(false);
+  });
+  it("le créneau reste affiché manquant et à signer, côté élève comme côté administration", () => {
+    const l = [{ id: "x", apprenant_id: DOSSIER, date_emargement: "2026-11-04", demi_journee: "matin", signature_data_url: VIDE_CONNUE, signed_at: "2026-11-04T08:00:00Z", absent: false, masque: false }];
+    const f = fenetres().filter(x => x.date_cours === "2026-11-04" && x.creneau === "matin");
+    expect(etatCreneauxDossier(DOSSIER, false, f, l).map(c => c.etat)).toEqual(["a_signer"]);
+    expect(clesTraitees(l).size).toBe(0);
+    for (const fichier of ["src/components/dashboard/SuiviFormationEnCours.tsx", "src/lib/pratiqueEmargements.ts", "src/components/dashboard/EmargementsManquants.tsx",
+      "src/components/apprenants/ApprenantsList.tsx", "src/components/crm/apprenant-sections/SignaturesToutesListe.tsx", "src/lib/signaturesManquantes.ts"])
+      expect(readFileSync(fichier, "utf8")).toMatch(/a(Image|Preuve)SignatureEmargement\(/);
+  });
+  it("le serveur ne répond pas « doublon » : image archivée puis vraie signature au passé, même dossier", async () => {
+    const s = avecVideConnue();
+    expect(await s.signer(creneau)).toEqual({ status: 200, body: { success: true, complete: true } });
+    expect(s.validations).toEqual([VIDE_CONNUE]);
+    expect(s.archive.map(a => a.signature_data_url)).toEqual([VIDE_CONNUE]); // contenu préexistant conservé avant remplacement
+    expect(s.ecrituresDirectes).toEqual([]);
+    expect(new Set(s.dossiersLus)).toEqual(new Set([DOSSIER]));
+    expect(s.rows.find(r => r.date_emargement === "2026-11-04" && r.demi_journee === "matin")!.signature_data_url).toBe(NOUVELLE);
+    // Une fois réellement signé : doublon, plus aucun remplacement.
+    const apres = JSON.stringify(s.rows);
+    expect(await s.signer(creneau)).toEqual({ status: 200, body: { success: true, duplicate: true } });
+    expect(JSON.stringify(s.rows)).toBe(apres); expect(s.archive).toHaveLength(1);
+  });
+  it("signature valide et absence déclarée : doublon, jamais remplacées ni archivées", async () => {
+    const s = serveur();
+    const abs = s.rows.find(r => r.date_emargement === "2026-11-05" && r.demi_journee === "matin")!; abs.signature_data_url = null; abs.absent = true;
+    const avant = JSON.stringify(s.rows);
+    expect(await s.signer({ apprenantId: DOSSIER, date: "2026-11-03", creneau: "matin" })).toEqual({ status: 200, body: { success: true, duplicate: true } });
+    expect(await s.signer({ apprenantId: DOSSIER, date: "2026-11-05", creneau: "matin" })).toEqual({ status: 200, body: { success: true, duplicate: true } });
+    expect(JSON.stringify(s.rows)).toBe(avant); expect(s.archive).toEqual([]); expect(s.ecrituresDirectes).toEqual([]);
+  });
+  it("validateur indisponible : aucune écriture, erreur explicite (jamais « doublon » ni remplacement)", async () => {
+    const s = serveur(); const avant = JSON.stringify(s.rows);
+    const src = readFileSync("supabase/functions/save-emargement-apprenant/index.ts", "utf8");
+    expect(src).toContain('rpc("presentiel_signature_valide"');
+    expect(src).toMatch(/valideError\) return json\(\{ success: false[^\n]*503\)/);
+    expect(src).not.toContain("hasFilledSignature");
+    expect(JSON.stringify(s.rows)).toBe(avant);
+  });
+});
+

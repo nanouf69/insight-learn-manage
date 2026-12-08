@@ -1,3 +1,4 @@
+import { aImageSignatureEmargement } from "@/lib/preuveSignatureEmargement";
 import { supabase } from "@/integrations/supabase/client";
 import type { CreneauKey } from "@/lib/agendaSlots";
 import { isPratiqueType } from "@/lib/sessionTypes";
@@ -99,7 +100,8 @@ export const fetchPratiqueSignatures = async (
   for (const row of ((data as any[]) || [])) {
     const id = String(row.apprenant_id);
     if (!map[id]) map[id] = {};
-    const sig = String(row.signature_data_url || "").trim() || null;
+    // Image vide ou invalide (validateur du centre) = créneau non signé.
+    const sig = aImageSignatureEmargement(row) ? String(row.signature_data_url).trim() : null;
     if (row.demi_journee === "matin") {
       map[id].matin = sig;
       map[id].matinAbsent = row.absent === true;

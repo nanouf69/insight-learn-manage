@@ -161,7 +161,18 @@ Deno.serve(async (req) => {
     // Feuille visible dont l'image enregistrée est VIERGE (aucun trait) : ce n'est pas une signature.
     // L'image est archivée à l'identique puis complétée par la signature de l'élève (heure réelle), en une transaction.
     const ancienneImage = String(existing?.signature_data_url || "");
-    if (existing?.masque === false && existing?.absent !== true && ancienneImage.trim() && signatureVierge(ancienneImage)) {
+    // Validateur unique du centre : public.presentiel_signature_valide (images vides connues, format),
+    // complété par le contrôle strict « PNG entièrement transparent ». L'absence est traitée séparément.
+    let ancienneInvalide = false;
+    if (existing?.masque === false && existing?.absent !== true && ancienneImage.trim()) {
+      if (signatureVierge(ancienneImage)) ancienneInvalide = true;
+      else {
+        const { data: valide, error: valideError } = await supabase.rpc("presentiel_signature_valide", { u: ancienneImage });
+        if (valideError) return json({ success: false, error: "Vérification de la signature enregistrée impossible", code: valideError.code }, 503);
+        ancienneInvalide = valide !== true;
+      }
+    }
+    if (ancienneInvalide) {
       if (absent) return json({ success: false, code: "feuille_vierge",
         error: "Une feuille sans signature est enregistrée pour ce créneau. Signez-le, ou contactez le centre pour une absence." }, 409);
       const { error: completerError } = await supabase.rpc("emargement_completer_feuille_vide", {
@@ -175,8 +186,9 @@ Deno.serve(async (req) => {
         error: "Aucune feuille visible signée ne confirme cet émargement. Contactez le centre.", code: "emargement_non_confirme" }, 409);
       return json({ success: true, complete: true });
     }
-    const hasFilledSignature = Boolean(ancienneImage.trim()) || existing?.absent === true;
-    if (existing?.masque === false && hasFilledSignature) return json({ success: true, duplicate: true });
+    // Doublon uniquement si une vraie signature valide ou une absence est déjà enregistrée.
+    const hasValidSignature = (Boolean(ancienneImage.trim()) && !ancienneInvalide) || existing?.absent === true;
+    if (existing?.masque === false && hasValidSignature) return json({ success: true, duplicate: true });
 
     if (!existing) {
       // Occupancy check only, never a signature proof: the unique slot includes

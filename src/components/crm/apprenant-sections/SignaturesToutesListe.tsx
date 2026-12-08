@@ -1,3 +1,4 @@
+import { aImageSignatureEmargement } from '@/lib/preuveSignatureEmargement';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -72,7 +73,7 @@ export function SignaturesToutesListe({ apprenantId }: { apprenantId: string }) 
     if (/\.pdf(\?|$)/i.test(j.nom_fichier || path)) { try { await afficherPdfDansOnglet(win, s.signedUrl); } catch { win?.close(); } }
     else if (win) win.location.href = s.signedUrl; else window.open(s.signedUrl, '_blank');
   };
-  const comptees = data?.filter(r => !r.masque && !r.absent).length ?? 0;
+  const comptees = data?.filter(r => !r.masque && !r.absent && aImageSignatureEmargement(r)).length ?? 0;
   return (
     <div className="rounded-lg border p-3 space-y-2">
       <div className="flex items-center justify-between gap-2">
@@ -89,6 +90,7 @@ export function SignaturesToutesListe({ apprenantId }: { apprenantId: string }) 
               <div key={r.id} className={`rounded border p-2 text-sm space-y-1 ${r.masque ? 'border-destructive/50 bg-destructive/5' : ''}`}>
                 <div className="flex justify-between gap-2"><strong>{dateFr(r.date_emargement)}</strong><span>{CRENEAUX[r.demi_journee] ?? r.demi_journee}</span></div>
                 {r.absent ? <p className="text-muted-foreground">Absent{r.motif_absence ? ` — ${r.motif_absence}` : ''}</p>
+                  : !aImageSignatureEmargement(r) ? <p className="rounded bg-amber-50 p-2 text-xs font-medium text-amber-900">Feuille enregistrée sans signature valide (image vide) — non comptée, créneau à signer par l’élève</p>
                   : <img src={r.signature_data_url} alt="Signature" className={`h-16 w-full object-contain bg-white ${r.masque ? 'opacity-40' : ''}`} />}
                 <p className="text-xs text-muted-foreground">Signée le {heureFr(r.signed_at)}</p>
                 {r.masque

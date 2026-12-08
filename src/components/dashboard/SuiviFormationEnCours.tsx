@@ -1,3 +1,4 @@
+import { aImageSignatureEmargement } from "@/lib/preuveSignatureEmargement";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -112,7 +113,7 @@ export function SuiviFormationEnCours({ onNavigateToApprenant }: Props) {
       const signCount = new Map<string, number>();
       for (const s of (signes || []) as any[]) {
         if (s.absent) continue;
-        if (!s.signature_data_url) continue;
+        if (!aImageSignatureEmargement(s)) continue; // image vide ou invalide = non signée
         signCount.set(s.apprenant_id, (signCount.get(s.apprenant_id) || 0) + 1);
       }
 

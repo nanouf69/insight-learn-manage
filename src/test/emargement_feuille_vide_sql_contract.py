@@ -6,8 +6,9 @@ AS=['setpriv','--reuid=1000','--regid=1000','--clear-groups']
 A='11111111-1111-1111-1111-111111111111'; U='22222222-2222-2222-2222-222222222222'; S='33333333-3333-3333-3333-333333333333'
 V1='aaaaaaaa-0000-0000-0000-000000000003'; INK='aaaaaaaa-0000-0000-0000-000000000002'
 TABLES=['apprenants','sessions','session_apprenants','agenda_blocs','reservations_pratique','planning_pratique_config','emargement_regularisations','emargements_fc','emargement_dossiers_lies']
-FUNCS=['pratique_creneaux_planifies','est_dossier_lie_emargement','emargement_fenetre_ouverte','emargement_theorie_inscrite','emargement_pratique_matin_signe','emargement_creneaux_reels','emargement_controle_creneau','emargement_fenetres_eleve','garde_emargement_fenetre']
+FUNCS=['pratique_creneaux_planifies','est_dossier_lie_emargement','emargement_fenetre_ouverte','emargement_theorie_inscrite','emargement_pratique_matin_signe','emargement_creneaux_reels','emargement_controle_creneau','emargement_fenetres_eleve','garde_emargement_fenetre','presentiel_signature_valide']
 VIERGE='data:image/png;base64,'+'V'*300; TRACE='data:image/png;base64,'+'T'*300; NOUVELLE='data:image/png;base64,'+'N'*300
+FIN='2CZqFIIAAQIECBAgQOABapcAwbzSp88AAAAASUVORK5CYII='; VIDE_CONNUE='data:image/png;base64,'+'A'*(3782-22-len(FIN))+FIN
 def live(q): return subprocess.check_output(['psql','-X','-At','-v','ON_ERROR_STOP=1','-c',q],text=True).strip()
 class FeuilleVide(unittest.TestCase):
  @classmethod
@@ -80,4 +81,18 @@ class FeuilleVide(unittest.TestCase):
   self.assertNotEqual(self.sql("update emargement_feuilles_vides_archive set pixels_traces=0",False).returncode,0)
   self.assertNotEqual(self.sql("delete from emargement_feuilles_vides_archive",False).returncode,0)
   self.assertEqual(self.sql("select has_function_privilege('authenticated','emargement_completer_feuille_vide(uuid,text,text,uuid,text,boolean,boolean)','execute')::text||has_function_privilege('anon','emargement_completer_feuille_vide(uuid,text,text,uuid,text,boolean,boolean)','execute')::text||has_function_privilege('service_role','emargement_completer_feuille_vide(uuid,text,text,uuid,text,boolean,boolean)','execute')::text||has_table_privilege('authenticated','emargement_feuilles_vides_archive','insert')::text").stdout.strip(),'falsefalsetruefalse')
+ def test_validateur_centre_faux_sur_png_vide_connu(self):
+  self.assertEqual(self.sql(f"select presentiel_signature_valide('{VIDE_CONNUE}')::text||presentiel_signature_valide('{TRACE}')::text||presentiel_signature_valide('texte')::text||length('{VIDE_CONNUE}')").stdout.strip(),'falsetruefalse3782')
+ def test_miroir_navigateur_identique_au_validateur(self):
+  src=Path('src/lib/preuveSignatureEmargement.ts').read_text(); definition=self.sql("select pg_get_functiondef('public.presentiel_signature_valide'::regproc)").stdout
+  import re
+  couples=re.findall(r"\((\d+),'([^']+)'\)",definition); self.assertEqual(len(couples),4)
+  for l,f in couples: self.assertIn(f"[{l}, '{f}']",src)
+  self.assertEqual(len(re.findall(r"^\s*\[\d+, '",src,re.M)),4)
+ def test_png_vide_connu_archive_puis_signe_au_passe(self):
+  self.sql(f"ALTER TABLE emargements_fc DISABLE TRIGGER USER; update emargements_fc set signature_data_url='{VIDE_CONNUE}' where id='{V1}'; ALTER TABLE emargements_fc ENABLE TRIGGER USER;")
+  r=self.sql(f"update emargements_fc set signature_data_url='{NOUVELLE}' where id='{V1}'",False); self.assertNotEqual(r.returncode,0); self.assertIn('remplacement refusé',r.stderr)
+  self.completer(image=VIDE_CONNUE)
+  self.assertEqual(self.sql(f"select (e.signature_data_url='{NOUVELLE}')::text||(e.signed_at>now()-interval '1 minute')::text||(a.ancienne_signature_data_url='{VIDE_CONNUE}')::text||(a.ancienne_empreinte=md5('{VIDE_CONNUE}'))::text from emargements_fc e join emargement_feuilles_vides_archive a on a.emargement_id=e.id where e.id='{V1}'").stdout.strip(),'truetruetruetrue')
+  self.assertNotEqual(self.completer(image=NOUVELLE,sig=TRACE,check=False).returncode,0)
 if __name__=='__main__': unittest.main()

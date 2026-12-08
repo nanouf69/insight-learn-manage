@@ -1,3 +1,4 @@
+import { aImageSignatureEmargement } from "@/lib/preuveSignatureEmargement";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -87,13 +88,14 @@ export function EmargementsManquants({ onNavigateToApprenant }: Props) {
       // Signatures demi-journée en cours (pour "manquants" aujourd'hui)
       const { data: signesDemi, error: errS } = await supabase
         .from("emargements_fc")
-        .select("apprenant_id").filter("masque", "eq", false)
+        .select("apprenant_id, signature_data_url, absent").filter("masque", "eq", false)
         .eq("date_emargement", today)
         .eq("demi_journee", demi)
         .in("apprenant_id", ids);
 
       if (errS) throw errS;
-      const signedSet = new Set(((signesDemi || []) as { apprenant_id: string }[]).map((s) => s.apprenant_id));
+      const signedSet = new Set(((signesDemi || []) as { apprenant_id: string; signature_data_url?: string | null; absent?: boolean | null }[])
+        .filter((s) => s.absent === true || aImageSignatureEmargement(s)).map((s) => s.apprenant_id));
 
       // Signatures des 10 derniers jours
       const { data: signesHistorique, error: errJ } = await supabase
