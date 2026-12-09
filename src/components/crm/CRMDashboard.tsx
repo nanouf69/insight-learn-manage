@@ -26,6 +26,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { useSeuilsElearningCRM } from '@/hooks/useSeuilsElearningCRM';
 import { filtrerSeuilsElearning } from '@/lib/seuilElearning';
 import { ExportContactsEleves } from './ExportContactsEleves';
+import { useApprenantsListRefresh } from '@/hooks/useApprenantsListRefresh';
 const typeLabels: Record<string, string> = {
   'vtc': 'VTC',
   'vtc-e': 'VTC E',
@@ -90,6 +91,7 @@ export function CRMDashboard({ initialApprenantId, onApprenantOpened, onApprenan
   const [seuilFilter, setSeuilFilter] = useState(false);
   const [selectedApprenantId, setSelectedApprenantId] = useState<string | null>(initialApprenantId || null);
   const [visibleLimit, setVisibleLimit] = useState(INITIAL_VISIBLE_APPRENANTS);
+  useApprenantsListRefresh(!selectedApprenantId);
 
   useEffect(() => {
     // La navigation parente peut aussi revenir à la liste (identifiant nul).
@@ -155,6 +157,8 @@ export function CRMDashboard({ initialApprenantId, onApprenantOpened, onApprenan
       );
     },
     staleTime: 60_000,
+    refetchOnMount: 'always',
+    refetchOnReconnect: 'always',
   });
 
   const formationOptions = useMemo(
