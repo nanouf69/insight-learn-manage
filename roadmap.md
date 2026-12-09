@@ -393,3 +393,10 @@ Prérequis global des lots serveur à risque : export de la base fait par l'util
 - [x] Permettre seulement ensuite les corrections de jalons existantes si le dernier statut n'est plus EDOF ; aucune correction ni déblocage automatique.
 - [x] 10 tests UI + contrat PostgreSQL jetable PASS, typecheck/build OK ; droits, confirmations, refus, historique et dernier statut vérifiés, 52 statuts réels et 0 annulation après contrôle ; commit sans publication.
 - [ ] Contrôle visuel avec une vraie session administrateur : session disponible non admin ; dialogue et relecture testés avec compte simulé, aucune annulation réelle exécutée.
+
+## Positionnement, projet professionnel et remédiation — 09/12/2026 11:55 UTC
+- [x] Bouton « Tout Non » par rubrique (aucun bouton global), conseiller prérempli « Naoufal Guenichi », codes TAXI RS5635 / VTC RS5637 (questionnaire projet professionnel, contrat de location).
+- [x] Historique de remédiation par module dans Contrôle qualité et le PDF du dossier, alerte après 2 échecs, « Contact fait » (registre append-only remediation_contacts) ; 6 tests + contrôle navigateur fictif 1280/390 px PASS.
+- [ ] Seuil d'échec (< 80 %) à confirmer par le dirigeant ; examens blancs non inclus (notes dépendantes des corrections QRC).
+- [ ] PDF statique « Questionnaire Projet Professionnel VTC » : contient RS5635, fichier source à fournir pour correction.
+- [ ] Contrôle sur une vraie fiche CRM avec session administrateur : NON PROUVÉ.

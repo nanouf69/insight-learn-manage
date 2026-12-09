@@ -1,7 +1,7 @@
 import { aImageSignatureEmargement } from "@/lib/preuveSignatureEmargement";
 import { requiredElearningHours } from "@/lib/elearningRequiredHours";
 import { chargerJalonsReleve, JalonsReleveIndisponibles } from "@/lib/pdf/releveJalonsOption";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apercuTexteEmail } from "@/lib/apercuTexteEmail";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,6 +12,8 @@ import { useState } from "react";
 import { format, startOfWeek, endOfWeek, getISOWeek, getYear, addWeeks, isBefore, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
 import { generateControleQualitePdf } from "@/lib/pdf/controle-qualite";
+import { RemediationModulesCard, cleRemediation } from "./RemediationModulesCard";
+import { chargerRemediation } from "@/lib/remediationModulesLecture";
 import { generateEmargementSemainePdf } from "@/lib/pdf/emargement-semaine";
 import { generateEmargementPratiquePDF } from "@/lib/pdf/emargement-pratique";
 import { generateReleveConnexionsPdf } from "@/lib/pdf/releve-connexions";
@@ -327,7 +329,9 @@ export async function construireDossierControleZip(apprenant: any, formateur: st
             };
           })
           .filter(i => i.found); // Ne pas afficher les documents manquants dans le PDF
-        const cq = generateControleQualitePdf(apprenant, pdfItems, { returnBlob: true });
+        // Historique de remédiation : illisible = mention « non lu » dans le PDF, jamais « aucun échec ».
+        const remediation = await chargerRemediation(apprenant.id).catch(() => null);
+        const cq = generateControleQualitePdf(apprenant, pdfItems, { returnBlob: true, remediation });
         if (cq) zip.folder("controle-qualite")!.file(cq.fileName, cq.blob);
 
         // 1b) Programme officiel de la formation (adapte au type d'apprenant)
@@ -941,6 +945,7 @@ export function ControleQualiteTab({ apprenant }: Props) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [bulkLoading, setBulkLoading] = useState(false);
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const { data: completedDocs = [] } = useQuery({
     queryKey: ["apprenant-documents-completes", apprenant.id],
     queryFn: async () => {
@@ -1033,7 +1038,8 @@ export function ControleQualiteTab({ apprenant }: Props) {
   const completedCount = CONTROLE_DOCUMENTS.filter(d => getDocStatus(d).found).length;
   const pct = Math.round((completedCount / totalDocs) * 100);
 
-    const handleDownloadPdf = () => {
+    const handleDownloadPdf = async () => {
+      const remediation = await queryClient.fetchQuery({ queryKey: cleRemediation(apprenant.id), queryFn: () => chargerRemediation(apprenant.id) }).catch(() => null);
       const pdfItems = CONTROLE_DOCUMENTS.map(doc => {
         const status = getDocStatus(doc);
         return {
@@ -1044,7 +1050,7 @@ export function ControleQualiteTab({ apprenant }: Props) {
           donnees: status.details?.donnees || null,
         };
       }).filter(i => i.found); // Ne pas afficher les documents manquants dans le PDF
-      generateControleQualitePdf(apprenant, pdfItems);
+      generateControleQualitePdf(apprenant, pdfItems, { remediation });
     };
 
     const escapeCsv = (v: any) => {
@@ -1141,6 +1147,7 @@ export function ControleQualiteTab({ apprenant }: Props) {
       {/* Documents libres ajoutés depuis l'ordinateur */}
       <DossierDocumentsLibres apprenantId={apprenant.id} />
       <JustificatifsPresenceControle apprenantId={apprenant.id} />
+      <RemediationModulesCard apprenantId={apprenant.id} />
 
 
 

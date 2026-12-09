@@ -2,6 +2,7 @@ import jsPDF from 'jspdf';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import logoImage from '@/assets/logo-ftransport.png';
+import { SEUIL_ECHEC_QUIZ_POURCENT, libelleContact, texteScore, type ModuleRemediation } from '@/lib/remediationModules';
 
 const COMPANY_INFO = {
   name: 'Ftransport',
@@ -574,7 +575,53 @@ function renderDocContent(doc: jsPDF, docLabel: string, donnees: any, y: number,
 }
 
 // ===== Main export =====
-export function generateControleQualitePdf(apprenant: any, items: ControleItem[], opts?: { returnBlob?: boolean }): { blob: Blob; fileName: string } | void {
+const jourPdf = (d?: string | null) => { try { return d ? format(new Date(d), 'dd/MM/yyyy HH:mm', { locale: fr }) : 'date non enregistree'; } catch (_) { return 'date non enregistree'; } };
+
+/** Historique de remédiation par module. `null` = lecture impossible (jamais imprimé comme « aucun échec »). */
+function renderRemediation(doc: jsPDF, remediation: ModuleRemediation[] | null, y: number, margin: number, pw: number): number {
+  const largeur = pw - margin * 2;
+  const ligne = (texte: string, opts: { bold?: boolean; rouge?: boolean; retrait?: number; taille?: number } = {}) => {
+    doc.setFont('helvetica', opts.bold ? 'bold' : 'normal');
+    doc.setFontSize(opts.taille ?? 8);
+    doc.setTextColor(opts.rouge ? 200 : 40, opts.rouge ? 30 : 40, opts.rouge ? 30 : 40);
+    for (const l of doc.splitTextToSize(texte, largeur - (opts.retrait ?? 0)) as string[]) {
+      y = ensureSpace(doc, y, 5);
+      doc.text(l, margin + (opts.retrait ?? 0), y);
+      y += 4.2;
+    }
+  };
+  y = ensureSpace(doc, y, 24);
+  doc.setFillColor(13, 37, 64);
+  doc.rect(margin, y, largeur, 8, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(8);
+  doc.setFont('helvetica', 'bold');
+  doc.text('HISTORIQUE DE REMEDIATION PAR MODULE', margin + 4, y + 5.5);
+  y += 13;
+  ligne(`Echec = quiz de module valide a moins de ${SEUIL_ECHEC_QUIZ_POURCENT} %. Resultats enregistres uniquement.`, { taille: 7 });
+  y += 1;
+  if (remediation === null) { ligne('Historique non lu au moment de la generation : presence ou absence d\'echec non etablie.', { bold: true, rouge: true }); return y + 4; }
+  if (remediation.length === 0) { ligne('Aucun echec enregistre sur les quiz de module.'); return y + 4; }
+  for (const m of remediation) {
+    y = ensureSpace(doc, y, 16);
+    ligne(`${m.nom} - ${m.echecs.length} echec${m.echecs.length > 1 ? 's' : ''}`, { bold: true, taille: 9 });
+    if (m.alerte) ligne(`Alerte formateur : ${m.echecs.length} echecs sur ce module, contact a effectuer.`, { bold: true, rouge: true, retrait: 3 });
+    for (const e of m.echecs) {
+      y = ensureSpace(doc, y, 20);
+      ligne(e.titre, { bold: true, retrait: 3 });
+      ligne(`1. Echec : ${texteScore(e.echec)} le ${jourPdf(e.echec.date)}`, { retrait: 6, rouge: true });
+      ligne('2. Module a revoir', { retrait: 6 });
+      ligne(`3. Questions refaites : ${e.refaites ? `${e.refaites.nbReponses} reponse(s) enregistree(s) (${jourPdf(e.refaites.date)})` : 'aucune reprise enregistree'}`, { retrait: 6 });
+      ligne(`4. Nouveau resultat : ${e.nouveau ? `${texteScore(e.nouveau)} le ${jourPdf(e.nouveau.date)}` : e.refaites ? 'reprise non notee (entrainement libre), pas de nouvelle note enregistree' : 'en attente'}`, { retrait: 6 });
+      y += 1;
+    }
+    for (const c of m.contacts) ligne(`Contact fait : ${libelleContact(c.type_contact)} le ${jourPdf(c.contact_le)}`, { bold: true, retrait: 3 });
+    y += 3;
+  }
+  return y;
+}
+
+export function generateControleQualitePdf(apprenant: any, items: ControleItem[], opts?: { returnBlob?: boolean; remediation?: ModuleRemediation[] | null }): { blob: Blob; fileName: string } | void {
   const doc = new jsPDF();
   const pw = doc.internal.pageSize.getWidth();
   const margin = 15;
@@ -694,6 +741,9 @@ export function generateControleQualitePdf(apprenant: any, items: ControleItem[]
     }
     y += 4;
   }
+
+  // Historique de remédiation : imprimé seulement quand l'appelant l'a demandé (undefined = non demandé).
+  if (opts && opts.remediation !== undefined) y = renderRemediation(doc, opts.remediation, y, margin, pw);
 
   // Footer
   y = ensureSpace(doc, y, 15);

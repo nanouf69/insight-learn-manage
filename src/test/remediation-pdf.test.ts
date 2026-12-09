@@ -1,0 +1,36 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import { generateControleQualitePdf } from '@/lib/pdf/controle-qualite';
+import { construireRemediation } from '@/lib/remediationModules';
+
+const apprenant = { nom: 'FICTIF', prenom: 'Test', type_apprenant: 'vtc' };
+const items = [{ label: 'Document fictif', category: 'formulaire', found: true }];
+async function texte(opts: any, sortie?: string) {
+  const r = generateControleQualitePdf(apprenant, items, { returnBlob: true, ...opts });
+  if (!r) throw new Error('PDF non généré');
+  const buf = Buffer.from(await r.blob.arrayBuffer());
+  if (sortie) writeFileSync(sortie, buf);
+  return buf.toString('latin1');
+}
+const exo = (e: number, b: number, d: string) => ({ exercice_id: `module_2_exo_${e}`, status: 'submitted', submitted_at: d, tentative: 1, bonnes_reponses: b, total_questions: 10 });
+
+describe('PDF Contrôle qualité — historique de remédiation', () => {
+  it('imprime échecs, alerte et contact', async () => {
+    const remediation = construireRemediation({ reponses: [exo(1, 2, '2026-12-01T10:00:00Z'), exo(2, 3, '2026-12-02T10:00:00Z')], nomModule: () => 'Module fictif' });
+    const t = await texte({ remediation }, '/tmp/remediation-fictif.pdf');
+    expect(t).toContain('HISTORIQUE DE REMEDIATION PAR MODULE');
+    expect(t).toContain('Module fictif - 2 echecs');
+    expect(t).toContain('1. Echec : 2/10 \\(20 %\\)');
+    expect(t).toContain('Alerte formateur');
+    const avec = construireRemediation({ reponses: [exo(1, 2, '2026-12-01T10:00:00Z'), exo(2, 3, '2026-12-02T10:00:00Z')], contacts: [{ id: 'c', module_id: 2, type_contact: 'appel', contact_le: '2026-12-03T10:00:00Z' }] });
+    const t2 = await texte({ remediation: avec });
+    expect(t2).toContain('Contact fait : Appel le');
+    expect(t2).not.toContain('Alerte formateur');
+  });
+  it('lecture impossible ≠ aucun échec ; non demandé = rien', async () => {
+    expect(await texte({ remediation: null })).toContain('Historique non lu');
+    expect(await texte({ remediation: [] })).toContain('Aucun echec enregistre');
+    expect(await texte({})).not.toContain('HISTORIQUE DE REMEDIATION');
+  });
+});

@@ -11091,6 +11091,40 @@ export type Database = {
         }
         Relationships: []
       }
+      remediation_contacts: {
+        Row: {
+          apprenant_id: string
+          auteur: string
+          contact_le: string
+          created_at: string
+          id: string
+          module_id: number
+          nb_echecs: number
+          type_contact: string
+        }
+        ComputedFields: never
+        Insert: {
+          apprenant_id: string
+          auteur?: string
+          contact_le?: string
+          created_at?: string
+          id?: string
+          module_id: number
+          nb_echecs?: number
+          type_contact: string
+        }
+        Update: {
+          apprenant_id?: string
+          auteur?: string
+          contact_le?: string
+          created_at?: string
+          id?: string
+          module_id?: number
+          nb_echecs?: number
+          type_contact?: string
+        }
+        Relationships: []
+      }
       renouvellements: {
         Row: {
           categorie: string

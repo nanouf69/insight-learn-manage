@@ -46,14 +46,15 @@ export default function ProjetProfessionnelForm({
   const isTaxi = apprenantType.toUpperCase().includes("TAXI") || apprenantType.toUpperCase() === "TA";
   const formType = isTaxi ? "TAXI" : "VTC";
   const refDoc = isTaxi ? "FT-QPP-TAXI-01" : "FT-QPP-VTC-01";
-  const rsCode = isTaxi ? "RS5637" : "RS5635";
+  const rsCode = isTaxi ? "RS5635" : "RS5637"; // répertoire officiel : TAXI = RS5635, VTC = RS5637
   const pdfUrl = isTaxi
     ? "/cours/vtc/01_Questionnaire_Projet_Professionnel_TAXI.pdf"
     : "/cours/vtc/01_Questionnaire_Projet_Professionnel_VTC.pdf";
 
   // Section 1
   const [dateEntretien, setDateEntretien] = useState(new Date().toISOString().slice(0, 10));
-  const [conseiller, setConseiller] = useState("");
+  // Prérempli pour les nouvelles fiches, modifiable ; un brouillon déjà saisi garde sa valeur.
+  const [conseiller, setConseiller] = useState("Naoufal Guenichi");
   const [lieuNaissance, setLieuNaissance] = useState("");
 
   // Section 2

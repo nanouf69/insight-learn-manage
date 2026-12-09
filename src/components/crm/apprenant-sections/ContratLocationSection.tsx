@@ -295,7 +295,7 @@ function ContratLocationForm({ apprenant }: Props) {
       doc.setFont("helvetica", "italic");
       doc.setFontSize(9);
       doc.text(
-        "Réservé à l'usage exclusif des candidats aux examens Chauffeur Taxi (RS5637) et VTC (RS5635)",
+        "Réservé à l'usage exclusif des candidats aux examens Chauffeur Taxi (RS5635) et VTC (RS5637)",
         margin,
         y
       );

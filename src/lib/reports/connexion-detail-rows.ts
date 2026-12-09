@@ -40,6 +40,8 @@ registerModuleExercises(81, BILAN_EXERCICES_FC_VTC as any);
 const MODULE_NAME_MAP = new Map<number, string>();
 ALL_MODULES.forEach((m: any) => MODULE_NAME_MAP.set(m.id, m.nom));
 
+export const resolveModuleName = (id: number): string => MODULE_NAME_MAP.get(id) ?? `Module ${id}`;
+
 export const NO_MODULE_LABEL = "Aucun module / quiz ouvert (page d'accueil uniquement)";
 export const MAX_SESSION_MS = 7 * 60 * 60 * 1000;
 

@@ -99,6 +99,13 @@ export default function CompetencesChecklist({ data, apprenantNom, apprenantId, 
     setInvalidKeys(prev => { const n = new Set(prev); n.delete(key); return n; });
   };
 
+  /** « Tout Non » d'une seule rubrique : les autres rubriques ne sont pas touchées. */
+  const toutNonRubrique = (sIdx: number) => {
+    const cles = data.sections[sIdx].items.map((_, iIdx) => `${sIdx}-${iIdx}`);
+    setAnswers(prev => { const next = { ...prev }; cles.forEach(k => { next[k] = "non"; }); return next; });
+    setInvalidKeys(prev => { const n = new Set(prev); cles.forEach(k => n.delete(k)); return n; });
+  };
+
   const handleSubmit = async () => {
     if (!signature) { toast.error('Veuillez dessiner votre signature avant de valider le test.'); return; }
     const missing: string[] = [];
@@ -191,6 +198,7 @@ export default function CompetencesChecklist({ data, apprenantNom, apprenantId, 
           <CardContent className="p-4 space-y-3">
             <div className="flex items-center justify-between border-b pb-2">
               <h4 className="font-bold text-sm text-primary">{section.titre}</h4>
+              <Button type="button" variant="outline" size="sm" className="h-7 shrink-0 text-xs" onClick={() => toutNonRubrique(sIdx)}>Tout Non</Button>
               {sectionHasMissing && (
                 <Badge variant="destructive" className="text-xs">
                   {sectionMissing.length} non répondu{sectionMissing.length > 1 ? "e" : ""}{sectionMissing.length > 1 ? "s" : ""}
