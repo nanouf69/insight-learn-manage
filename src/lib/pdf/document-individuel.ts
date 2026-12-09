@@ -4,6 +4,7 @@ import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import logoImage from '@/assets/logo-ftransport.png';
 import { getCompetencesForFormation } from '@/components/cours-en-ligne/competences-checklist-data';
+import { lireAnalysePositionnement } from '@/lib/positionnementAnalyse';
 import { ALL_DATES_EXAMEN_THEORIQUE } from '@/lib/examDatesConfig';
 import { parseFrenchDate } from '@/lib/filterPastDates';
 import { lignesEngagementsBienvenue } from '@/lib/bienvenueElearning';
@@ -322,7 +323,30 @@ function renderTestCompetences(doc: jsPDF, donnees: any, y: number, margin: numb
       }
     }
   }
-  return y;
+  return renderCommentairePositionnement(doc, donnees, y, margin, pw);
+}
+
+/** Commentaire enregistré avec le test ; un ancien test sans analyse n'affiche rien. */
+function renderCommentairePositionnement(doc: jsPDF, donnees: any, y: number, margin: number, pw: number): number {
+  const analyse = lireAnalysePositionnement(donnees);
+  if (!analyse) return y;
+  const c = analyse.commentaire_positionnement;
+  const largeur = pw - margin * 2 - 8;
+  const ecrire = (texte: string, style: 'normal' | 'bold' | 'italic', couleur: [number, number, number]) => {
+    doc.setFont('helvetica', style);
+    doc.setFontSize(9);
+    doc.setTextColor(...couleur);
+    for (const line of doc.splitTextToSize(texte, largeur)) {
+      y = ensureSpace(doc, y, 6); doc.text(line, margin + 4, y); y += 4.5;
+    }
+    y += 1.5;
+  };
+  y = renderSectionHeader(doc, 'COMMENTAIRE DE POSITIONNEMENT', y + 2, margin, pw);
+  ecrire(c.mention, 'italic', [90, 90, 90]);
+  for (const n of analyse.niveaux_rubriques) ecrire(`${n.rubrique} : ${n.oui}/${n.total} oui (${n.pourcentage} %) - ${n.commentaire}`, 'normal', [30, 30, 30]);
+  for (const a of c.alertes) ecrire(`Alerte : ${a}`, 'bold', [180, 30, 30]);
+  ecrire(c.conclusion, 'bold', [13, 37, 64]);
+  return y + 2;
 }
 
 function renderSatisfaction(doc: jsPDF, donnees: any, y: number, margin: number, pw: number): number {

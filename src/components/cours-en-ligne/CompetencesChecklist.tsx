@@ -3,13 +3,24 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { AlertTriangle, CheckCircle2, CheckSquare, XSquare } from "lucide-react";
+import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { type CompetencesData } from "./competences-checklist-data";
 import { saveFormDocument } from "@/lib/saveFormDocument";
 import { toast } from "sonner";
 import { useAutoSave, useLoadDraft } from "@/hooks/useAutoSave";
 import { sendAdminNotification } from "@/lib/sendAdminNotification";
 import { SignaturePad } from '@/components/onboarding/SignaturePad';
+import { analyserPositionnement, permisPlus3AnsDepuisProjet } from '@/lib/positionnementAnalyse';
+import { supabase } from '@/integrations/supabase/client';
+
+/** Lecture facultative de la fiche projet professionnel : inconnue ou illisible = null, sans bloquer la validation. */
+async function lirePermisPlus3Ans(apprenantId: string): Promise<boolean | null> {
+  try {
+    const lecture = supabase.from('apprenant_documents_completes' as any).select('donnees').eq('apprenant_id', apprenantId).eq('type_document', 'projet-professionnel').order('completed_at', { ascending: false }).limit(1);
+    const res: any = await Promise.race([lecture, new Promise(r => setTimeout(() => r({ data: null }), 4000))]);
+    return permisPlus3AnsDepuisProjet(res?.data?.[0]?.donnees);
+  } catch { return null; }
+}
 
 
 interface Props {
@@ -88,17 +99,6 @@ export default function CompetencesChecklist({ data, apprenantNom, apprenantId, 
     setInvalidKeys(prev => { const n = new Set(prev); n.delete(key); return n; });
   };
 
-  const setAll = (value: "oui" | "non") => {
-    const allAnswers: Record<string, "oui" | "non"> = {};
-    data.sections.forEach((section, sIdx) => {
-      section.items.forEach((_, iIdx) => {
-        allAnswers[`${sIdx}-${iIdx}`] = value;
-      });
-    });
-    setAnswers(allAnswers);
-    setInvalidKeys(new Set());
-  };
-
   const handleSubmit = async () => {
     if (!signature) { toast.error('Veuillez dessiner votre signature avant de valider le test.'); return; }
     const missing: string[] = [];
@@ -119,7 +119,10 @@ export default function CompetencesChecklist({ data, apprenantNom, apprenantId, 
 
     setInvalidKeys(new Set());
     if (apprenantId) {
-      const saved = await autoTrigger({ ...collectData(), _status: "completed" });
+      // Nouveaux tests uniquement : analyse rangée à côté des réponses, qui restent inchangées.
+      const donneesTest = collectData();
+      const analyse = analyserPositionnement({ sections: donneesTest.sections, sectionItems: donneesTest.sectionItems, answers: donneesTest.answers, permisPlus3Ans: await lirePermisPlus3Ans(apprenantId), date: new Date() });
+      const saved = await autoTrigger({ ...donneesTest, ...(analyse ?? {}), _status: "completed" });
       if (saved) {
         toast.success("Test de compétences enregistré !");
         if (!suppressAdminNotification) sendAdminNotification({
@@ -176,16 +179,6 @@ export default function CompetencesChecklist({ data, apprenantNom, apprenantId, 
           <div className="flex items-center justify-center gap-2">
             <Badge variant={allAnswered ? "default" : "secondary"}>{answeredCount}/{totalItems} répondu(s)</Badge>
             <span className="text-xs text-muted-foreground">{progress}%</span>
-          </div>
-          <div className="flex items-center justify-center gap-3 pt-2">
-            <Button variant="outline" size="sm" onClick={() => setAll("oui")} className="gap-1.5">
-              <CheckSquare className="w-4 h-4 text-green-600" />
-              Tout cocher Oui
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => setAll("non")} className="gap-1.5">
-              <XSquare className="w-4 h-4 text-red-500" />
-              Tout cocher Non
-            </Button>
           </div>
         </CardContent>
       </Card>

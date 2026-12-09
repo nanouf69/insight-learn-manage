@@ -24,6 +24,7 @@ import { generateProgrammeFormationPdf } from "@/lib/pdf/programme-formation";
 import { buildRapportActiviteHtml } from "@/lib/reports/rapport-activite-html";
 import { generateFicheProgression, type FicheProgressionData, type ProgressionModule } from "@/lib/pdf/fiche-progression";
 import { getCompetencesForFormation } from "@/components/cours-en-ligne/competences-checklist-data";
+import { lireAnalysePositionnement } from "@/lib/positionnementAnalyse";
 import JSZip from "jszip";
 import { saveAs } from "file-saver";
 import { useToast } from "@/hooks/use-toast";
@@ -42,7 +43,7 @@ import { ajouterSignaturesPresentielAuZip } from "@/lib/controleZipSignatures";
 
 
 /** Renders donnees content with real question texts instead of raw JSON */
-function DonneesRenderer({ donnees }: { donnees: any }) {
+export function DonneesRenderer({ donnees }: { donnees: any }) {
   if (!donnees || typeof donnees !== "object") return null;
 
   // Competences / checklist format: { answers: { "0-0": "oui" }, sections: [...], sectionItems: [[...], [...]] }
@@ -50,7 +51,26 @@ function DonneesRenderer({ donnees }: { donnees: any }) {
     // Fallback to reference data when sectionItems not saved
     const fallbackData = getCompetencesForFormation(donnees.formationLabel);
     const fallbackItems = fallbackData.sections.map(s => s.items);
+    const analyse = lireAnalysePositionnement(donnees);
     return (
+      <div className="space-y-3">
+      {analyse && (
+        <div className="rounded border border-primary/30 bg-primary/5 p-3 space-y-2 text-xs" data-testid="commentaire-positionnement">
+          <p className="font-bold text-primary">Commentaire de positionnement</p>
+          <p className="italic text-muted-foreground">{analyse.commentaire_positionnement.mention}</p>
+          <ul className="space-y-1">
+            {analyse.niveaux_rubriques.map((n, i) => (
+              <li key={i} className="break-words">
+                <span className="font-semibold">{n.rubrique}</span> — {n.oui}/{n.total} oui ({n.pourcentage} %) : {n.commentaire}
+              </li>
+            ))}
+          </ul>
+          {analyse.commentaire_positionnement.alertes.map((a, i) => (
+            <p key={i} className="font-semibold text-destructive">⚠ {a}</p>
+          ))}
+          <p className="font-medium">{analyse.commentaire_positionnement.conclusion}</p>
+        </div>
+      )}
       <div className="bg-muted/50 rounded p-3 max-h-80 overflow-y-auto space-y-3">
         {donnees.formationLabel && (
           <p className="text-xs font-semibold text-muted-foreground">{donnees.formationLabel}</p>
@@ -77,6 +97,7 @@ function DonneesRenderer({ donnees }: { donnees: any }) {
             </div>
           );
         })}
+      </div>
       </div>
     );
   }

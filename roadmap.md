@@ -1,4 +1,8 @@
 # Roadmap — chantiers ouverts (13/11/2026)
+## Test de positionnement : commentaire automatique — 09/12/2026
+- [x] Boutons « Tout cocher » retirés ; commentaire par rubrique, alertes et conclusion enregistrés avec les nouveaux tests seulement, affichés dans Contrôle qualité et le PDF ; 10 tests, PDF fictif et parcours PC/mobile fictifs PASS. Non publié, CRM réel non vérifié.
+- [ ] Anciens tests : aperçu remis (262 commentaires possibles, 16 tests incomplets), rien modifié — attend la décision du dirigeant.
+- [ ] Codes RS : répertoire officiel RS5635 = TAXI / RS5637 = VTC, inversion demandée non appliquée — attend sa confirmation.
 ## Choix du candidat dans la grille conduite — 09/12/2026
 - [x] Menu des apprenants de la même formation/session, reprise de leur propre grille, protection des saisies non enregistrées ; 12 tests et parcours PC/mobile fictifs PASS. Aucun envoi ni écriture réelle ; consultation CRM réelle non prouvée, non publié.
 ## Import multiple des documents d’inscription CRM — 07/12/2026

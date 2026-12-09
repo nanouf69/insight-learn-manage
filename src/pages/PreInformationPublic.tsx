@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { analyserPositionnement, permisPlus3AnsDepuisProjet } from '@/lib/positionnementAnalyse';
 import { useSearchParams } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -689,6 +690,8 @@ export default function PreInformationPublic() {
       signature: competencesSignature,
       _signature_image: competencesSignature,
       signatureNom: signature,
+      // Nouveaux tests uniquement : analyse rangée à côté des réponses, qui restent inchangées.
+      ...(analyserPositionnement({ sections: competencesData.sections.map((s) => s.titre), sectionItems: competencesData.sections.map((s) => s.items), answers: competencesAnswers, permisPlus3Ans: permisPlus3AnsDepuisProjet({ reponses: projetAnswers }), date: new Date() }) ?? {}),
     });
     if (saved) {
       toast.success("Test de compétences enregistré !");
