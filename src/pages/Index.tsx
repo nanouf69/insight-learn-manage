@@ -1,6 +1,6 @@
 import { PreuvesDocuments } from "@/components/preuves/PreuvesDocuments";
 import { useState, useEffect } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Header } from "@/components/layout/Header";
 import { RappelAuditQualiopi } from "@/components/layout/RappelAuditQualiopi";
@@ -63,7 +63,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import SuiviEmailsPage from "@/components/emails/SuiviEmailsPage";
-import { empilerDestinationPrecedente, retirerDestinationPrecedente, type DestinationAdmin } from "@/lib/navigationAdmin";
+import { empilerDestinationPrecedente, retirerDestinationPrecedente, retourFicheApprenant, type DestinationAdmin } from "@/lib/navigationAdmin";
 
 const pageConfig = {
   dashboard: { title: "Tableau de bord", subtitle: "Bienvenue, Marie !" },
@@ -126,6 +126,7 @@ const withTimeout = <T,>(operation: PromiseLike<T>, ms = 10000): Promise<T> =>
 
 const Index = () => {
   const location = useLocation();
+  const navigate = useNavigate();
   const { profile, user, loading } = useAuth();
   const initialNavigation = getInitialNavigationFromUrl();
   const [currentPage, setCurrentPage] = useState(initialNavigation.page);
@@ -304,18 +305,19 @@ const Index = () => {
     fetchFlux();
   }, [user]);
 
-  const remplacerUrl = (page: string, apprenantId: string | null) => {
+  const remplacerUrl = (page: string, apprenantId: string | null, search?: string) => {
     // Préférence d'interface uniquement : la fiche survit aussi à un F5.
-    const params = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams(search ?? window.location.search);
     params.set("section", page);
     if (page === "crm" && apprenantId) params.set("apprenant", apprenantId);
     else params.delete("apprenant");
-    window.history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}?${params.toString()}`);
   };
 
   const destinationCourante = (): DestinationAdmin => ({
     page: currentPage,
     apprenantId: currentPage === "crm" ? initialApprenantId : null,
+    search: window.location.search,
   });
 
   const handleNavigate = (page: string) => {
@@ -331,7 +333,7 @@ const Index = () => {
     setPageHistory(retour.historique);
     setCurrentPage(retour.destination.page);
     setInitialApprenantId(retour.destination.apprenantId);
-    remplacerUrl(retour.destination.page, retour.destination.apprenantId);
+    remplacerUrl(retour.destination.page, retour.destination.apprenantId, retour.destination.search);
   };
 
   const handleNavigateToApprenant = (apprenantId: string) => {
@@ -343,8 +345,17 @@ const Index = () => {
   };
 
   const handleApprenantClosed = () => {
-    setInitialApprenantId(null);
-    remplacerUrl("crm", null);
+    const state = location.state as { retourFiche?: unknown } | null;
+    const retour = retourFicheApprenant(pageHistory, state?.retourFiche);
+    setPageHistory(retour.historique);
+    if (retour.url) {
+      navigate(retour.url, { replace: true });
+      return;
+    }
+    if (!retour.destination) return;
+    setCurrentPage(retour.destination.page);
+    setInitialApprenantId(retour.destination.apprenantId);
+    remplacerUrl(retour.destination.page, retour.destination.apprenantId, retour.destination.search);
   };
 
   const renderContent = () => {

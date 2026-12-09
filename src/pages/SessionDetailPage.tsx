@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { SessionDetail } from "@/components/sessions/SessionDetail";
 import { format } from "date-fns";
@@ -9,6 +9,7 @@ import { Loader2 } from "lucide-react";
 export default function SessionDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const [session, setSession] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -102,7 +103,7 @@ export default function SessionDetailPage() {
       onBack={goBack}
       onNavigateToApprenant={(apprenantId) => navigate(`/?section=crm&apprenant=${apprenantId}`, {
         replace: true,
-        state: { section: "crm", apprenantId },
+        state: { section: "crm", apprenantId, retourFiche: `${location.pathname}${location.search}${location.hash}` },
       })}
     />
   );
