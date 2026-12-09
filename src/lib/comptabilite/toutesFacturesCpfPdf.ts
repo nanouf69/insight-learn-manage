@@ -158,7 +158,7 @@ export function telechargerToutesFacturesCpfPdf(lignes: FactureCpfControlee[], f
     const periodes = [...new Set(annexes.periodes.map((p) => `${p.debut} au ${p.fin}`))].join(" ; ");
     const hors = annexes.paiementsHorsCpf;
     section("Paiements hors CPF enregistrés dans le CRM",
-      hors ? `Paiements enregistrés sur des factures dont le client n’est pas la Caisse des Dépôts, datés dans les périodes couvertes (${periodes}). Indépendant des filtres ci-dessus.`
+      hors ? `Uniquement les paiements enregistrés sur une facture du CRM dont le client n’est pas la Caisse des Dépôts, datés dans les périodes couvertes (${periodes}). Les virements sans facture rattachée figurent dans la dernière section.`
         : "Paiements CRM non lus : lecture incomplète. Aucun paiement n’est supposé.",
       ["Financeur / client facturé", "Financement", "Élève", "N° facture", "Date facture", "Montant facture TTC", "Date de paiement", "Montant payé", "Moyen"],
       (hors?.lignes ?? []).map((l) => [l.aVerifier ? `${l.financeur}\n(client à vérifier)` : l.financeur, l.financement, l.eleve, l.numeroFacture, l.dateFacture, eurosCentimes(l.factureCentimes), l.datePaiement, eurosCentimes(l.paiementCentimes), l.moyen]),
@@ -171,6 +171,14 @@ export function telechargerToutesFacturesCpfPdf(lignes: FactureCpfControlee[], f
       abs.lignes.map((l) => [l.numeroFacture, l.dateFacture, l.eleve, l.destinataire, eurosCentimes(l.factureCentimes), l.paiementsCrm, l.regleCrmCentimes === null ? "Non lu" : eurosCentimes(l.regleCrmCentimes)]),
       [`TOTAL — ${abs.lignes.length} facture${abs.lignes.length > 1 ? "s" : ""}`, "", "", "", eurosCentimes(abs.totalCentimes), "", abs.totalRegleCentimes === null ? "Non lu" : eurosCentimes(abs.totalRegleCentimes)],
       [44, 30, 64, 70, 42, 104, 42], [4, 6]);
+    const virements = annexes.virementsNonRattaches;
+    section("Virements reçus non rattachés aux factures du CRM",
+      virements ? `Crédits bancaires des périodes couvertes (${periodes}) sans justificatif explicitement rattaché à une facture CRM. Copies d’un même import fusionnées par référence bancaire ou, sans référence, par banque/date/montant/libellé. Un libellé seul ne prouve aucun rattachement ; cette liste ne signifie pas que les factures sont impayées.`
+        : "Virements ou liens avec les justificatifs non lus : aucune absence de rattachement n’est supposée.",
+      ["Date de réception", "Banque", "Libellé du virement", "Référence bancaire", "Montant reçu", "Rattachement CRM constaté"],
+      (virements?.lignes ?? []).map((l) => [l.date, l.banque, l.libelle, l.reference, eurosCentimes(l.montantCentimes), l.rattachement]),
+      [virements ? `TOTAL — ${virements.lignes.length}` : "TOTAL non calculable", "", "", "", virements ? eurosCentimes(virements.totalCentimes) : "—", ""],
+      [30, 42, 118, 72, 38, 96], [4]);
   }
 
   const pages = doc.getNumberOfPages();

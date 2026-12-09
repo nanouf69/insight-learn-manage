@@ -16,9 +16,9 @@ import { EcartsFacturationCpf } from "./EcartsFacturationCpf";
 import { centimesCpf, detaillerFacturationCpf } from "@/lib/comptabilite/ecartsFacturationCpf";
 import { perimetreClientCpf } from "@/lib/comptabilite/clientFactureCpf";
 import { controlerToutesFacturesCpf } from "@/lib/comptabilite/toutesFacturesCpf";
-import { attribuerVersementsBancairesCpf, type TransactionBancaireCpf } from "@/lib/comptabilite/versementsBancairesCpf";
+import { attribuerVersementsBancairesCpf } from "@/lib/comptabilite/versementsBancairesCpf";
 import { ToutesFacturesCpf } from "./ToutesFacturesCpf";
-import { construireAnnexesCpf } from "@/lib/comptabilite/toutesFacturesCpfAnnexes";
+import { construireAnnexesCpf, type JustificatifFactureAnnexe, type TransactionBancaireAnnexe } from "@/lib/comptabilite/toutesFacturesCpfAnnexes";
 
 const euros = (v: number | null) => v === null ? "—" : new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(v);
 function telecharger(contenu: string, nom: string) {
@@ -62,7 +62,8 @@ export function ControleExportCpf({ open, onOpenChange, onArchivesChange }: { op
   const [confirmeSociete, setConfirmeSociete] = useState(false);
   const [revision, setRevision] = useState(0);
   const [erreurDetails, setErreurDetails] = useState("");
-  const [transactions, setTransactions] = useState<TransactionBancaireCpf[] | null>(null);
+  const [transactions, setTransactions] = useState<TransactionBancaireAnnexe[] | null>(null);
+  const [justificatifsFactures, setJustificatifsFactures] = useState<JustificatifFactureAnnexe[] | null>(null);
   useEffect(() => {
     if (!open) return;
     let actif = true;
@@ -112,15 +113,25 @@ export function ControleExportCpf({ open, onOpenChange, onArchivesChange }: { op
           }
         } catch { if (actif) setErreurDetails("Identités et règlements CRM non vérifiés : lecture complémentaire incomplète. Aucun montant réglé CRM ni écart de règlements n’est supposé."); }
         // Rapprochement bancaire, lu séparément et en lecture seule : son échec n’invente aucune date de versement.
-        let txs: TransactionBancaireCpf[] | null = [];
+        // Tous les crédits sont nécessaires à la dernière annexe ; le filtre CPF reste appliqué par les libellés.
+        let txs: TransactionBancaireAnnexe[] | null = [];
         try {
           for (let from = 0; ; from += 1000) {
-            const r = await supabase.from("transactions_bancaires").select("id,libelle,montant,date_operation").gt("montant", 0).ilike("libelle", "%CPF%").order("id").range(from, from + 999);
+            const r = await supabase.from("transactions_bancaires").select("id,libelle,montant,date_operation,banque,reference,justificatif_id").gt("montant", 0).order("id").range(from, from + 999);
             if (r.error) throw r.error;
             txs.push(...(r.data ?? [])); if ((r.data?.length ?? 0) < 1000) break;
           }
         } catch { txs = null; }
-        if (actif) { setArchives(exports); setFactures(fs.filter((f) => !masquees.has(f.id))); setTransactions(txs); }
+        // Le rattachement à une facture ne vient que du justificatif explicitement lié, jamais du libellé ou du montant.
+        let justificatifs: JustificatifFactureAnnexe[] | null = [];
+        try {
+          for (let from = 0; ; from += 1000) {
+            const r = await supabase.from("justificatifs").select("id,facture_id").order("id").range(from, from + 999);
+            if (r.error) throw r.error;
+            justificatifs.push(...(r.data ?? [])); if ((r.data?.length ?? 0) < 1000) break;
+          }
+        } catch { justificatifs = null; }
+        if (actif) { setArchives(exports); setFactures(fs.filter((f) => !masquees.has(f.id))); setTransactions(txs); setJustificatifsFactures(justificatifs); }
       } catch { if (actif) setErreur("Lecture incomplète des archives ou des factures : aucun résultat d’absence n’est affiché. Réessayez."); }
       finally { if (actif) setCharge(false); }
     })();
@@ -165,7 +176,7 @@ export function ControleExportCpf({ open, onOpenChange, onArchivesChange }: { op
   }, [r, factures, archives, exclus, annee, siret]);
   const toutes = useMemo(() => r ? controlerToutesFacturesCpf(factures.map((f) => ({ ...f, siretEmetteur: SIRET_CRM })), archives.filter((a) => !exclus.has(a.id)), annee, siret) : [], [r, factures, archives, exclus, annee, siret]);
   const toutesAvecVersements = useMemo(() => attribuerVersementsBancairesCpf(toutes, transactions), [toutes, transactions]);
-  const annexes = useMemo(() => r ? construireAnnexesCpf(factures, r.crmAbsentes, r.periodes) : null, [r, factures]);
+  const annexes = useMemo(() => r ? construireAnnexesCpf(factures, r.crmAbsentes, r.periodes, transactions, justificatifsFactures) : null, [r, factures, transactions, justificatifsFactures]);
   const clientsIncertain = r ? factures.filter((f) => perimetreClientCpf(f) === "a_verifier" && r.periodes.some((p) => !!f.date_emission && f.date_emission >= p.debut && f.date_emission <= p.fin) && !["brouillon", "annulee"].includes(f.statut ?? "")) : [];
   return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className={`flex min-w-0 max-w-none flex-col overflow-hidden p-3 sm:p-5 ${pleinEcran ? "h-[100dvh] w-screen rounded-none sm:rounded-none" : "h-[95dvh] w-[98vw]"}`}>
     <DialogHeader className="relative min-w-0 shrink-0 pr-20 text-left"><DialogTitle>Rapprocher l’export CPF (CSV)</DialogTitle><DialogDescription>Contrôle des numéros de facture — facturation CRM et règlements CPF séparés.</DialogDescription><Button variant="outline" size="icon" className="absolute right-8 top-0" title={pleinEcran ? "Restaurer la fenêtre" : "Plein écran"} aria-label={pleinEcran ? "Restaurer la fenêtre" : "Plein écran"} onClick={() => setPleinEcran((v) => !v)}>{pleinEcran ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}</Button></DialogHeader>

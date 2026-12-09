@@ -76,11 +76,63 @@ export function facturesCdcAbsentesCpf(crmAbsentes: EcartCpf[], factures: Factur
   };
 }
 
+export interface TransactionBancaireAnnexe {
+  id: string; libelle: string | null; montant: number | string | null; date_operation: string | null;
+  banque?: string | null; reference?: string | null; justificatif_id?: string | null;
+}
+export interface JustificatifFactureAnnexe { id: string; facture_id: string | null }
+export interface VirementRecuNonRattache {
+  id: string; date: string; banque: string; libelle: string; reference: string;
+  montantCentimes: number; rattachement: string;
+}
+/**
+ * Crédits bancaires sans lien explicite justificatif → facture CRM. Les copies d'un même import sont
+ * fusionnées selon la règle bancaire existante ; un nom ou un numéro dans le libellé ne crée aucun lien.
+ */
+export function virementsRecusNonRattaches(
+  transactions: TransactionBancaireAnnexe[] | null,
+  justificatifs: JustificatifFactureAnnexe[] | null,
+  periodes: { debut: string; fin: string }[],
+): { lignes: VirementRecuNonRattache[]; totalCentimes: number } | null {
+  if (!transactions || !justificatifs) return null;
+  const factureParJustificatif = new Map(justificatifs.map((j) => [j.id, j.facture_id]));
+  const groupes = new Map<string, TransactionBancaireAnnexe[]>();
+  for (const t of transactions) {
+    const montantCentimes = centimes(Number(t.montant) || 0), date = (t.date_operation ?? "").slice(0, 10);
+    if (montantCentimes <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !periodes.some((p) => date >= p.debut && date <= p.fin)) continue;
+    const banque = t.banque?.trim() || "Banque non renseignée", reference = t.reference?.trim() || "";
+    const empreinte = JSON.stringify([banque, date, montantCentimes, (t.libelle ?? "").trim().replace(/\s+/g, " ").toUpperCase()]);
+    const cle = reference ? `reference:${banque}:${reference}` : `operation:${empreinte}`;
+    groupes.set(cle, [...(groupes.get(cle) ?? []), t]);
+  }
+  const lignes: VirementRecuNonRattache[] = [];
+  for (const groupe of groupes.values()) {
+    const rattache = groupe.some((t) => !!t.justificatif_id && !!factureParJustificatif.get(t.justificatif_id));
+    if (rattache) continue;
+    const t = groupe[0], avecJustificatif = groupe.some((t) => !!t.justificatif_id);
+    lignes.push({
+      id: t.id, date: (t.date_operation ?? "").slice(0, 10), banque: t.banque?.trim() || "Non renseignée",
+      libelle: t.libelle?.trim() || "Libellé non renseigné", reference: t.reference?.trim() || "Non renseignée",
+      montantCentimes: centimes(Number(t.montant) || 0),
+      rattachement: avecJustificatif ? "Justificatif présent, sans facture CRM rattachée" : "Aucun justificatif rattaché à une facture CRM",
+    });
+  }
+  lignes.sort((a, b) => a.date.localeCompare(b.date) || a.banque.localeCompare(b.banque) || a.id.localeCompare(b.id));
+  return { lignes, totalCentimes: lignes.reduce((s, l) => s + l.montantCentimes, 0) };
+}
+
 export interface AnnexesToutesFacturesCpf {
   periodes: { debut: string; fin: string }[];
   paiementsHorsCpf: ReturnType<typeof paiementsHorsCpf>;
   cdcAbsentes: ReturnType<typeof facturesCdcAbsentesCpf>;
+  virementsNonRattaches: ReturnType<typeof virementsRecusNonRattaches>;
 }
-export function construireAnnexesCpf(factures: FactureControleCpf[], crmAbsentes: EcartCpf[], periodes: { debut: string; fin: string }[]): AnnexesToutesFacturesCpf {
-  return { periodes, paiementsHorsCpf: paiementsHorsCpf(factures, periodes), cdcAbsentes: facturesCdcAbsentesCpf(crmAbsentes, factures) };
+export function construireAnnexesCpf(
+  factures: FactureControleCpf[], crmAbsentes: EcartCpf[], periodes: { debut: string; fin: string }[],
+  transactions: TransactionBancaireAnnexe[] | null = null, justificatifs: JustificatifFactureAnnexe[] | null = null,
+): AnnexesToutesFacturesCpf {
+  return {
+    periodes, paiementsHorsCpf: paiementsHorsCpf(factures, periodes), cdcAbsentes: facturesCdcAbsentesCpf(crmAbsentes, factures),
+    virementsNonRattaches: virementsRecusNonRattaches(transactions, justificatifs, periodes),
+  };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { facturesCdcAbsentesCpf, paiementsHorsCpf, totauxFacturesCpf } from "@/lib/comptabilite/toutesFacturesCpfAnnexes";
+import { facturesCdcAbsentesCpf, paiementsHorsCpf, totauxFacturesCpf, virementsRecusNonRattaches, type TransactionBancaireAnnexe } from "@/lib/comptabilite/toutesFacturesCpfAnnexes";
 import type { EcartCpf, FactureControleCpf } from "@/lib/comptabilite/controleCpf";
 import type { FactureCpfControlee } from "@/lib/comptabilite/toutesFacturesCpf";
 
@@ -31,5 +31,41 @@ describe("annexes du PDF de contrôle CPF", () => {
     expect(r.totalCentimes).toBe(284810);
     expect(r.totalRegleCentimes).toBe(149900);
     expect(r.lignes[0].paiementsCrm).toBe("Aucun paiement enregistré");
+  });
+
+  const tx = (o: Partial<TransactionBancaireAnnexe>): TransactionBancaireAnnexe => ({ id: "t1", date_operation: "2026-11-13", montant: 150, banque: "Revolut Pro", libelle: "Payment from Exemple", reference: "REF-1", justificatif_id: null, ...o });
+
+  it("ajoute les crédits reçus sans facture CRM rattachée et fusionne les copies de la même référence", () => {
+    const r = virementsRecusNonRattaches([
+      tx({ id: "copie-1" }), tx({ id: "copie-2" }),
+      tx({ id: "t2", reference: "REF-2", montant: 274.75, libelle: "CPF 381692951427 acompte-381692951427" }),
+      tx({ id: "t3", reference: "REF-3", justificatif_id: "j-lie" }),
+      tx({ id: "t4", reference: "REF-4", montant: -20 }),
+      tx({ id: "t5", reference: "REF-5", date_operation: "2026-12-01" }),
+    ], [{ id: "j-lie", facture_id: "facture-1" }, { id: "j-sans-facture", facture_id: null }], periodes);
+    expect(r?.lignes.map((l) => l.reference)).toEqual(["REF-1", "REF-2"]);
+    expect(r?.totalCentimes).toBe(42475);
+    expect(r?.lignes[0].rattachement).toBe("Aucun justificatif rattaché à une facture CRM");
+  });
+
+  it("conserve un crédit dont le justificatif n'est rattaché à aucune facture", () => {
+    const r = virementsRecusNonRattaches([tx({ justificatif_id: "j-seul" })], [{ id: "j-seul", facture_id: null }], periodes);
+    expect(r?.lignes).toHaveLength(1);
+    expect(r?.lignes[0].rattachement).toBe("Justificatif présent, sans facture CRM rattachée");
+  });
+
+  it("fusionne seulement les copies exactes sans référence, jamais deux banques différentes", () => {
+    const sansReference = { reference: null, libelle: "  Payment   from Exemple " };
+    const r = virementsRecusNonRattaches([
+      tx({ id: "a", ...sansReference }), tx({ id: "b", ...sansReference, libelle: "Payment from Exemple" }),
+      tx({ id: "c", ...sansReference, banque: "BNP" }),
+    ], [], periodes);
+    expect(r?.lignes.map((l) => l.banque)).toEqual(["BNP", "Revolut Pro"]);
+    expect(r?.totalCentimes).toBe(30000);
+  });
+
+  it("ne conclut jamais sur les virements non rattachés si une source n'a pas été lue", () => {
+    expect(virementsRecusNonRattaches(null, [], periodes)).toBeNull();
+    expect(virementsRecusNonRattaches([], null, periodes)).toBeNull();
   });
 });
