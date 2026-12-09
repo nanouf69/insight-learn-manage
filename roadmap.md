@@ -1,4 +1,6 @@
 # Roadmap — chantiers ouverts (13/11/2026)
+## Choix du candidat dans la grille conduite — 09/12/2026
+- [x] Menu des apprenants de la même formation/session, reprise de leur propre grille, protection des saisies non enregistrées ; 12 tests et parcours PC/mobile fictifs PASS. Aucun envoi ni écriture réelle ; consultation CRM réelle non prouvée, non publié.
 ## Import multiple des documents d’inscription CRM — 07/12/2026
 - [x] Sélection multiple et glisser-déposer, aperçu, proposition prudente et classement manuel de chaque fichier.
 - [x] Enregistrement individuel 10 Mo maximum, succès/échec/reprise sans doublon ni remplacement, progression immédiate et plusieurs fichiers par catégorie ; signature et complétude non fabriquées.

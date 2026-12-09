@@ -9,6 +9,8 @@ import { ClipboardCheck, Download, Loader2, Save, Send, ThumbsDown, ThumbsUp } f
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/supabase/fetch-all-rows";
+import { candidatsGrilleConduite, type CandidatGrilleConduite } from "./candidatsGrilleConduite";
 
 /**
  * Grille de notation conduite (module pratique TAXI / VTC).
@@ -118,7 +120,7 @@ interface Props {
 const canonCriteres = (c: any) =>
   JSON.stringify(Object.keys(c || {}).filter(k => c[k]).sort());
 
-const GrilleNotationConduite = ({
+const GrilleCandidat = ({
   apprenantId,
   apprenantNom,
   apprenantPrenom,
@@ -126,8 +128,13 @@ const GrilleNotationConduite = ({
   sessionId,
   datePassage,
   readOnly = false,
-}: Props) => {
-  const [open, setOpen] = useState(false);
+  open,
+  setOpen,
+  candidats,
+  erreurCandidats,
+  onCandidatChange,
+}: Props & { open: boolean; setOpen: (open: boolean) => void; candidats: CandidatGrilleConduite[]; erreurCandidats: string; onCandidatChange: (id: string) => void }) => {
+  const [modifie, setModifie] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [sending, setSending] = useState(false);
@@ -329,6 +336,7 @@ const GrilleNotationConduite = ({
       throw new Error("relecture serveur différente de la saisie");
     }
     setNonSauvegarde(false);
+    setModifie(false);
     await refreshCount();
     return true;
   };
@@ -575,12 +583,26 @@ const GrilleNotationConduite = ({
           <div className="space-y-5">
             <div className="rounded-lg border p-4 space-y-3">
               <div className="space-y-1.5">
-                <Label>Candidat</Label>
-                <Input value={`${apprenantPrenom} ${apprenantNom}`} readOnly />
+                <Label htmlFor="grille-candidat">Candidat</Label>
+                {readOnly || !sessionId ? <Input value={`${apprenantPrenom} ${apprenantNom}`} readOnly /> : (
+                  <Select value={apprenantId} onValueChange={(id) => {
+                    if (id === apprenantId) return;
+                    if (modifie || nonSauvegarde) {
+                      toast.error("Enregistrez la grille avant de changer de candidat pour conserver votre saisie.");
+                      return;
+                    }
+                    onCandidatChange(id);
+                  }} disabled={saving || sending}>
+                    <SelectTrigger id="grille-candidat"><SelectValue /></SelectTrigger>
+                    <SelectContent>{candidats.map(c => <SelectItem key={c.id} value={c.id}>{c.prenom} {c.nom}</SelectItem>)}</SelectContent>
+                  </Select>
+                )}
+                {erreurCandidats && <p className="text-sm text-destructive" role="alert">{erreurCandidats}</p>}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="grille-passage">Passage</Label>
 <Select value={passage} onValueChange={(v) => {
+                  setModifie(true);
                   setPassage(v);
                   // Changement de passage = nouveau formulaire vierge
                   setGrilleId(null);
@@ -601,7 +623,7 @@ const GrilleNotationConduite = ({
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="grille-temps-preparation">Temps de préparation</Label>
-                <Select value={tempsPreparation} onValueChange={setTempsPreparation} disabled={readOnly}>
+                <Select value={tempsPreparation} onValueChange={(v) => { setModifie(true); setTempsPreparation(v); }} disabled={readOnly}>
                   <SelectTrigger id="grille-temps-preparation">
                     <SelectValue placeholder="Sélectionner le temps" />
                   </SelectTrigger>
@@ -617,11 +639,11 @@ const GrilleNotationConduite = ({
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="grille-date">Date</Label>
-                <Input id="grille-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} readOnly={readOnly} disabled={readOnly} />
+                <Input id="grille-date" type="date" value={date} onChange={(e) => { setModifie(true); setDate(e.target.value); }} readOnly={readOnly} disabled={readOnly} />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="grille-evaluateur">Formateur</Label>
-                <Select value={evaluateur} onValueChange={setEvaluateur} disabled={readOnly}>
+                <Select value={evaluateur} onValueChange={(v) => { setModifie(true); setEvaluateur(v); }} disabled={readOnly}>
                   <SelectTrigger id="grille-evaluateur">
                     <SelectValue placeholder="Choisir un formateur..." />
                   </SelectTrigger>
@@ -655,7 +677,7 @@ const GrilleNotationConduite = ({
                         <Checkbox
                           id={`crit-${c.id}`}
                           checked={!!coches[c.id]}
-                          onCheckedChange={(v) => setCoches(prev => ({ ...prev, [c.id]: !!v }))}
+                          onCheckedChange={(v) => { setModifie(true); setCoches(prev => ({ ...prev, [c.id]: !!v })); }}
                           disabled={readOnly}
                         />
                         <Label htmlFor={`crit-${c.id}`} className="text-sm font-normal cursor-pointer leading-snug">
@@ -678,7 +700,7 @@ const GrilleNotationConduite = ({
               <Textarea
                 id="grille-obs"
                 value={observations}
-                onChange={(e) => setObservations(e.target.value)}
+                onChange={(e) => { setModifie(true); setObservations(e.target.value); }}
                 rows={3}
                 placeholder="Points à travailler, remarques du formateur..."
                 readOnly={readOnly}
@@ -693,7 +715,7 @@ const GrilleNotationConduite = ({
                   type="button"
                   variant={avis === "favorable" ? "default" : "outline"}
                   className={`flex-1 gap-2 ${avis === "favorable" ? "bg-emerald-600 hover:bg-emerald-700" : ""}`}
-                  onClick={() => !readOnly && setAvis("favorable")}
+                  onClick={() => { if (!readOnly) { setModifie(true); setAvis("favorable"); } }}
                   disabled={readOnly}
                 >
                   <ThumbsUp className="w-4 h-4" />
@@ -703,7 +725,7 @@ const GrilleNotationConduite = ({
                   type="button"
                   variant={avis === "defavorable" ? "destructive" : "outline"}
                   className="flex-1 gap-2"
-                  onClick={() => !readOnly && setAvis("defavorable")}
+                  onClick={() => { if (!readOnly) { setModifie(true); setAvis("defavorable"); } }}
                   disabled={readOnly}
                 >
                   <ThumbsDown className="w-4 h-4" />
@@ -741,6 +763,34 @@ const GrilleNotationConduite = ({
       </DialogContent>
     </Dialog>
   );
+};
+
+const GrilleNotationConduite = (props: Props) => {
+  const [open, setOpen] = useState(false);
+  const origine = useMemo(() => ({ id: props.apprenantId, nom: props.apprenantNom, prenom: props.apprenantPrenom }), [props.apprenantId, props.apprenantNom, props.apprenantPrenom]);
+  const [selection, setSelection] = useState<CandidatGrilleConduite | null>(null);
+  const [candidats, setCandidats] = useState<CandidatGrilleConduite[]>([origine]);
+  const [erreurCandidats, setErreurCandidats] = useState("");
+
+  useEffect(() => { setSelection(null); setCandidats([origine]); }, [origine, props.sessionId]);
+  useEffect(() => {
+    if (!open || props.readOnly || !props.sessionId) return;
+    let actif = true;
+    const sessionId = props.sessionId;
+    setErreurCandidats("");
+    fetchAllRows((from, to) => supabase.from("session_apprenants")
+      .select("session_id, apprenants:apprenant_id(id, nom, prenom, type_apprenant, formation_choisie, deleted_at)")
+      .eq("session_id", sessionId).range(from, to))
+      .then(rows => { if (actif) setCandidats(candidatsGrilleConduite(rows, sessionId, props.formation, origine)); })
+      .catch(() => { if (actif) setErreurCandidats("Impossible de charger les autres candidats de cette session."); });
+    return () => { actif = false; };
+  }, [open, props.readOnly, props.sessionId, props.formation, origine]);
+
+  const candidat = selection ?? origine;
+  return <GrilleCandidat key={`${candidat.id}|${props.sessionId || ""}`} {...props}
+    apprenantId={candidat.id} apprenantNom={candidat.nom} apprenantPrenom={candidat.prenom}
+    open={open} setOpen={setOpen} candidats={candidats} erreurCandidats={erreurCandidats}
+    onCandidatChange={id => { const suivant = candidats.find(c => c.id === id); if (suivant) setSelection(suivant); }} />;
 };
 
 export default GrilleNotationConduite;

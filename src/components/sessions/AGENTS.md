@@ -1,0 +1,1 @@
+- Driving-grid candidate selection is a read-only projection of the current enrollment session and track. Remount the editor by learner/session and block switching with unsaved input, because drafts, PDFs and recipients must never inherit another learner's identity.
