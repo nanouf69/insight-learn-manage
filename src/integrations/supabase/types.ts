@@ -3098,6 +3098,52 @@ export type Database = {
         }
         Relationships: []
       }
+      cma_planning_rendez_vous: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          heure_rendez_vous: string
+          id: string
+          lieu: string | null
+          ligne_id: string
+          revision: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          heure_rendez_vous: string
+          id?: string
+          lieu?: string | null
+          ligne_id: string
+          revision?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          heure_rendez_vous?: string
+          id?: string
+          lieu?: string | null
+          ligne_id?: string
+          revision?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cma_planning_rendez_vous_ligne_id_fkey"
+            columns: ["ligne_id"]
+            isOneToOne: false
+            referencedRelation: "cma_planning_effectif"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cma_planning_rendez_vous_ligne_id_fkey"
+            columns: ["ligne_id"]
+            isOneToOne: false
+            referencedRelation: "cma_planning_lignes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cma_rattachement_corrections: {
         Row: {
           ancien_apprenant_id: string

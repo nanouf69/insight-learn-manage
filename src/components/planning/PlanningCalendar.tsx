@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
 import { RapprochementAttenteCmaDialog } from "./RapprochementAttenteCmaDialog";
 import { cibleCma, lireCmaEffectif, type AttenteCma } from './cmaReconciliation';
+import { lireRendezVousCma, rendezVousDeLigne, libelleCreneauJury, libelleRendezVous, libelleLieu, type RendezVousCma } from './cmaRendezVous';
 import { PlanningForm } from "./PlanningForm";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -55,6 +56,8 @@ type ExamCandidate = {
   cma?: AttenteCma[];
   /** Heure différente entre fiche et PDF : à vérifier, rien n'est écrasé. */
   conflitHeure?: string;
+  /** Rendez-vous de la convocation CMA, par ligne du planning : affichage seul, distinct du créneau jury. */
+  rdvCma?: RendezVousCma[];
   name: string;
   type: string;
   heure: string;
@@ -393,19 +396,27 @@ export function PlanningCalendar({ onNavigateToApprenant }: { onNavigateToAppren
       // Lignes du planning CMA importées depuis le PDF (ajout seul, fiches inchangées).
       const cmaLignes = await lireCmaEffectif(monthStart, monthEnd);
       const appById = new Map(allApprenants.map((a: any) => [a.id, a]));
+      // Rendez-vous de convocation : une lecture en échec n'est jamais prise pour « aucun rendez-vous ».
+      let rdvParLigne: Awaited<ReturnType<typeof lireRendezVousCma>> = new Map();
+      if ((cmaLignes || []).length > 0) {
+        try { rdvParLigne = await lireRendezVousCma(cmaLignes.map(l => l.id)); }
+        catch { if (!cancelled) toast.error('Rendez-vous CMA non lus : seuls les créneaux jury sont affichés.'); }
+      }
       (cmaLignes || []).forEach((l: any) => {
         const a: any = appById.get(l.apprenant_id);
         const list = examByDate[l.date_examen] || (examByDate[l.date_examen] = []);
         const nom = a ? `${a.prenom} ${a.nom}` : `${l.prenom_pdf} ${l.nom_pdf}`;
         // Dédoublonnage par identifiant de fiche uniquement (jamais par nom : homonymes).
         const existant = list.find(c => c.apprenantId === l.apprenant_id);
+        const rdv = rendezVousDeLigne(l, rdvParLigne);
         if (existant) {
+          if (rdv) existant.rdvCma = [...(existant.rdvCma ?? []), rdv];
           existant.cma = [...(existant.cma ?? []), cibleCma(l)];
           if (!existant.heure || existant.heure === 'À définir') existant.heure = l.heure;
           else if (existant.heure.slice(0, 5) !== l.heure) existant.conflitHeure = `PDF CMA : ${l.heure} (fiche : ${existant.heure})`;
           return;
         }
-        list.push({ apprenantId: l.apprenant_id, cma: [cibleCma(l)], name: nom, type: l.filiere === 'TAXI' ? 'TAXI' : 'VTC', heure: l.heure, telephone: a?.telephone || '' });
+        list.push({ apprenantId: l.apprenant_id, cma: [cibleCma(l)], rdvCma: rdv ? [rdv] : undefined, name: nom, type: l.filiere === 'TAXI' ? 'TAXI' : 'VTC', heure: l.heure, telephone: a?.telephone || '' });
       });
       // Lignes du PDF non rattachées : visibles « À rapprocher » tant qu'aucun rattachement admin n'existe.
       const [{ data: attentes }, { data: rattachements }] = await Promise.all([
@@ -491,7 +502,7 @@ export function PlanningCalendar({ onNavigateToApprenant }: { onNavigateToAppren
           ? sorted
               .map(
                 (c) =>
-                  `<tr><td class="h">${esc(c.heure)}</td><td>${esc(c.name)} <span class="t">(${esc(c.type)})</span></td><td class="tel">${esc(c.telephone || '')}</td></tr>`
+                  `<tr><td class="h">${esc(c.heure)}</td><td>${esc(c.name)} <span class="t">(${esc(c.type)})</span>${(c.rdvCma ?? []).map(r => `<br><span class="t">${esc(libelleCreneauJury(r))} · <b>${esc(libelleRendezVous(r))}</b>${r.lieu ? ` · ${esc(libelleLieu(r))}` : ''}</span>`).join('')}</td><td class="tel">${esc(c.telephone || '')}</td></tr>`
               )
               .join('')
           : '<tr><td colspan="3" class="empty">Aucun candidat programmé</td></tr>';
@@ -707,6 +718,13 @@ td.tel { white-space: nowrap; font-variant-numeric: tabular-nums; }
                                     onClick={() => setRapprochement({ ...c, attente: t })}>
                                     Rapprocher / vérifier la fiche{c.cma && c.cma.length > 1 ? ` · ${t.heure}` : ''}
                                   </Button>)}
+                                  {c.rdvCma?.map(r => (
+                                    <span key={r.ligneId} data-testid="rdv-cma" className="mt-0.5 block rounded bg-muted/50 py-0.5 sm:border sm:border-border sm:px-1 text-[10px] leading-snug text-foreground whitespace-normal break-words">
+                                      <span className="block">{libelleCreneauJury(r)}</span>
+                                      <span className="block font-bold">{libelleRendezVous(r)}</span>
+                                      {r.lieu && <span className="block">{libelleLieu(r)}</span>}
+                                    </span>
+                                  ))}
                                   {c.conflitHeure && <span className="block text-[10px] font-bold text-destructive">À vérifier — {c.conflitHeure}</span>}
                                   {c.telephone && (
                                     <span className="block text-[10px] text-muted-foreground font-medium">☎ {c.telephone}</span>
