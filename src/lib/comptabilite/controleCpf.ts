@@ -22,6 +22,8 @@ export interface FactureControleCpf {
   nom?: string | null; prenom?: string | null;
   montantRegle?: number | null;
   dateReglementCrm?: string | null;
+  // Paiements enregistrés dans le CRM ; undefined = non lus (jamais « aucun paiement »).
+  paiementsCrm?: { montant: number; date: string; moyen?: string | null }[];
 }
 export interface IdentiteDossierCpf { dossier: string; apprenantId: string; nom: string; prenom: string; siret: string }
 export interface EcartCpf {

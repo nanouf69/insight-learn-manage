@@ -18,6 +18,7 @@ import { perimetreClientCpf } from "@/lib/comptabilite/clientFactureCpf";
 import { controlerToutesFacturesCpf } from "@/lib/comptabilite/toutesFacturesCpf";
 import { attribuerVersementsBancairesCpf, type TransactionBancaireCpf } from "@/lib/comptabilite/versementsBancairesCpf";
 import { ToutesFacturesCpf } from "./ToutesFacturesCpf";
+import { construireAnnexesCpf } from "@/lib/comptabilite/toutesFacturesCpfAnnexes";
 
 const euros = (v: number | null) => v === null ? "—" : new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(v);
 function telecharger(contenu: string, nom: string) {
@@ -88,7 +89,7 @@ export function ControleExportCpf({ open, onOpenChange, onArchivesChange }: { op
         // Sources complémentaires lues séparément : leur échec ne transforme pas les deux listes en absences.
         try {
           const personnes = new Map<string, { nom: string; prenom: string }>();
-          const paiements = new Map<string, { montant: number; date: string }[]>();
+          const paiements = new Map<string, { montant: number; date: string; moyen: string | null }[]>();
           for (let from = 0; ; from += 1000) {
             const r = await supabase.from("apprenants").select("id,nom,prenom").order("id").range(from, from + 999);
             if (r.error) throw r.error;
@@ -96,9 +97,9 @@ export function ControleExportCpf({ open, onOpenChange, onArchivesChange }: { op
             if ((r.data?.length ?? 0) < 1000) break;
           }
           for (let from = 0; ; from += 1000) {
-            const r = await supabase.from("facture_paiements").select("id,facture_id,montant,date_paiement").order("id").range(from, from + 999);
+            const r = await supabase.from("facture_paiements").select("id,facture_id,montant,date_paiement,moyen_paiement").order("id").range(from, from + 999);
             if (r.error) throw r.error;
-            for (const p of r.data ?? []) paiements.set(p.facture_id, [...(paiements.get(p.facture_id) ?? []), { montant: p.montant, date: p.date_paiement }]);
+            for (const p of r.data ?? []) paiements.set(p.facture_id, [...(paiements.get(p.facture_id) ?? []), { montant: p.montant, date: p.date_paiement, moyen: p.moyen_paiement }]);
             if ((r.data?.length ?? 0) < 1000) break;
           }
           for (const f of fs) {
@@ -107,6 +108,7 @@ export function ControleExportCpf({ open, onOpenChange, onArchivesChange }: { op
             const ps = paiements.get(f.id);
             f.montantRegle = ps?.length ? ps.reduce((s, p) => s + centimesCpf(Number(p.montant)), 0) / 100 : null;
             f.dateReglementCrm = ps?.length === 1 ? ps[0].date : null;
+            f.paiementsCrm = ps ?? [];
           }
         } catch { if (actif) setErreurDetails("Identités et règlements CRM non vérifiés : lecture complémentaire incomplète. Aucun montant réglé CRM ni écart de règlements n’est supposé."); }
         // Rapprochement bancaire, lu séparément et en lecture seule : son échec n’invente aucune date de versement.
@@ -163,6 +165,7 @@ export function ControleExportCpf({ open, onOpenChange, onArchivesChange }: { op
   }, [r, factures, archives, exclus, annee, siret]);
   const toutes = useMemo(() => r ? controlerToutesFacturesCpf(factures.map((f) => ({ ...f, siretEmetteur: SIRET_CRM })), archives.filter((a) => !exclus.has(a.id)), annee, siret) : [], [r, factures, archives, exclus, annee, siret]);
   const toutesAvecVersements = useMemo(() => attribuerVersementsBancairesCpf(toutes, transactions), [toutes, transactions]);
+  const annexes = useMemo(() => r ? construireAnnexesCpf(factures, r.crmAbsentes, r.periodes) : null, [r, factures]);
   const clientsIncertain = r ? factures.filter((f) => perimetreClientCpf(f) === "a_verifier" && r.periodes.some((p) => !!f.date_emission && f.date_emission >= p.debut && f.date_emission <= p.fin) && !["brouillon", "annulee"].includes(f.statut ?? "")) : [];
   return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className={`flex min-w-0 max-w-none flex-col overflow-hidden p-3 sm:p-5 ${pleinEcran ? "h-[100dvh] w-screen rounded-none sm:rounded-none" : "h-[95dvh] w-[98vw]"}`}>
     <DialogHeader className="relative min-w-0 shrink-0 pr-20 text-left"><DialogTitle>Rapprocher l’export CPF (CSV)</DialogTitle><DialogDescription>Contrôle des numéros de facture — facturation CRM et règlements CPF séparés.</DialogDescription><Button variant="outline" size="icon" className="absolute right-8 top-0" title={pleinEcran ? "Restaurer la fenêtre" : "Plein écran"} aria-label={pleinEcran ? "Restaurer la fenêtre" : "Plein écran"} onClick={() => setPleinEcran((v) => !v)}>{pleinEcran ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}</Button></DialogHeader>
@@ -206,7 +209,7 @@ export function ControleExportCpf({ open, onOpenChange, onArchivesChange }: { op
         <TabsContent value="crm"><p className="py-2 font-semibold">{r.crmAbsentes.length} factures · TTC facturé CRM : {euros(r.totalCrmAbsent)}</p><ListeEcarts lignes={r.crmAbsentes} /></TabsContent>
         <TabsContent value="cpf"><p className="py-2 font-semibold">{r.cpfAbsentes.length} lignes FACTURE · Règlements CPF : {euros(r.totalCpfAbsent)} (montant facturé non fourni par l’export)</p><ListeEcarts lignes={r.cpfAbsentes} /></TabsContent>
         <TabsContent value="ecarts">{details && <EcartsFacturationCpf resultat={details} erreur={erreurDetails} telecharger={telecharger} />}</TabsContent>
-        <TabsContent value="toutes"><ToutesFacturesCpf lignes={toutesAvecVersements} erreur={erreurDetails} telecharger={telecharger} /></TabsContent>
+        <TabsContent value="toutes"><ToutesFacturesCpf lignes={toutesAvecVersements} erreur={erreurDetails} telecharger={telecharger} annexes={annexes} /></TabsContent>
       </Tabs>
       <details className="border-t pt-3"><summary className="cursor-pointer font-semibold">Ambiguïtés et écarts séparés ({r.anomalies.length})</summary><ListeEcarts lignes={r.anomalies} /></details>
       <details className="border-t pt-3"><summary className="cursor-pointer font-semibold">AVANCE — hors factures ({r.avances.length} · {euros(r.totalAvances)} réglés)</summary><ListeEcarts lignes={r.avances} /></details>

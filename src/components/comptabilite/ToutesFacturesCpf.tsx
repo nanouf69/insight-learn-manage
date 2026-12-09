@@ -8,6 +8,7 @@ import { Download, ExternalLink, FileDown } from "lucide-react";
 import { CONSTATS_CPF, exporterToutesFacturesCpf, ecartFactureCrmReglementCpf, filtrerToutesFacturesCpf, trierFacturesCpfParDateCrm, nomApprenantAffiche, MENTION_FICHE_FACTURE, PAS_DE_FACTURE_CRM, type FactureCpfControlee } from "@/lib/comptabilite/toutesFacturesCpf";
 import { texteDateBanque, texteVersementBancaire } from "@/lib/comptabilite/versementsBancairesCpf";
 import { telechargerToutesFacturesCpfPdf, moisDesDates } from "@/lib/comptabilite/toutesFacturesCpfPdf";
+import type { AnnexesToutesFacturesCpf } from "@/lib/comptabilite/toutesFacturesCpfAnnexes";
 import { toast } from "sonner";
 import { CpfTableViewport } from "./CpfTableViewport";
 
@@ -22,7 +23,7 @@ function EcartCell({ valeur }: { valeur: number | null }) {
   if (valeur === null) return <TableCell className="whitespace-nowrap text-muted-foreground">Non calculable</TableCell>;
   return <TableCell className="whitespace-nowrap font-bold text-destructive">{valeur > 0 ? "+" : valeur < 0 ? "−" : ""}{euro(Math.abs(valeur))}</TableCell>;
 }
-export function ToutesFacturesCpf({ lignes, erreur, telecharger }: { lignes: FactureCpfControlee[]; erreur: string; telecharger: (csv: string, nom: string) => void }) {
+export function ToutesFacturesCpf({ lignes, erreur, telecharger, annexes = null }: { lignes: FactureCpfControlee[]; erreur: string; telecharger: (csv: string, nom: string) => void; annexes?: AnnexesToutesFacturesCpf | null }) {
   const [constat, setConstat] = useState("tous"), [statut, setStatut] = useState("tous");
   const [debut, setDebut] = useState(""), [fin, setFin] = useState("");
   const periodeInvalide = !!debut && !!fin && debut > fin;
@@ -35,7 +36,7 @@ export function ToutesFacturesCpf({ lignes, erreur, telecharger }: { lignes: Fac
         statut: statut === "tous" ? "" : statut,
         debut,
         fin,
-      });
+      }, annexes);
     } catch {
       toast.error("Le PDF n’a pas pu être créé. Aucune facture ni aucun paiement n’a été modifié.");
     }

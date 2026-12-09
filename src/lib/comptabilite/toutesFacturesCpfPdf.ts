@@ -1,6 +1,7 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { ecartFactureCrmReglementCpf, nomApprenantAffiche, MENTION_FICHE_FACTURE, PAS_DE_FACTURE_CRM, type FactureCpfControlee } from "./toutesFacturesCpf";
+import { totauxFacturesCpf, type AnnexesToutesFacturesCpf } from "./toutesFacturesCpfAnnexes";
 import { texteDateBanque, texteVersementBancaire } from "./versementsBancairesCpf";
 
 export interface FiltresToutesFacturesCpfPdf {
@@ -63,7 +64,7 @@ export function lignesTableauToutesFacturesCpfPdf(lignes: FactureCpfControlee[])
   ]);
 }
 
-export function telechargerToutesFacturesCpfPdf(lignes: FactureCpfControlee[], filtres: FiltresToutesFacturesCpfPdf) {
+export function telechargerToutesFacturesCpfPdf(lignes: FactureCpfControlee[], filtres: FiltresToutesFacturesCpfPdf, annexes: AnnexesToutesFacturesCpf | null = null) {
   const doc = new jsPDF({ orientation: "landscape", format: "a3", compress: true });
   const periode = filtres.debut || filtres.fin
     ? `${filtres.debut || "sans début"} au ${filtres.fin || "sans fin"}`
@@ -73,6 +74,15 @@ export function telechargerToutesFacturesCpfPdf(lignes: FactureCpfControlee[], f
   const sousTitre = `${lignes.length} facture${lignes.length > 1 ? "s" : ""} CPF distincte${lignes.length > 1 ? "s" : ""} affichée${lignes.length > 1 ? "s" : ""} — FACTURE uniquement.`;
   const note = "Classement par date de facture CRM. Écart = montant facturé CRM moins règlement CPF (affichage seul). Un numéro retrouvé ne suffit pas à conclure « Conforme ».";
 
+  const entete = () => {
+    doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.setTextColor(13, 37, 64);
+    doc.text(titre, 12, 10);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(45, 55, 65);
+    doc.text(sousTitre, 12, 16);
+    doc.text(doc.splitTextToSize(filtresTexte, 396), 12, 22);
+    doc.setFontSize(7); doc.setTextColor(80, 80, 80);
+    doc.text(note, 12, 32);
+  };
   autoTable(doc, {
     head: [ENTETES_TOUTES_FACTURES_CPF_PDF],
     body: lignesTableauToutesFacturesCpfPdf(lignes).map((ligne) => ligne.map((c, i) => COLONNES_DATES_PDF.includes(i) ? avecMoisAuDessus(c) : c)),
@@ -114,16 +124,54 @@ export function telechargerToutesFacturesCpfPdf(lignes: FactureCpfControlee[], f
     },
     rowPageBreak: "avoid",
     margin: { left: 12, right: 12, top: 38, bottom: 14 },
-    didDrawPage: () => {
-      doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.setTextColor(13, 37, 64);
-      doc.text(titre, 12, 10);
-      doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(45, 55, 65);
-      doc.text(sousTitre, 12, 16);
-      doc.text(doc.splitTextToSize(filtresTexte, 396), 12, 22);
-      doc.setFontSize(7); doc.setTextColor(80, 80, 80);
-      doc.text(note, 12, 32);
-    },
+    didDrawPage: entete,
   });
+
+  // ——— Bas du PDF : totaux et annexes (lecture seule, aucun constat modifié) ———
+  const eurosCentimes = (c: number) => euroPdf(c / 100);
+  const finY = () => (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY;
+  const section = (titreSection: string, sousTitreSection: string, head: string[], body: string[][], foot: string[], largeurs: number[], colonnesDroite: number[]) => {
+    let y = finY() + 10;
+    if (y > 250) { doc.addPage(); entete(); y = 38; }
+    doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(13, 37, 64);
+    doc.text(titreSection, 12, y);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(80, 80, 80);
+    doc.text(doc.splitTextToSize(sousTitreSection, 396), 12, y + 4.5);
+    autoTable(doc, {
+      head: [head], body, foot: [foot], showFoot: foot.some(Boolean) ? "lastPage" : "never", startY: y + 10, theme: "grid",
+      styles: { fontSize: 7, cellPadding: 1.4, overflow: "linebreak", valign: "top" },
+      headStyles: { fillColor: [13, 37, 64], textColor: 255, fontStyle: "bold" },
+      footStyles: { fillColor: [226, 232, 240], textColor: [13, 37, 64], fontStyle: "bold" },
+      alternateRowStyles: { fillColor: [246, 248, 251] },
+      columnStyles: Object.fromEntries(largeurs.map((w, i) => [i, { cellWidth: w, halign: colonnesDroite.includes(i) ? "right" : "left" }])),
+      didParseCell: (data) => { if (data.section !== "body" && colonnesDroite.includes(data.column.index)) data.cell.styles.halign = "right"; },
+      rowPageBreak: "avoid", margin: { left: 12, right: 12, top: 38, bottom: 14 }, didDrawPage: entete,
+    });
+  };
+  const t = totauxFacturesCpf(lignes);
+  section("Montants totaux des factures affichées", "Somme des seules lignes ci-dessus dont le montant est disponible ; un montant « Non disponible » n’est pas compté.",
+    ["Total", "Nombre de lignes comptées", "Montant"],
+    [["Montant facturé CRM", `${t.nbFactureCrm} / ${t.nbLignes}`, eurosCentimes(t.factureCrmCentimes)],
+     ["Montant règlement CPF", `${t.nbReglementCpf} / ${t.nbLignes}`, eurosCentimes(t.reglementCpfCentimes)]],
+    ["", "", ""], [200, 96, 100], [2]);
+  if (annexes) {
+    const periodes = [...new Set(annexes.periodes.map((p) => `${p.debut} au ${p.fin}`))].join(" ; ");
+    const hors = annexes.paiementsHorsCpf;
+    section("Paiements hors CPF enregistrés dans le CRM",
+      hors ? `Paiements enregistrés sur des factures dont le client n’est pas la Caisse des Dépôts, datés dans les périodes couvertes (${periodes}). Indépendant des filtres ci-dessus.`
+        : "Paiements CRM non lus : lecture incomplète. Aucun paiement n’est supposé.",
+      ["Financeur / client facturé", "Financement", "Élève", "N° facture", "Date facture", "Montant facture TTC", "Date de paiement", "Montant payé", "Moyen"],
+      (hors?.lignes ?? []).map((l) => [l.aVerifier ? `${l.financeur}\n(client à vérifier)` : l.financeur, l.financement, l.eleve, l.numeroFacture, l.dateFacture, eurosCentimes(l.factureCentimes), l.datePaiement, eurosCentimes(l.paiementCentimes), l.moyen]),
+      [hors ? `TOTAL — ${hors.lignes.length} paiement${hors.lignes.length > 1 ? "s" : ""}` : "TOTAL non calculable", "", "", "", "", "", "", hors ? eurosCentimes(hors.totalCentimes) : "—", ""],
+      [70, 38, 60, 38, 30, 38, 34, 38, 50], [5, 7]);
+    const abs = annexes.cdcAbsentes;
+    section("Factures Caisse des Dépôts non retrouvées dans l’export CPF",
+      `Même liste que l’onglet « Factures CRM absentes du CPF » : numéro de facture CRM absent des FACTURE CPF des périodes couvertes (${periodes}). Indépendant des filtres ci-dessus.`,
+      ["N° facture CRM", "Date facture", "Élève", "Client facturé", "Montant facturé TTC", "Paiements enregistrés dans le CRM", "Total réglé CRM"],
+      abs.lignes.map((l) => [l.numeroFacture, l.dateFacture, l.eleve, l.destinataire, eurosCentimes(l.factureCentimes), l.paiementsCrm, l.regleCrmCentimes === null ? "Non lu" : eurosCentimes(l.regleCrmCentimes)]),
+      [`TOTAL — ${abs.lignes.length} facture${abs.lignes.length > 1 ? "s" : ""}`, "", "", "", eurosCentimes(abs.totalCentimes), "", abs.totalRegleCentimes === null ? "Non lu" : eurosCentimes(abs.totalRegleCentimes)],
+      [44, 30, 64, 70, 42, 104, 42], [4, 6]);
+  }
 
   const pages = doc.getNumberOfPages();
   for (let page = 1; page <= pages; page += 1) {
