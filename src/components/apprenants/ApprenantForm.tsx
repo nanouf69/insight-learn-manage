@@ -22,6 +22,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { MODULES_DATA } from "@/components/cours-en-ligne/formations-data";
 import { filterFutureExamDates, filterFutureDateStrings } from "@/lib/filterPastDates";
 import { champDateExamenTheorique, proposeExamenTheorique } from './datesExamenFormation';
+import { useQueryClient } from '@tanstack/react-query';
+import { actualiserListesApprenants } from './actualiserListesApprenants';
 
 // Mapping type d'apprenant → modules par défaut
 export const DEFAULT_MODULES_BY_TYPE: Record<string, number[]> = CANONICAL_DEFAULT_MODULES_BY_TYPE;
@@ -76,6 +78,7 @@ const datesFormationContinue = filterFutureDateStrings([
 ]);
 
 export function ApprenantForm() {
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const { toast } = useToast();
   const [typeApprenant, setTypeApprenant] = useState<"prospect" | "client">("prospect");
@@ -398,6 +401,9 @@ export function ApprenantForm() {
         .single();
 
       if (error) throw error;
+
+      // Refresh immediately after persisted insertion, independently of mail/session side effects.
+      actualiserListesApprenants(queryClient);
 
       // Auto-assign to session if client (not prospect)
       let sessionInfo = "";
