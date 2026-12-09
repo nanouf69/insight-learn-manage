@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { parseDateRange } from "@/lib/parseDateRange";
 import { getProchaineDateExamenTheorique } from "@/lib/examDatesConfig";
 import { dateExamenDossierBienvenue } from "@/lib/dossierBienvenueDepot";
+import { champDateExamenTheorique, proposeExamenTheorique } from './datesExamenFormation';
 
 // Bloc "Virements reçus correspondants" réutilisable
 function VirementsMatchBlock({
@@ -311,7 +312,7 @@ export function ApprenantEditForm({ apprenant, open, onOpenChange }: ApprenantEd
         selected_formation: apprenant.formation_choisie || "",
         creneau_horaire: apprenant.creneau_horaire || "",
         montant_ttc: apprenant.montant_ttc?.toString() || "1299",
-        date_examen_theorique: apprenant.date_examen_theorique || getProchaineDateExamenTheorique()?.date || "",
+        date_examen_theorique: apprenant.date_examen_theorique || (proposeExamenTheorique(apprenant.formation_choisie) ? getProchaineDateExamenTheorique()?.date : "") || "",
         montant_paye: apprenant.montant_paye?.toString() || "0",
         moyen_paiement: apprenant.moyen_paiement || "",
         notes: apprenant.notes || "",
@@ -332,7 +333,7 @@ export function ApprenantEditForm({ apprenant, open, onOpenChange }: ApprenantEd
       
       // Date d'examen vide : la réponse du dossier de bienvenue est toujours prioritaire ;
       // on ne propose la date la plus proche que si cette réponse est absente.
-      if (!apprenant.date_examen_theorique && apprenant.id) {
+      if (!apprenant.date_examen_theorique && apprenant.id && proposeExamenTheorique(apprenant.formation_choisie)) {
         (async () => {
           try {
             const { data: docs } = await supabase
@@ -559,7 +560,7 @@ export function ApprenantEditForm({ apprenant, open, onOpenChange }: ApprenantEd
       date_debut_formation: effectiveDateDebutFormation,
       date_fin_formation: effectiveDateFinFormation,
       creneau_horaire: formData.creneau_horaire || null,
-      date_examen_theorique: formData.date_examen_theorique || null,
+      ...champDateExamenTheorique(formData.date_examen_theorique, formData.selected_formation, secondFormation),
       montant_paye: formData.montant_paye ? parseFloat(formData.montant_paye) : 0,
       moyen_paiement: formData.moyen_paiement || null,
       notes: formData.notes?.trim() || null,
@@ -1070,7 +1071,7 @@ export function ApprenantEditForm({ apprenant, open, onOpenChange }: ApprenantEd
             </div>
 
             {/* Date d'examen théorique - masqué pour repassage pratique, passage pratique et formation continue */}
-            {formData.selected_formation !== "repassage-pratique" && formData.selected_formation !== "passage-pratique" && formData.selected_formation !== "continue-vtc" && formData.selected_formation !== "continue-taxi" && formData.selected_formation !== "demande-carte-vtc-equivalence" && (
+            {proposeExamenTheorique(formData.selected_formation, secondFormation) && (
             <div className="space-y-2">
               <Label htmlFor="dateExamenTheorique">Date d'examen théorique</Label>
               <Select value={formData.date_examen_theorique} onValueChange={(value) => setFormData({ ...formData, date_examen_theorique: value })}>

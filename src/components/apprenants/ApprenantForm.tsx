@@ -21,6 +21,7 @@ import { parseDateRange } from "@/lib/parseDateRange";
 import { Checkbox } from "@/components/ui/checkbox";
 import { MODULES_DATA } from "@/components/cours-en-ligne/formations-data";
 import { filterFutureExamDates, filterFutureDateStrings } from "@/lib/filterPastDates";
+import { champDateExamenTheorique, proposeExamenTheorique } from './datesExamenFormation';
 
 // Mapping type d'apprenant → modules par défaut
 export const DEFAULT_MODULES_BY_TYPE: Record<string, number[]> = CANONICAL_DEFAULT_MODULES_BY_TYPE;
@@ -382,7 +383,7 @@ export function ApprenantForm() {
       date_debut_cours_en_ligne: effectiveDateDebutFormation,
       date_fin_cours_en_ligne: effectiveDateFinFormation,
       creneau_horaire: creneauHoraire || null,
-      date_examen_theorique: dateExamenTheorique || null,
+      ...champDateExamenTheorique(dateExamenTheorique, selectedFormation, secondFormation),
       inscrit_france_travail: inscritFranceTravail,
       date_examen_pratique: dateExamenPratique || null,
       documents_complets: documentsComplets,
@@ -1002,7 +1003,7 @@ export function ApprenantForm() {
             </div>
 
             {/* Date d'examen théorique - masqué pour repassage pratique, passage pratique et formation continue */}
-            {selectedFormation !== "repassage-pratique" && selectedFormation !== "passage-pratique" && selectedFormation !== "continue-vtc" && selectedFormation !== "continue-taxi" && selectedFormation !== "demande-carte-vtc-equivalence" && (
+            {proposeExamenTheorique(selectedFormation, secondFormation) && (
             <div className="space-y-2">
               <Label htmlFor="dateExamenTheorique">Date d'examen théorique</Label>
               <Select value={dateExamenTheorique} onValueChange={setDateExamenTheorique}>
