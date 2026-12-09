@@ -42,6 +42,7 @@ import ExamensBlancsResetTab from "./apprenant-sections/ExamensBlancsResetTab";
 import { ResultatsApprenantTab } from "./apprenant-sections/ResultatsApprenantTab";
 import { AccessDiagnosticTab } from "./apprenant-sections/AccessDiagnosticTab";
 import { CompteStatutBadge } from "./apprenant-sections/CompteStatutBadge";
+import { DesactiverCompteButton } from "./apprenant-sections/DesactiverCompteButton";
 import { AlerteRetractationBadge } from "./apprenant-sections/AlerteRetractationBadge";
 import { SuiviEcranTab } from "./apprenant-sections/SuiviEcranTab";
 import ApprenantActivityReport from "@/components/cours-en-ligne/ApprenantActivityReport";
@@ -313,6 +314,12 @@ const FORMATION_TO_TYPE: Record<string, string> = {
 
 export default function ApprenantDetailPage({ apprenantId, onBack }: ApprenantDetailPageProps) {
   const queryClient = useQueryClient();
+  const [compteRefresh, setCompteRefresh] = useState(0);
+  const refreshCompte = () => {
+    setCompteRefresh(value => value + 1);
+    void queryClient.invalidateQueries({ queryKey: ["apprenant-detail", apprenantId] });
+    void queryClient.invalidateQueries({ queryKey: ["compte-desactivation", apprenantId] });
+  };
   useCrmDossierRefresh(apprenantId);
   const navigate = useNavigate();
 
@@ -619,7 +626,7 @@ export default function ApprenantDetailPage({ apprenantId, onBack }: ApprenantDe
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <CompteStatutBadge apprenant={apprenant} />
+          <CompteStatutBadge key={`${apprenantId}-${compteRefresh}`} apprenant={apprenant} />
           {hasExistingAccount && (
             <>
               <Button
@@ -664,6 +671,7 @@ export default function ApprenantDetailPage({ apprenantId, onBack }: ApprenantDe
             <KeyRound className="w-4 h-4 mr-2" />
             {hasExistingAccount ? "Configurer l'accès" : "Créer un compte"}
           </Button>
+          {apprenant.auth_user_id && <DesactiverCompteButton apprenantId={apprenantId} authUserId={apprenant.auth_user_id} nom={`${apprenant.prenom} ${apprenant.nom}`} onDesactive={refreshCompte} />}
           <Button variant="outline" size="sm" onClick={() => setShowEditDialog(true)}>
             <Pencil className="w-4 h-4 mr-2" />
             Modifier
@@ -1452,31 +1460,7 @@ export default function ApprenantDetailPage({ apprenantId, onBack }: ApprenantDe
                     <p className="text-sm text-muted-foreground">
                       Cette action <strong>archive</strong> le compte cours en ligne : la connexion est désactivée, toutes les données (progression, quiz, réponses, émargements) sont conservées pour Qualiopi et le CPF.
                     </p>
-                    <Button
-                      variant="destructive"
-                      onClick={async () => {
-                        if (!confirm("Archiver le compte cours de cet apprenant ? La connexion sera désactivée ; aucune donnée ne sera supprimée.")) return;
-                        try {
-                          const { data: sessionData } = await supabase.auth.getSession();
-                          const token = sessionData?.session?.access_token;
-                          const res = await supabase.functions.invoke("delete-apprenant-account", {
-                            body: { apprenant_id: apprenantId },
-                            headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-                          });
-                          if (res.error || res.data?.error) {
-                            toast.error(res.data?.error || res.error?.message || "Erreur lors de la suppression");
-                          } else {
-                            toast.success(res.data?.message || "Compte cours archivé");
-                            queryClient.invalidateQueries({ queryKey: ["apprenant", apprenantId] });
-                          }
-                        } catch (err: any) {
-                          toast.error(err.message || "Erreur inattendue");
-                        }
-                      }}
-                    >
-                      <Trash2 className="w-4 h-4 mr-2" />
-                      Archiver le compte cours
-                    </Button>
+                    <DesactiverCompteButton apprenantId={apprenantId} authUserId={apprenant.auth_user_id} nom={`${apprenant.prenom} ${apprenant.nom}`} onDesactive={refreshCompte} />
                   </>
                 ) : (
                   <p className="text-sm text-muted-foreground">
