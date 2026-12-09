@@ -1,5 +1,6 @@
 import { apposerSignatureTampon } from "../_shared/tamponFtransport.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { ecartSessionFormule, resoudreFormuleVtc } from "../_shared/formuleVtcPresentiel.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -41,6 +42,14 @@ Deno.serve(async (req) => {
 
     if (!nom || !prenom || !email || !formation || !pdfBase64 || !numDevis) {
       return new Response(JSON.stringify({ error: "Champs requis manquants" }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // VTC présentiel : l'option Soir (46 h) et le parcours Journée (66 h) ne se mélangent jamais.
+    const formuleVtc = resoudreFormuleVtc(formation?.id, creneauSouhaite);
+    if (formuleVtc?.corrige) {
+      return new Response(JSON.stringify({ error: "Formule incohérente : le créneau choisi ne correspond pas au parcours VTC (Journée 66 h / Soir 46 h). Rechargez la page et recommencez." }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -194,14 +203,23 @@ Deno.serve(async (req) => {
           const typeApp = formation.type === "taxi" ? "TAXI" : "VTC";
           const { data: sessionMatch } = await supabase
             .from("sessions")
-            .select("id, types_apprenant")
+            .select("id, types_apprenant, nom, heure_debut, heure_fin")
             .eq("date_debut", range.date_debut)
             .eq("date_fin", range.date_fin)
             .limit(20);
 
-          const session = (sessionMatch || []).find((s: any) =>
-            Array.isArray(s.types_apprenant) ? s.types_apprenant.includes(typeApp) : true
-          ) || (sessionMatch || [])[0];
+          let session: any;
+          if (formuleVtc) {
+            // Une seule session VTC du bon type (soir / journée) : sinon aucun rattachement, jamais un choix arbitraire.
+            const compatibles = (sessionMatch || []).filter((s: any) =>
+              Array.isArray(s.types_apprenant) && s.types_apprenant.includes("VTC") && !ecartSessionFormule(s, formuleVtc.soir));
+            session = compatibles.length === 1 ? compatibles[0] : undefined;
+            if (!session) console.warn("Session VTC non rattachée (aucune ou plusieurs sessions compatibles avec la formule)", range, formuleVtc.soir ? "soir" : "journee", compatibles.length);
+          } else {
+            session = (sessionMatch || []).find((s: any) =>
+              Array.isArray(s.types_apprenant) ? s.types_apprenant.includes(typeApp) : true
+            ) || (sessionMatch || [])[0];
+          }
 
           if (session?.id) {
             const { data: existing } = await supabase

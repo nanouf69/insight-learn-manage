@@ -10,6 +10,7 @@ import {
 import { objectifsJalons } from "@/lib/objectifsJalons";
 import { heuresSessionPourApprenant } from "@/lib/sessionHeures";
 import { isPratiqueType } from "@/lib/sessionTypes";
+import { ecartSessionFormule, HEURES_VTC_PRESENTIEL, type HeuresFormule } from "@/lib/devis/formuleVtcPresentiel";
 
 export interface PlageHoraire { debut: string; fin: string }
 export interface JourCalendrier { jour: string; plages: PlageHoraire[]; nature: "cours" | "pratique" | "examen"; libelle?: string | null }
@@ -33,6 +34,16 @@ export function formationProgramme(formationId: string): FormationProgramme | nu
   if (!filiere) return null;
   const mode: ModeFormation = id.includes("elearning") ? "elearning" : id.includes("pratique") ? "pratique" : "presentiel";
   return { filiere, mode, soir: id.includes("soir") };
+}
+
+/** Heures de la formule VTC présentielle (Journée 66 h / Soir 46 h) ; null pour les autres parcours. */
+export const heuresFormuleVtc = (f: FormationProgramme): HeuresFormule | null =>
+  f.filiere === "vtc" && f.mode === "presentiel" ? (f.soir ? HEURES_VTC_PRESENTIEL.soir : HEURES_VTC_PRESENTIEL.journee) : null;
+
+/** Écart entre la session et la formule VTC présentielle (null = compatible ou autre parcours) : signalé, jamais corrigé. */
+export function ecartSessionProgramme(s: SessionPublique, f: FormationProgramme): string | null {
+  if (!heuresFormuleVtc(f)) return null;
+  return ecartSessionFormule(s, f.soir, heuresSessionPourApprenant(s, "vtc"));
 }
 
 const CLE_PARCOURS: Record<Filiere, string> = { vtc: "vtc-e", taxi: "taxi-e", ta: "ta-e", va: "va-e" };

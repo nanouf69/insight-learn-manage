@@ -6,7 +6,7 @@ import logoImage from "@/assets/logo-ftransport.png";
 import { REFERENTIEL } from "@/lib/referentielProgramme";
 import { PRATIQUE_PHYSIQUE } from "@/lib/jalonsPonderes";
 import {
-  agendaAutomatique, calendrierSession, heuresPlages, HEURES_PRATIQUE, modulesElearning, sessionsExamen, sessionsPratique,
+  agendaAutomatique, calendrierSession, ecartSessionProgramme, heuresFormuleVtc, heuresPlages, HEURES_PRATIQUE, modulesElearning, sessionsExamen, sessionsPratique,
   type FormationProgramme, type SessionPublique,
 } from "@/lib/programmeCalendrierDevis";
 
@@ -75,7 +75,9 @@ export function buildProgrammeCalendrierPDF(input: ProgrammeDevisInput): Resulta
     para("Répartition des modules susceptible d'être modifiée par le centre.");
   } else {
     const heuresSession = session ? calendrierSession(session, p.filiere).heuresAttendues : null;
-    const theorie = heuresSession ?? (p.filiere === "ta" || p.filiere === "va" ? 30 : p.filiere === "taxi" ? 90 : p.soir ? 40 : 60);
+    // VTC présentiel : la durée vient de la formule (Journée 66 h / Soir 46 h), jamais d'une session qui la contredit.
+    const formule = heuresFormuleVtc(p);
+    const theorie = formule ? formule.theorie : heuresSession ?? (p.filiere === "ta" || p.filiere === "va" ? 30 : p.filiere === "taxi" ? 90 : 60);
     const intitules = modulesElearning(p.filiere).lignes.filter((l) => l.moduleId !== PRATIQUE_PHYSIQUE && !/examens blancs/i.test(l.intitule)).map((l) => [l.intitule]);
     table(["Modules enseignés"], [...intitules, ["Formation pratique en véhicule à double commande"]]);
     table(["Partie", "Durée"], [["Formation théorique en salle", h(theorie)], ["Formation pratique", h(HEURES_PRATIQUE)]], ["Durée totale", h(theorie + HEURES_PRATIQUE)]);
@@ -90,12 +92,17 @@ export function buildProgrammeCalendrierPDF(input: ProgrammeDevisInput): Resulta
   if (session?.lieu) para(`Lieu : ${session.lieu}`);
 
   // 3. Calendrier
+  const ecart = session && !input.erreurLecture ? ecartSessionProgramme(session, p) : null;
   titre("3. Calendrier");
   para("Emploi du temps susceptible d'être modifié.");
   if (input.erreurLecture) { para("Les sessions n'ont pas pu être lues : calendrier indisponible, à demander au centre."); manquants.push("Lecture des sessions impossible"); }
   else if (p.mode !== "presentiel") para(p.mode === "elearning" ? "Formation à distance : pas de calendrier en salle. Date de la journée pratique : Date à définir." : "Date de la journée pratique : Date à définir.");
   if (!input.erreurLecture && p.mode !== "presentiel") para("La date de l’entraînement pratique est susceptible d’être modifiée.");
   else if (!session) { para("Aucune session réelle sélectionnée : calendrier à confirmer."); manquants.push("Session non sélectionnée"); }
+  else if (ecart) {
+    para(`Session incompatible avec la formule : ${ecart}. Calendrier non édité, à confirmer par le centre.`);
+    manquants.push(`Session incompatible : ${ecart}`);
+  }
   else {
     para(`Session : ${session.nom}, du ${dateLongue(session.date_debut)} au ${dateLongue(session.date_fin)}.`);
     const c = calendrierSession(session, p.filiere);
@@ -122,7 +129,7 @@ export function buildProgrammeCalendrierPDF(input: ProgrammeDevisInput): Resulta
       manquants.push(...c.anomalies.map((a) => `Calendrier : ${a}`));
     }
   }
-  const calPratique = session && p.mode === "presentiel" && !input.erreurLecture ? calendrierSession(session, p.filiere) : null;
+  const calPratique = session && p.mode === "presentiel" && !input.erreurLecture && !ecart ? calendrierSession(session, p.filiere) : null;
   const agendaUtilise = !!(calPratique && calPratique.jours.length === 0 && session && (p.filiere === "va" || agendaAutomatique(session, p.filiere, p.soir).valide));
   if (agendaUtilise) {
     // journée pratique déjà dans l'agenda détaillé

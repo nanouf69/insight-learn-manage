@@ -1,5 +1,5 @@
 import { datesVtcAVenir, datesTaxiAVenir, sessionsAVenir, SESSIONS_VTC, SESSIONS_TAXI } from "@/lib/sessionsCatalogue";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSearchParams } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,6 +20,8 @@ import { buildCanonicalDevisPDF, DEMANDE_COMMENCEMENT_DEVIS } from "@/lib/pdf/de
 import { dureeDevisElearning } from "@/lib/devisDureesElearning";
 import { devisAvecProgramme } from "@/lib/pdf/devisAvecProgramme";
 import { enregistrerDevisPersonnel } from "@/lib/devisPersonnelPersistence";
+import { controleDevisVtc, creneauEstSoir, CRENEAU_JOURNEE, CRENEAU_SOIREE, dureeFormuleVtc, libelleDatesSession, resoudreFormuleVtc } from "@/lib/devis/formuleVtcPresentiel";
+import { ecartSessionProgramme, sessionsPourFormation, type SessionPublique } from "@/lib/programmeCalendrierDevis";
 import { alerteRetractation, donneesAlerteCentre, jourParis, texteAucunPaiement, texteBlocageRetractation, texteEncadreRetractation, TYPE_NOTIFICATION_RETRACTATION } from "@/lib/devis/alerteRetractation";
 
 /* ─── HELPER: parse "Du 12 au 25 janvier 2026" / "Du 26 octobre au 16 novembre 2026" ─── */
@@ -71,6 +73,9 @@ const FORMATIONS = [
   { id: "fc_taxi", label: "Formation continue TAXI", prix: 299, designation: "Formation continue obligatoire TAXI (14h)", duree: "14 heures", agrement: "n°69-18-001", type: "taxi" },
 ].map(item => {
   const total = dureeDevisElearning(item.id);
+  // VTC présentiel : durée issue de la règle unique Journée 66 h / Soir 46 h.
+  const presentiel = dureeFormuleVtc(item.id);
+  if (presentiel) return { ...item, duree: presentiel };
   return total ? { ...item, duree: `${total} (plateforme 3 mois)` } : item;
 });
 
@@ -228,7 +233,20 @@ export default function DevisPersonnel() {
   // Formation selection & dates
   const [selectedFormation, setSelectedFormation] = useState(formationType);
   const [dateDebutSouhaitee, setDateDebutSouhaitee] = useState("");
-  const [creneauSouhaite, setCreneauSouhaite] = useState("");
+  const [creneauSouhaite, setCreneauSouhaite] = useState(() => resoudreFormuleVtc(formationType, "")?.creneau ?? "");
+  // Sessions réelles du centre (lecture seule) : seules sources des sessions du soir proposées.
+  const [sessionsPubliques, setSessionsPubliques] = useState<SessionPublique[]>([]);
+  const [etatSessions, setEtatSessions] = useState<"chargement" | "ok" | "erreur">("chargement");
+  useEffect(() => {
+    let actif = true;
+    (async () => {
+      const { data, error } = await (supabase as any).rpc("sessions_publiques_devis");
+      if (!actif) return;
+      if (error || !Array.isArray(data)) { setEtatSessions("erreur"); return; }
+      setSessionsPubliques(data as SessionPublique[]); setEtatSessions("ok");
+    })();
+    return () => { actif = false; };
+  }, []);
 
   // Financeur
   const [typeFinancement, setTypeFinancement] = useState<"personnel" | "organisme">("personnel");
@@ -340,7 +358,37 @@ export default function DevisPersonnel() {
     setHasSigned(false);
   };
 
-  const formation = FORMATIONS.find(f => f.id === selectedFormation);
+  // Formation initiale VTC présentielle : l'option Soir effective décide du parcours (Soir 46 h / Journée 66 h).
+  const formule = resoudreFormuleVtc(selectedFormation, creneauSouhaite);
+  const formation = FORMATIONS.find(f => f.id === (formule?.formationId ?? selectedFormation));
+  const creneauEffectif = formule ? formule.creneau : (creneauEstSoir(creneauSouhaite) ? "" : creneauSouhaite);
+
+  const sessionsSoir = useMemo(() => {
+    const prog = { filiere: "vtc" as const, mode: "presentiel" as const, soir: true };
+    const aujourdhui = jourParis(new Date());
+    const labels = sessionsPourFormation(sessionsPubliques, prog)
+      .filter((s) => s.date_debut > aujourdhui && !ecartSessionProgramme(s, prog))
+      .map((s) => libelleDatesSession(s.date_debut, s.date_fin))
+      .filter((l): l is string => !!l && !!parseFrenchDateRange(l));
+    return Array.from(new Set(labels));
+  }, [sessionsPubliques]);
+  const sessionsCompatibles = (f: ReturnType<typeof resoudreFormuleVtc>, type?: string) =>
+    f?.soir ? sessionsSoir : sessionsAVenir(type === "taxi" ? SESSIONS_TAXI : SESSIONS_VTC);
+
+  /** Applique un choix de parcours ou de créneau : parcours, créneau et session restent d'accord. */
+  const appliquerFormule = (formationId: string, creneau: string) => {
+    const f = resoudreFormuleVtc(formationId, creneau);
+    const cible = FORMATIONS.find((x) => x.id === (f?.formationId ?? formationId));
+    setSelectedFormation(f?.formationId ?? formationId);
+    setCreneauSouhaite(f ? f.creneau : (creneauEstSoir(creneau) ? "" : creneau));
+    if (f && dateDebutSouhaitee && !sessionsCompatibles(f, cible?.type).includes(dateDebutSouhaitee)) {
+      setDateDebutSouhaitee("");
+      toast.info(f.soir ? "Formule Soir (46 h) : la session en journée a été retirée. Choisissez une session du soir." : "Formule Journée (66 h) : la session du soir a été retirée. Choisissez une session en journée.");
+    }
+  };
+  // Changer de parcours repart du créneau propre à ce parcours (aucune option Soir résiduelle).
+  const choisirFormation = (id: string) => appliquerFormule(id, resoudreFormuleVtc(id, "") ? "" : creneauSouhaite);
+  const choisirCreneau = (c: string) => appliquerFormule(selectedFormation, c);
 
   // Signature en ligne aujourd'hui (Paris) : 14 jours. Aucune alerte en e-learning (pas de session) ni avec un financeur.
   const alerteRetract = formation && !formation.id.includes("elearning") ? alerteRetractation({
@@ -361,6 +409,9 @@ export default function DevisPersonnel() {
       toast.error("Veuillez renseigner le nom de l'organisme financeur");
       return;
     }
+    // Parcours, option Soir et session doivent dire la même chose : sinon aucun devis n'est produit.
+    const incoherence = controleDevisVtc(formation.id, creneauEffectif, dateDebutSouhaitee, sessionsCompatibles(formule, formation.type));
+    if (incoherence) { toast.error(incoherence); return; }
     // Seule la signature du devis attend : ni le compte ni l'accès aux cours ne sont concernés.
     if (alerteRetract && hasSigned && !demandeCommencement) { toast.error(texteBlocageRetractation(alerteRetract)); return; }
 
@@ -401,7 +452,7 @@ export default function DevisPersonnel() {
         lignes: [{ designation: formation.designation, quantite: 1, prixUnitaire: formation.prix }],
         tvaTaux: 0,
         sessionDate: dateDebutSouhaitee,
-        creneau: creneauSouhaite,
+        creneau: creneauEffectif,
         signatureDataUrl,
         demandeCommencementAnticipe: demandeCommencement,
         aucunPaiementAvant: alerteRetract ? texteAucunPaiement(alerteRetract) : undefined,
@@ -446,7 +497,7 @@ export default function DevisPersonnel() {
             formation: {
               id: formation.id, label: formation.label, prix: formation.prix, type: formation.type,
             },
-            dateDebutSouhaitee, creneauSouhaite,
+            dateDebutSouhaitee, creneauSouhaite: creneauEffectif,
             reponsesCritiques,
             demandeCommencementAnticipe: demandeCommencement,
             pdfBase64,
@@ -564,7 +615,7 @@ export default function DevisPersonnel() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <Select value={selectedFormation} onValueChange={setSelectedFormation}>
+            <Select value={formation?.id ?? selectedFormation} onValueChange={choisirFormation}>
               <SelectTrigger>
                 <SelectValue placeholder="Choisir une formation..." />
               </SelectTrigger>
@@ -601,14 +652,15 @@ export default function DevisPersonnel() {
                     </div>
                   );
                 }
-                const dates = sessionsAVenir(formation?.type === "taxi" ? SESSIONS_TAXI : SESSIONS_VTC);
-                const soireeAutorisee = formation?.type === "vtc" && !formation?.id?.includes("elearning");
+                const dates = sessionsCompatibles(formule, formation?.type);
+                const soireeAutorisee = !!formule;
+                const attenteSoir = formule?.soir ? (etatSessions === "chargement" ? "Chargement des sessions du soir..." : etatSessions === "erreur" ? "Sessions du soir indisponibles" : dates.length ? "" : "Aucune session du soir programmée") : "";
                 return (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <div>
                       <Label>Session de formation *</Label>
-                      <Select value={dateDebutSouhaitee} onValueChange={setDateDebutSouhaitee}>
-                        <SelectTrigger><SelectValue placeholder="Choisir une session..." /></SelectTrigger>
+                      <Select value={dates.includes(dateDebutSouhaitee) ? dateDebutSouhaitee : ""} onValueChange={setDateDebutSouhaitee} disabled={!!attenteSoir}>
+                        <SelectTrigger aria-label="Session de formation"><SelectValue placeholder={attenteSoir || "Choisir une session..."} /></SelectTrigger>
                         <SelectContent>
                           {dates.map(d => (
                             <SelectItem key={d} value={d}>{d}</SelectItem>
@@ -618,15 +670,22 @@ export default function DevisPersonnel() {
                     </div>
                     <div>
                       <Label>Créneau souhaité</Label>
-                      <Select value={!soireeAutorisee && creneauSouhaite.startsWith("Soirée") ? "" : creneauSouhaite} onValueChange={setCreneauSouhaite}>
-                        <SelectTrigger><SelectValue placeholder="Choisir..." /></SelectTrigger>
+                      <Select value={creneauEffectif} onValueChange={choisirCreneau}>
+                        <SelectTrigger aria-label="Créneau souhaité"><SelectValue placeholder="Choisir..." /></SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="Journée (9h-12h / 13h-16h)">Journée (9h-12h / 13h-16h)</SelectItem>
-                          {soireeAutorisee && <SelectItem value="Soirée (17h-21h)">Soirée (17h-21h)</SelectItem>}
-                          
+                          <SelectItem value={CRENEAU_JOURNEE}>{CRENEAU_JOURNEE}</SelectItem>
+                          {soireeAutorisee && <SelectItem value={CRENEAU_SOIREE}>{CRENEAU_SOIREE}</SelectItem>}
                         </SelectContent>
                       </Select>
                     </div>
+                    {formule && (
+                      <p className="md:col-span-2 text-sm text-[#1e3a8a]" data-testid="formule-vtc">
+                        {formule.soir
+                          ? `Formule Soir : ${formule.heures.total} h (${formule.heures.theorie} h de cours le soir + ${formule.heures.pratique} h de pratique).`
+                          : `Formule Journée : ${formule.heures.total} h (${formule.heures.theorie} h de cours en journée + ${formule.heures.pratique} h de pratique).`}
+                        {attenteSoir && attenteSoir !== "Chargement des sessions du soir..." ? ` ${attenteSoir} : les dates seront confirmées par le centre.` : ""}
+                      </p>
+                    )}
                   </div>
                 );
               })()}
@@ -859,7 +918,7 @@ export default function DevisPersonnel() {
                   <p><span className="text-muted-foreground">Agrément :</span> {formation.agrement}</p>
                   <p><span className="text-muted-foreground">Durée :</span> {formation.duree}</p>
                   {!formation.id.includes("elearning") && dateDebutSouhaitee && (
-                    <p><span className="text-muted-foreground">Session :</span> {dateDebutSouhaitee} {creneauSouhaite && `— ${creneauSouhaite}`}</p>
+                    <p><span className="text-muted-foreground">Session :</span> {dateDebutSouhaitee} {creneauEffectif && `— ${creneauEffectif}`}</p>
                   )}
                   {formation.id.includes("elearning") && (
                     <p><span className="text-muted-foreground">Modalité :</span> E-learning — Plateforme disponible 3 mois à compter de l'inscription</p>

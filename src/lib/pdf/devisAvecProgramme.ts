@@ -22,10 +22,12 @@ export async function devisAvecProgramme(
     const { data, error } = await (supabase as any).rpc("sessions_publiques_devis");
     const sessions: SessionPublique[] = !error && Array.isArray(data) ? data : [];
     const candidates = sessionsPourFormation(sessions, programme);
-    let session = (dateDebut && candidates.find((s) => s.date_debut === dateDebut)) || null;
+    const memesDates = dateDebut ? candidates.filter((s) => s.date_debut === dateDebut && (!dateFin || !programme.soir || s.date_fin === dateFin)) : [];
+    let session = memesDates.length === 1 || !programme.soir ? memesDates[0] ?? null : null;
     // Session choisie dans le catalogue publié (ftransport.fr) mais absente de la base :
     // agenda jour par jour calculé sur ses dates exactes (aucun jour inventé, fériés signalés).
-    if (!session && dateDebut && dateFin && programme.mode === "presentiel" && dateFin >= dateDebut) {
+    // Jamais pour le soir : une session du soir doit être une session réelle (horaires vérifiés), sinon « à confirmer ».
+    if (!session && !programme.soir && dateDebut && dateFin && programme.mode === "presentiel" && dateFin >= dateDebut) {
       session = {
         id: `catalogue-${dateDebut}`, nom: `${formation.label}`, type_session: programme.soir ? "soir" : null,
         date_debut: dateDebut, date_fin: dateFin, heure_debut: null, heure_fin: null, heures_total: null,
