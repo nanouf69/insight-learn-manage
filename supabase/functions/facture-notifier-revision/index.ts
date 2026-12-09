@@ -7,7 +7,7 @@ import { envoyerAvisSuppression } from '../_shared/factureSuppressionEnvoi.ts';
 
 const schema = z.union([
   z.object({ revisionId:z.string().uuid(), pdfBase64:z.string().max(7_000_000).optional() }).strict(),
-  z.object({ suppressionId:z.string().uuid() }).strict(),
+  z.object({ suppressionId:z.string().uuid(), renvoi:z.literal(true).optional() }).strict(),
 ]);
 const escaped = (s:string) => s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c] ?? c));
 const reply = (data:unknown,status=200) => new Response(JSON.stringify(data),{status,headers:{...corsHeaders,'Content-Type':'application/json'}});
@@ -31,7 +31,7 @@ Deno.serve(async req => {
     if ('suppressionId' in input.data) {
       const result = await envoyerAvisSuppression(admin, input.data.suppressionId, auth.user, {
         configure: !!Deno.env.get('RESEND_API_KEY'), envoyer: sendBrandedEmail,
-      });
+      }, { renvoi: input.data.renvoi === true });
       return reply(result, 'envoye' in result && result.envoye ? 200 : 409);
     }
     const {data:r,error:readError}=await admin.from('facture_revisions').select('*').eq('id',input.data.revisionId).single();

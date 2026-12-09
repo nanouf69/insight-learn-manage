@@ -39,9 +39,10 @@ export function statutAvisSuppression(trace: AvisTrace, traces: AvisTrace[]): 'n
   return 'non_envoye';
 }
 
-/** Same event and stage have one immutable ID: concurrent callers cannot send twice. */
-export async function identifiantAvisSuppression(suppressionId: string, stage: 'engage' | 'envoye' | 'indetermine') {
-  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`facture-suppression:v1:${suppressionId}:${stage}`)));
+/** Same event, stage and send kind have one immutable ID: concurrent callers cannot send twice. */
+export async function identifiantAvisSuppression(suppressionId: string, stage: 'engage' | 'envoye' | 'indetermine', renvoi = false) {
+  const kind = renvoi ? 'facture-suppression-renvoi:v1' : 'facture-suppression:v1';
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${kind}:${suppressionId}:${stage}`)));
   hash[6] = (hash[6] & 15) | 80;
   hash[8] = (hash[8] & 63) | 128;
   const hex = Array.from(hash.slice(0, 16), b => b.toString(16).padStart(2, '0')).join('');

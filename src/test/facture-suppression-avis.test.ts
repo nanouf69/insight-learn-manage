@@ -29,6 +29,8 @@ describe('Avis après suppression confirmée', () => {
     expect(await identifiantAvisSuppression('s1', 'engage')).toBe(a);
     expect(await identifiantAvisSuppression('s2', 'engage')).not.toBe(a);
     expect(await identifiantAvisSuppression('s1', 'envoye')).not.toBe(a);
+    expect(await identifiantAvisSuppression('s1', 'engage', true)).not.toBe(a);
+    expect(await identifiantAvisSuppression('s1', 'engage', true)).toBe(await identifiantAvisSuppression('s1', 'engage', true));
     expect(a).toMatch(/^[a-f0-9]{8}-[a-f0-9]{4}-5[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
   });
 });

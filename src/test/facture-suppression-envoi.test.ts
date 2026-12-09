@@ -5,7 +5,7 @@ const transport = vi.fn();
 import { envoyerAvisSuppression as envoyer } from '../../supabase/functions/_shared/factureSuppressionEnvoi';
 import { statutAvisSuppression } from '../../supabase/functions/_shared/factureSuppressionAvis';
 
-const envoyerAvisSuppression = (admin: SupabaseClient, id: string, user: { id: string }) => envoyer(admin, id, user, { configure: true, envoyer: transport });
+const envoyerAvisSuppression = (admin: SupabaseClient, id: string, user: { id: string }, renvoi = false) => envoyer(admin, id, user, { configure: true, envoyer: transport }, { renvoi });
 
 type Row = Record<string, any>;
 function fixture() {
@@ -104,5 +104,33 @@ describe('Envoi après suppression : aucune mutation ni double mail', () => {
     expect(await envoyerAvisSuppression(f.admin, 's1', { id: 'admin' })).toMatchObject({ statut: 'non_envoye' });
     expect(transport).not.toHaveBeenCalled();
     expect(f.writes).toEqual([]);
+  });
+  it('un renvoi explicite après confirmation produit exactement un second mail', async () => {
+    const f = fixture();
+    await envoyerAvisSuppression(f.admin, 's1', { id: 'admin' });
+    expect(await envoyerAvisSuppression(f.admin, 's1', { id: 'admin' }, true)).toMatchObject({ envoye: true });
+    await Promise.all([
+      envoyerAvisSuppression(f.admin, 's1', { id: 'admin' }, true),
+      envoyerAvisSuppression(f.admin, 's1', { id: 'admin' }, true),
+    ]);
+    expect(transport).toHaveBeenCalledTimes(2);
+    expect(f.journal.filter(r => r.snapshot._corbeille.action === 'avis_suppression_renvoi_engage')).toHaveLength(1);
+    expect(f.journal.filter(r => r.snapshot._corbeille.action === 'avis_suppression_renvoi_envoye')).toHaveLength(1);
+    expect(f.original.montant_ttc).toBe(200);
+  });
+  it('aucun renvoi sans premier avis confirmé', async () => {
+    const f = fixture();
+    expect(await envoyerAvisSuppression(f.admin, 's1', { id: 'admin' }, true)).toMatchObject({ statut: 'non_envoye' });
+    expect(transport).not.toHaveBeenCalled();
+    expect(f.writes).toEqual([]);
+  });
+  it('un résultat inconnu du renvoi n’est jamais rejoué automatiquement', async () => {
+    const f = fixture();
+    await envoyerAvisSuppression(f.admin, 's1', { id: 'admin' });
+    transport.mockRejectedValue(new Error('Résultat inconnu'));
+    expect(await envoyerAvisSuppression(f.admin, 's1', { id: 'admin' }, true)).toMatchObject({ statut: 'indetermine' });
+    await envoyerAvisSuppression(f.admin, 's1', { id: 'admin' }, true);
+    expect(transport).toHaveBeenCalledTimes(2);
+    expect(f.journal.filter(r => r.snapshot._corbeille.action === 'avis_suppression_renvoi_indetermine')).toHaveLength(1);
   });
 });
