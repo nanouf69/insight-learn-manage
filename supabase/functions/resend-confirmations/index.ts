@@ -1,140 +1,108 @@
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { z } from "npm:zod@3";
+import { traiter, type ApprenantBrut, type Deps, type PeriodePlanning, type ReservationBrute } from "./core.ts";
+import { corpsConfirmation } from "./modele.ts";
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+/**
+ * Renvoi groupé des confirmations de formation pratique (administrateur seulement).
+ * Par défaut : APERÇU sans effet. L'envoi effectif est désactivé tant que le
+ * secret RESEND_CONFIRMATIONS_ENVOI_ACTIF ne vaut pas exactement "true", et
+ * exige en plus le jeton de l'aperçu et la phrase de confirmation.
+ * Ne modifie jamais réservations, dossiers ni brouillons.
+ */
+const Corps = z.object({
+  mode: z.enum(["apercu", "envoyer"]).optional(),
+  jeton: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+  confirmation: z.string().max(60).optional(),
+}).strict();
+
+const json = (status: number, corps: unknown) =>
+  new Response(JSON.stringify(corps), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+async function toutLire<T>(page: (de: number, a: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
+  const lignes: T[] = [];
+  for (let de = 0; ; de += 1000) {
+    const { data, error } = await page(de, de + 999);
+    if (error) throw new Error("lecture_impossible");
+    lignes.push(...(data ?? []));
+    if (!data || data.length < 1000) return lignes;
+  }
+}
 
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders });
-  }
-
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json(405, { success: false, code: "methode_refusee" });
   try {
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-    const supabase = createClient(supabaseUrl, serviceKey);
+    const url = Deno.env.get("SUPABASE_URL")!;
+    const cleService = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const admin = createClient(url, cleService);
 
-    // Get all reservations with apprenant info
-    const { data: reservations, error } = await supabase
-      .from('reservations_pratique')
-      .select('apprenant_id, date_choisie, type_formation')
-      .order('created_at', { ascending: false });
+    const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+    if (!jwt) return json(401, { success: false, code: "non_authentifie" });
+    const { data: u, error: errU } = await admin.auth.getUser(jwt);
+    if (errU || !u?.user) return json(401, { success: false, code: "non_authentifie" });
+    const { data: estAdmin, error: errRole } = await admin.rpc("has_role", { _user_id: u.user.id, _role: "admin" });
+    if (errRole || estAdmin !== true) return json(403, { success: false, code: "reserve_administrateur" });
 
-    if (error) throw error;
+    const brut = await req.json().catch(() => ({}));
+    const lu = Corps.safeParse(brut ?? {});
+    if (!lu.success) return json(400, { success: false, code: "demande_invalide", erreurs: lu.error.flatten() });
 
-    const { data: apprenants } = await supabase
-      .from('apprenants')
-      .select('id, nom, prenom, email');
+    const dejaEnvoye = async (apprenantId: string, sujet: string) => {
+      const { data, error } = await admin.from("emails").select("id").eq("apprenant_id", apprenantId).eq("type", "sent").eq("subject", sujet).limit(1);
+      if (error) throw new Error("lecture_impossible");
+      return (data ?? []).length > 0;
+    };
 
-    if (!apprenants) throw new Error('No apprenants found');
-
-    const results: { name: string; email: string; status: string }[] = [];
-
-    for (const res of reservations || []) {
-      const apprenant = apprenants.find(a => a.id === res.apprenant_id);
-      if (!apprenant?.email) {
-        results.push({ name: `${apprenant?.prenom} ${apprenant?.nom}`, email: 'N/A', status: 'skipped - no email' });
-        continue;
-      }
-
-      // Safe date parsing with manual French formatting (Deno locale unreliable)
-      const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-      const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
-      const [y, m, d] = res.date_choisie.split('-').map(Number);
-      const dateObj = new Date(y, m - 1, d, 12, 0, 0);
-      const dateFormatted = `${JOURS[dateObj.getDay()]} ${d} ${MOIS[m - 1]} ${y}`;
-
-      const typeUpper = res.type_formation.toUpperCase();
-      const exerciceLink = res.type_formation === 'vtc'
-        ? 'https://app.formative.com/join/DNFDZS'
-        : 'https://app.formative.com/join/ZT924H';
-      const exerciceCode = res.type_formation === 'vtc' ? 'DNFDZS' : 'ZT924H';
-
-      const htmlBody = `
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-          <div style="background-color: #1a365d; padding: 20px; text-align: center;">
-            <h1 style="color: white; margin: 0; font-size: 24px;">FTRANSPORT</h1>
-          </div>
-          <div style="padding: 30px; background-color: #f8fafc;">
-            <p>Bonjour <strong>${apprenant.prenom} ${apprenant.nom}</strong>,</p>
-            <p>Nous vous confirmons votre date de formation pratique <strong>${typeUpper}</strong> :</p>
-            <div style="background-color: #e2e8f0; border-radius: 10px; padding: 20px; text-align: center; margin: 20px 0;">
-              <p style="font-size: 22px; font-weight: bold; color: #1a365d; margin: 0;">📅 ${dateFormatted}</p>
-              <p style="color: #64748b; margin: 5px 0 0 0;">de 9h à 17h (pause 12h-13h)</p>
-            </div>
-            <div style="background-color: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px; margin: 20px 0;">
-              <h3 style="margin-top: 0; color: #1a365d;">📍 Lieu de formation</h3>
-              <p style="margin: 5px 0;"><strong>Auto-école Confluences</strong></p>
-              <p style="margin: 5px 0;">86 Route de Genas, 69003 Lyon</p>
-            </div>
-            <div style="background-color: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px; margin: 20px 0;">
-              <h3 style="margin-top: 0; color: #1a365d;">📝 Exercices à préparer</h3>
-              <p>Avant votre formation, préparez vos exercices sur <strong>Formative</strong> :</p>
-              <div style="text-align: center; margin: 15px 0;">
-                <a href="${exerciceLink}" style="background-color: #2563eb; color: white; padding: 12px 30px; border-radius: 8px; text-decoration: none; font-weight: bold; display: inline-block;">Accéder aux exercices ${typeUpper}</a>
-              </div>
-              <p style="text-align: center; color: #64748b; font-size: 14px;">Code d'accès : <strong>${exerciceCode}</strong></p>
-            </div>
-            <p style="color: #64748b; font-size: 14px; margin-top: 20px;">⚠️ Merci de vous présenter <strong>à l'heure</strong> avec une pièce d'identité valide.</p>
-          </div>
-        </div>`;
-
-      try {
-        // Send via sync-outlook-emails
-        const sendRes = await fetch(`${supabaseUrl}/functions/v1/sync-outlook-emails`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${serviceKey}`,
-          },
-          body: JSON.stringify({
-            action: 'send',
-            userEmail: 'contact@ftransport.fr',
-            to: apprenant.email,
-            subject: `✅ Confirmation formation pratique ${typeUpper} - ${dateFormatted}`,
-            body: htmlBody,
-          }),
-        });
-
-        const sendData = await sendRes.json();
-        if (sendData.success) {
-          results.push({ name: `${apprenant.prenom} ${apprenant.nom}`, email: apprenant.email, status: 'sent' });
-          
-          // Track in emails table
-          await supabase.from('emails').insert({
-            apprenant_id: apprenant.id,
-            type: 'sent',
-            subject: `✅ Confirmation formation pratique ${typeUpper} - ${dateFormatted}`,
-            body_html: htmlBody,
-            sender_email: 'contact@ftransport.fr',
-            recipients: [apprenant.email],
-            sent_at: new Date().toISOString(),
-          });
-        } else {
-          results.push({ name: `${apprenant.prenom} ${apprenant.nom}`, email: apprenant.email, status: `error: ${sendData.error || 'unknown'}` });
+    const deps: Deps = {
+      maintenant: () => new Date(),
+      lire: async () => {
+        const reservations = await toutLire<ReservationBrute>((de, a) =>
+          admin.from("reservations_pratique").select("id, apprenant_id, date_choisie, type_formation, creneau").order("id").range(de, a));
+        const periodes = await toutLire<PeriodePlanning>((de, a) =>
+          admin.from("planning_pratique_config").select("planning_start_date, planning_end_date, excluded_days, extra_days").order("id").range(de, a));
+        // Seuls les dossiers d'une réservation non passée sont lus (date comparée en texte AAAA-MM-JJ, recontrôlée ensuite).
+        const hier = new Date(Date.now() - 48 * 3600 * 1000).toISOString().slice(0, 10);
+        const ids = [...new Set(reservations.filter((r) => typeof r.date_choisie === "string" && r.date_choisie >= hier && typeof r.apprenant_id === "string").map((r) => r.apprenant_id as string))];
+        const apprenants: ApprenantBrut[] = [];
+        const dejaEnvoyes = new Set<string>();
+        for (let i = 0; i < ids.length; i += 50) {
+          const lot = ids.slice(i, i + 50);
+          const { data, error } = await admin.from("apprenants").select("id, nom, prenom, email, deleted_at").in("id", lot);
+          if (error) throw new Error("lecture_impossible");
+          apprenants.push(...((data ?? []) as ApprenantBrut[]));
+          const mails = await toutLire<{ apprenant_id: string; subject: string }>((de, a) =>
+            admin.from("emails").select("apprenant_id, subject").in("apprenant_id", lot).eq("type", "sent")
+              .like("subject", "%Confirmation formation pratique%").order("id").range(de, a));
+          for (const m of mails) dejaEnvoyes.add(`${m.apprenant_id}|${m.subject}`);
         }
-      } catch (sendErr: unknown) {
-        results.push({ name: `${apprenant.prenom} ${apprenant.nom}`, email: apprenant.email, status: `error: ${sendErr instanceof Error ? sendErr.message : String(sendErr)}` });
-      }
-    }
+        return { reservations, apprenants, periodes, dejaEnvoyes };
+      },
+      dejaEnvoye,
+      envoyer: async (e) => {
+        const r = await fetch(`${url}/functions/v1/sync-outlook-emails`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${cleService}` },
+          body: JSON.stringify({ action: "send", userEmail: "contact@ftransport.fr", to: e.email, subject: e.sujet, body: corpsConfirmation(e) }),
+        });
+        const d = await r.json();
+        return { success: d?.success === true, error: d?.error };
+      },
+      journaliser: async (e) => {
+        const { error } = await admin.from("emails").insert({
+          apprenant_id: e.apprenant_id, type: "sent", subject: e.sujet, body_html: corpsConfirmation(e),
+          sender_email: "contact@ftransport.fr", recipients: [e.email], sent_at: new Date().toISOString(),
+        });
+        if (error) throw new Error("trace_impossible");
+      },
+    };
 
-    return new Response(JSON.stringify({
-      success: true,
-      total: results.length,
-      sent: results.filter(r => r.status === 'sent').length,
-      errors: results.filter(r => r.status.startsWith('error')).length,
-      details: results,
-    }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
-
-  } catch (error: unknown) {
-    console.error('Bulk resend error:', error);
-    return new Response(JSON.stringify({ success: false, error: error instanceof Error ? error.message : String(error) }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    const envoiActif = Deno.env.get("RESEND_CONFIRMATIONS_ENVOI_ACTIF") === "true";
+    const r = await traiter(lu.data, deps, envoiActif);
+    return json(r.status, r.corps);
+  } catch (e) {
+    console.error("resend-confirmations:", e instanceof Error ? e.message : "erreur");
+    return json(500, { success: false, code: "erreur_serveur", envoye: 0 });
   }
 });
