@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { facturesCdcAbsentesCpf, paiementsHorsCpf, totauxFacturesCpf, virementsRecusNonRattaches, type TransactionBancaireAnnexe } from "@/lib/comptabilite/toutesFacturesCpfAnnexes";
+import { construireAnnexesCpf, facturesCdcAbsentesCpf, paiementsHorsCpf, recapitulatifTotauxCpf, totauxFacturesCpf, virementsRecusNonRattaches, type TransactionBancaireAnnexe } from "@/lib/comptabilite/toutesFacturesCpfAnnexes";
 import type { EcartCpf, FactureControleCpf } from "@/lib/comptabilite/controleCpf";
 import type { FactureCpfControlee } from "@/lib/comptabilite/toutesFacturesCpf";
 
@@ -67,5 +67,33 @@ describe("annexes du PDF de contrôle CPF", () => {
   it("ne conclut jamais sur les virements non rattachés si une source n'a pas été lue", () => {
     expect(virementsRecusNonRattaches(null, [], periodes)).toBeNull();
     expect(virementsRecusNonRattaches([], null, periodes)).toBeNull();
+  });
+
+  it("construit le récapitulatif de tous les totaux avec leur explication sans masquer une source non lue", () => {
+    const lignes = [{ factureCrm: 1499, reglementCpf: 1349.1 }, { factureCrm: null, reglementCpf: 150 }] as unknown as FactureCpfControlee[];
+    const absentes = [{ factureId: "a", numeroCrm: "A1", date: "2026-02-01", montantFacture: 1499, nomApprenant: "X", prenomApprenant: "Y", destinataire: "CDC" }] as unknown as EcartCpf[];
+    const annexes = construireAnnexesCpf(
+      [facture({ id: "a", client_nom: "Caisse des Dépôts et Consignations", paiementsCrm: [] }), facture({ id: "b", client_nom: "Taxi Fictif", paiementsCrm: [{ montant: 200, date: "2026-03-05", moyen: "virement" }] })],
+      absentes,
+      periodes,
+      [tx({ id: "v1", montant: 350 })],
+      [],
+    );
+    const recap = recapitulatifTotauxCpf(lignes, annexes);
+    expect(recap.map((r) => [r.nombre, r.montantCentimes])).toEqual([
+      ["1 / 2", 149900],
+      ["2 / 2", 149910],
+      ["1 paiement", 20000],
+      ["1 facture", 149900],
+      ["1 facture", 0],
+      ["1 virement", 35000],
+    ]);
+    expect(recap.every((r) => r.explication.length > 20)).toBe(true);
+
+    const sansLecture = construireAnnexesCpf([facture({ id: "a", paiementsCrm: undefined })], absentes, periodes, null, null);
+    const recapIncomplet = recapitulatifTotauxCpf(lignes, sansLecture);
+    expect(recapIncomplet[2].montantCentimes).toBeNull();
+    expect(recapIncomplet[4].montantCentimes).toBeNull();
+    expect(recapIncomplet[5].montantCentimes).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { ecartFactureCrmReglementCpf, nomApprenantAffiche, MENTION_FICHE_FACTURE, PAS_DE_FACTURE_CRM, type FactureCpfControlee } from "./toutesFacturesCpf";
-import { totauxFacturesCpf, type AnnexesToutesFacturesCpf } from "./toutesFacturesCpfAnnexes";
+import { recapitulatifTotauxCpf, totauxFacturesCpf, type AnnexesToutesFacturesCpf } from "./toutesFacturesCpfAnnexes";
 import { texteDateBanque, texteVersementBancaire } from "./versementsBancairesCpf";
 
 export interface FiltresToutesFacturesCpfPdf {
@@ -218,6 +218,13 @@ export function telechargerToutesFacturesCpfPdf(lignes: FactureCpfControlee[], f
       [virements ? `TOTAL — ${virements.lignes.length}` : "TOTAL non calculable", "", "", "", virements ? eurosCentimes(virements.totalCentimes) : "—", ""],
       [30, 42, 118, 72, 38, 96], [4]);
   }
+  const recap = recapitulatifTotauxCpf(lignes, annexes);
+  section("Récapitulatif de tous les totaux",
+    "Synthèse de tous les totaux du document avec leur signification exacte. Ces montants relèvent de natures différentes (facturation, règlements CPF, paiements CRM, virements non rattachés) et ne s’additionnent pas entre eux.",
+    ["Total / section", "Nombre", "Montant", "Ce que représente ce total"],
+    recap.map((r) => [r.libelle, r.nombre, r.montantCentimes === null ? (r.montantIndisponible ?? "Non calculable") : eurosCentimes(r.montantCentimes), r.explication]),
+    ["", "", "", ""],
+    [108, 36, 44, 208], [2]);
 
   const pages = doc.getNumberOfPages();
   for (let page = 1; page <= pages; page += 1) {

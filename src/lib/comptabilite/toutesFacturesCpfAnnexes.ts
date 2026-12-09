@@ -136,3 +136,69 @@ export function construireAnnexesCpf(
     virementsNonRattaches: virementsRecusNonRattaches(transactions, justificatifs, periodes),
   };
 }
+
+export interface LigneRecapitulatifTotalCpf {
+  libelle: string;
+  nombre: string;
+  montantCentimes: number | null;
+  montantIndisponible?: string;
+  explication: string;
+}
+
+/** Récapitulatif lecture seule de tous les totaux du PDF CPF, avec leur signification exacte (sans additionner des natures différentes). */
+export function recapitulatifTotauxCpf(lignes: FactureCpfControlee[], annexes: AnnexesToutesFacturesCpf | null): LigneRecapitulatifTotalCpf[] {
+  const t = totauxFacturesCpf(lignes);
+  const resultat: LigneRecapitulatifTotalCpf[] = [
+    {
+      libelle: "01 · Factures CPF affichées — Montant facturé CRM",
+      nombre: `${t.nbFactureCrm} / ${t.nbLignes}`,
+      montantCentimes: t.factureCrmCentimes,
+      explication: "Somme TTC des factures CRM retrouvées sur les lignes affichées du tableau 01 (les lignes « Non disponible » ne sont pas comptées).",
+    },
+    {
+      libelle: "01 · Factures CPF affichées — Montant règlement CPF",
+      nombre: `${t.nbReglementCpf} / ${t.nbLignes}`,
+      montantCentimes: t.reglementCpfCentimes,
+      explication: "Somme des règlements annoncés par la Caisse des Dépôts (export CPF, FACTURE uniquement) sur les lignes affichées dont le montant est disponible.",
+    },
+  ];
+  if (!annexes) return resultat;
+  const periodes = [...new Set(annexes.periodes.map((p) => `${p.debut} au ${p.fin}`))].join(" ; ");
+  const hors = annexes.paiementsHorsCpf;
+  const abs = annexes.cdcAbsentes;
+  const virements = annexes.virementsNonRattaches;
+  resultat.push(
+    {
+      libelle: "02 · Paiements hors CPF enregistrés dans le CRM",
+      nombre: hors ? `${hors.lignes.length} paiement${hors.lignes.length > 1 ? "s" : ""}` : "Non lu",
+      montantCentimes: hors ? hors.totalCentimes : null,
+      montantIndisponible: "Non calculable",
+      explication: hors
+        ? `Paiements saisis dans le CRM sur les périodes couvertes (${periodes}) pour des factures dont le client n’est pas la Caisse des Dépôts (personnel, OPCO, entreprises, etc.).`
+        : "Paiements CRM non lus : aucun montant ni aucune absence de paiement n’est supposé.",
+    },
+    {
+      libelle: "03 · Factures Caisse des Dépôts absentes du CPF — Facturé TTC",
+      nombre: `${abs.lignes.length} facture${abs.lignes.length > 1 ? "s" : ""}`,
+      montantCentimes: abs.totalCentimes,
+      explication: `Total TTC des factures CRM adressées à la Caisse des Dépôts dont le numéro n’apparaît pas dans les FACTURE de l’export CPF (${periodes}), indépendamment des filtres du tableau 01.`,
+    },
+    {
+      libelle: "03 · Factures Caisse des Dépôts absentes du CPF — Réglé CRM",
+      nombre: `${abs.lignes.length} facture${abs.lignes.length > 1 ? "s" : ""}`,
+      montantCentimes: abs.totalRegleCentimes,
+      montantIndisponible: "Non lu",
+      explication: "Part déjà enregistrée comme payée dans le CRM sur ces mêmes factures Caisse des Dépôts non retrouvées dans l’export CPF.",
+    },
+    {
+      libelle: "04 · Virements reçus non rattachés aux factures du CRM",
+      nombre: virements ? `${virements.lignes.length} virement${virements.lignes.length > 1 ? "s" : ""}` : "Non lu",
+      montantCentimes: virements ? virements.totalCentimes : null,
+      montantIndisponible: "Non calculable",
+      explication: virements
+        ? `Crédits bancaires reçus sur les périodes couvertes (${periodes}) sans justificatif explicitement relié à une facture CRM (doublons d’import fusionnés ; ne signifie pas que les factures sont impayées).`
+        : "Virements ou liens justificatifs non lus : aucune absence de rattachement n’est supposée.",
+    },
+  );
+  return resultat;
+}
