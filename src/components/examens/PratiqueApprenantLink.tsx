@@ -20,12 +20,13 @@ export function PratiqueApprenantLink({ apprenant, onOuvrir }: {
     )}
     <Button type="button" variant="ghost" size="icon"
       className="h-8 w-8 shrink-0 text-primary lg:h-4 lg:w-4"
-      title="Copier le nom complet" aria-label={`Copier le nom de ${nom}`}
+      title="Copier le nom de famille" aria-label={`Copier le nom de famille de ${nom}`}
+      disabled={!apprenant.nom?.trim()}
       onClick={async (event) => {
         event.stopPropagation();
         try {
-          await navigator.clipboard.writeText(nom);
-          toast.success("Nom complet copié");
+          await navigator.clipboard.writeText(apprenant.nom?.trim() ?? "");
+          toast.success("Nom de famille copié");
         } catch {
           toast.error("Copie impossible : sélectionnez le nom pour le copier.");
         }

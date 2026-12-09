@@ -18,13 +18,13 @@ describe('Planning pratique — accès CRM', () => {
     expect(screen.queryByRole('button', { name: /Ouvrir la fiche CRM/ })).not.toBeInTheDocument();
     expect(screen.getByText('MARTIN')).toBeInTheDocument();
   });
-  it('copies the full displayed name without opening or changing the reservation', async () => {
+  it('copies only the surname without opening or changing the reservation', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     const ouvrir = vi.fn();
     render(<PratiqueApprenantLink apprenant={{ id: 'fixture', nom: 'Martin', prenom: 'Camille' }} onOuvrir={ouvrir} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Copier le nom de MARTIN Camille' }));
-    await waitFor(() => expect(writeText).toHaveBeenCalledExactlyOnceWith('MARTIN Camille'));
+    fireEvent.click(screen.getByRole('button', { name: 'Copier le nom de famille de MARTIN Camille' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledExactlyOnceWith('Martin'));
     expect(ouvrir).not.toHaveBeenCalled();
   });
   it('both VTC and TAXI use the existing admin callback', () => {

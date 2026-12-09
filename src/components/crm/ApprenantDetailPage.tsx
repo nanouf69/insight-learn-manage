@@ -580,13 +580,14 @@ export default function ApprenantDetailPage({ apprenantId, onBack }: ApprenantDe
               variant="ghost"
               size="icon"
               className="shrink-0"
-              aria-label="Copier le nom complet"
-              title="Copier le nom complet"
+              aria-label="Copier le nom de famille"
+              title="Copier le nom de famille"
+              disabled={!apprenant.nom?.trim()}
               onClick={async () => {
-                const nomComplet = [apprenant.prenom, apprenant.nom].filter(Boolean).join(" ").trim();
+                const nomFamille = apprenant.nom?.trim() ?? "";
                 try {
-                  await navigator.clipboard.writeText(nomComplet);
-                  toast.success("Nom complet copié");
+                  await navigator.clipboard.writeText(nomFamille);
+                  toast.success("Nom de famille copié");
                 } catch {
                   toast.error("Copie impossible : sélectionnez le nom pour le copier.");
                 }
