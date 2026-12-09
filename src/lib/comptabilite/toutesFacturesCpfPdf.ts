@@ -66,6 +66,24 @@ export function lignesTableauToutesFacturesCpfPdf(lignes: FactureCpfControlee[])
 
 export function telechargerToutesFacturesCpfPdf(lignes: FactureCpfControlee[], filtres: FiltresToutesFacturesCpfPdf, annexes: AnnexesToutesFacturesCpf | null = null) {
   const doc = new jsPDF({ orientation: "landscape", format: "a3", compress: true });
+  // Palette documentaire ; toutes les largeurs restent dans la zone imprimable.
+  const palette = {
+    encre: [13, 37, 64] as [number, number, number],
+    bleu: [25, 91, 151] as [number, number, number],
+    texte: [45, 55, 65] as [number, number, number],
+    discret: [96, 109, 121] as [number, number, number],
+    papier: [255, 255, 255] as [number, number, number],
+    alternance: [245, 248, 251] as [number, number, number],
+    bordure: [220, 228, 235] as [number, number, number],
+    total: [229, 240, 249] as [number, number, number],
+    alerte: [180, 36, 36] as [number, number, number],
+    mois: [21, 128, 61] as [number, number, number],
+  };
+  const marge = 14;
+  const largeur = doc.internal.pageSize.getWidth() - marge * 2;
+  const hauteur = doc.internal.pageSize.getHeight();
+  let rubrique = "01 / Factures CPF — contrôle détaillé";
+  doc.setProperties({ title: "FTRANSPORT — Contrôle des factures CPF", subject: "Rapprochement CPF / CRM et annexes de paiements", author: "FTRANSPORT" });
   const periode = filtres.debut || filtres.fin
     ? `${filtres.debut || "sans début"} au ${filtres.fin || "sans fin"}`
     : "toutes les dates couvertes";
@@ -75,35 +93,46 @@ export function telechargerToutesFacturesCpfPdf(lignes: FactureCpfControlee[], f
   const note = "Classement par date de facture CRM. Écart = montant facturé CRM moins règlement CPF (affichage seul). Un numéro retrouvé ne suffit pas à conclure « Conforme ».";
 
   const entete = () => {
-    doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.setTextColor(13, 37, 64);
-    doc.text(titre, 12, 10);
-    doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(45, 55, 65);
-    doc.text(sousTitre, 12, 16);
-    doc.text(doc.splitTextToSize(filtresTexte, 396), 12, 22);
-    doc.setFontSize(7); doc.setTextColor(80, 80, 80);
-    doc.text(note, 12, 32);
+    doc.setFillColor(...palette.encre); doc.rect(0, 0, doc.internal.pageSize.getWidth(), 20, "F");
+    doc.setFont("helvetica", "bold"); doc.setFontSize(15); doc.setTextColor(...palette.papier);
+    doc.text(titre, marge, 12);
+    doc.setFontSize(8); doc.text("RAPPROCHEMENT CPF / CRM", doc.internal.pageSize.getWidth() - marge, 12, { align: "right" });
+    doc.setFillColor(...palette.bleu); doc.rect(0, 20, doc.internal.pageSize.getWidth(), 1, "F");
+    doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(...palette.bleu);
+    doc.text(rubrique, marge, 28);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(...palette.discret);
+    doc.text(sousTitre, doc.internal.pageSize.getWidth() - marge, 28, { align: "right" });
+    doc.setDrawColor(...palette.bordure); doc.setLineWidth(0.2); doc.line(marge, 32, marge + largeur, 32);
   };
+  entete();
+  doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(...palette.texte);
+  const lignesFiltres = doc.splitTextToSize(filtresTexte, largeur);
+  doc.text(lignesFiltres, marge, 39);
+  const noteY = 39 + lignesFiltres.length * 4.1;
+  doc.setFontSize(8); doc.setTextColor(...palette.discret);
+  const lignesNote = doc.splitTextToSize(note, largeur);
+  doc.text(lignesNote, marge, noteY);
   autoTable(doc, {
     head: [ENTETES_TOUTES_FACTURES_CPF_PDF],
     body: lignesTableauToutesFacturesCpfPdf(lignes).map((ligne) => ligne.map((c, i) => COLONNES_DATES_PDF.includes(i) ? avecMoisAuDessus(c) : c)),
-    startY: 38,
+    startY: noteY + lignesNote.length * 4 + 4,
     theme: "grid",
-    styles: { fontSize: 6, cellPadding: 1.2, overflow: "linebreak", valign: "top" },
-    headStyles: { fillColor: [13, 37, 64], textColor: 255, fontStyle: "bold" },
-    alternateRowStyles: { fillColor: [246, 248, 251] },
+    styles: { fontSize: 7.5, cellPadding: 2, overflow: "linebreak", valign: "top", textColor: palette.texte, lineColor: palette.bordure, lineWidth: 0.15 },
+    headStyles: { fillColor: palette.encre, textColor: palette.papier, fontStyle: "bold", fontSize: 8, cellPadding: 2.5 },
+    alternateRowStyles: { fillColor: palette.alternance },
     columnStyles: {
-      0: { cellWidth: 26 }, 1: { cellWidth: 26 }, 2: { cellWidth: 28 }, 3: { cellWidth: 24 },
-      4: { cellWidth: 24 }, 5: { cellWidth: 22 }, 6: { cellWidth: 28 },
-      7: { cellWidth: 30 }, 8: { cellWidth: 26 }, 9: { cellWidth: 30 },
-      10: { cellWidth: 132 },
+      0: { cellWidth: 27 }, 1: { cellWidth: 30 }, 2: { cellWidth: 32 }, 3: { cellWidth: 26 },
+      4: { cellWidth: 26 }, 5: { cellWidth: 25 }, 6: { cellWidth: 29, halign: "right" },
+      7: { cellWidth: 36, halign: "right" }, 8: { cellWidth: 28, halign: "right" }, 9: { cellWidth: 37 },
+      10: { cellWidth: largeur - 296 },
     },
     didParseCell: (data) => {
       const texte = String(data.cell.raw ?? "");
       if (data.section === "body" && data.column.index === COLONNE_ECART_PDF && texte !== "Non calculable") {
-        data.cell.styles.textColor = [200, 0, 0]; data.cell.styles.fontStyle = "bold";
+        data.cell.styles.textColor = palette.alerte; data.cell.styles.fontStyle = "bold";
       }
       if (data.section === "body" && COLONNES_FACTURE_CRM_PDF.includes(data.column.index) && texte === PAS_DE_FACTURE_CRM) {
-        data.cell.styles.textColor = [200, 0, 0]; data.cell.styles.fontStyle = "bold";
+        data.cell.styles.textColor = palette.alerte; data.cell.styles.fontStyle = "bold";
       }
     },
     // Mois en vert au-dessus des dates : la ligne du mois est retirée du texte noir puis redessinée en vert.
@@ -119,33 +148,42 @@ export function telechargerToutesFacturesCpfPdf(lignes: FactureCpfControlee[], f
       const pos = data.cell.getTextPos();
       const taille = data.cell.styles.fontSize;
       const interligne = (taille / doc.internal.scaleFactor) * 1.15;
-      doc.setFont("helvetica", "bold"); doc.setFontSize(taille); doc.setTextColor(21, 128, 61);
-      for (const [i, m] of Object.entries(mois)) doc.text(m, pos.x, pos.y + Number(i) * interligne, { baseline: "top" });
+      doc.setFont("helvetica", "bold"); doc.setFontSize(taille); doc.setTextColor(...palette.mois);
+      for (const [i, m] of Object.entries(mois)) doc.text(m, pos.x, pos.y + Number(i) * interligne, { baseline: "top", align: data.cell.styles.halign === "right" ? "right" : "left" });
     },
     rowPageBreak: "avoid",
-    margin: { left: 12, right: 12, top: 38, bottom: 14 },
+    margin: { left: marge, right: marge, top: 38, bottom: 18 },
     didDrawPage: entete,
   });
 
   // ——— Bas du PDF : totaux et annexes (lecture seule, aucun constat modifié) ———
   const eurosCentimes = (c: number) => euroPdf(c / 100);
-  const finY = () => (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY;
+  const finY = () => (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 38;
+  let numeroSection = 1;
   const section = (titreSection: string, sousTitreSection: string, head: string[], body: string[][], foot: string[], largeurs: number[], colonnesDroite: number[]) => {
-    let y = finY() + 10;
-    if (y > 250) { doc.addPage(); entete(); y = 38; }
-    doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(13, 37, 64);
-    doc.text(titreSection, 12, y);
-    doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(80, 80, 80);
-    doc.text(doc.splitTextToSize(sousTitreSection, 396), 12, y + 4.5);
+    const estTotal = titreSection === "Montants totaux des factures affichées";
+    let y = finY() + 12;
+    if (!estTotal) {
+      numeroSection += 1;
+      rubrique = `${String(numeroSection).padStart(2, "0")} / ${titreSection}`;
+    }
+    // Chaque annexe commence sur une page propre ; le récapitulatif suit le tableau si possible.
+    if (!estTotal || y > hauteur - 70) { doc.addPage(); entete(); y = 41; }
+    doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.setTextColor(...palette.encre);
+    doc.text(titreSection, marge, y);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(...palette.discret);
+    const description = doc.splitTextToSize(sousTitreSection, largeur);
+    doc.text(description, marge, y + 6);
+    const largeurDemandee = largeurs.reduce((s, w) => s + w, 0);
     autoTable(doc, {
-      head: [head], body, foot: [foot], showFoot: foot.some(Boolean) ? "lastPage" : "never", startY: y + 10, theme: "grid",
-      styles: { fontSize: 7, cellPadding: 1.4, overflow: "linebreak", valign: "top" },
-      headStyles: { fillColor: [13, 37, 64], textColor: 255, fontStyle: "bold" },
-      footStyles: { fillColor: [226, 232, 240], textColor: [13, 37, 64], fontStyle: "bold" },
-      alternateRowStyles: { fillColor: [246, 248, 251] },
-      columnStyles: Object.fromEntries(largeurs.map((w, i) => [i, { cellWidth: w, halign: colonnesDroite.includes(i) ? "right" : "left" }])),
+      head: [head], body, foot: [foot], showFoot: foot.some(Boolean) ? "lastPage" : "never", startY: y + 6 + description.length * 4.5 + 5, theme: "grid",
+      styles: { fontSize: estTotal ? 11 : 9, cellPadding: estTotal ? 4 : 2.5, overflow: "linebreak", valign: "top", textColor: palette.texte, lineColor: palette.bordure, lineWidth: 0.15 },
+      headStyles: { fillColor: palette.encre, textColor: palette.papier, fontStyle: "bold", cellPadding: 3 },
+      footStyles: { fillColor: palette.total, textColor: palette.encre, fontStyle: "bold", fontSize: 10, cellPadding: 3.5 },
+      alternateRowStyles: { fillColor: palette.alternance },
+      columnStyles: Object.fromEntries(largeurs.map((w, i) => [i, { cellWidth: w * largeur / largeurDemandee, halign: colonnesDroite.includes(i) ? "right" : "left" }])),
       didParseCell: (data) => { if (data.section !== "body" && colonnesDroite.includes(data.column.index)) data.cell.styles.halign = "right"; },
-      rowPageBreak: "avoid", margin: { left: 12, right: 12, top: 38, bottom: 14 }, didDrawPage: entete,
+      rowPageBreak: "avoid", margin: { left: marge, right: marge, top: 38, bottom: 18 }, didDrawPage: entete,
     });
   };
   const t = totauxFacturesCpf(lignes);
@@ -183,8 +221,10 @@ export function telechargerToutesFacturesCpfPdf(lignes: FactureCpfControlee[], f
 
   const pages = doc.getNumberOfPages();
   for (let page = 1; page <= pages; page += 1) {
-    doc.setPage(page); doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(90, 90, 90);
-    doc.text(`Page ${page} / ${pages}`, 408, 291, { align: "right" });
+    doc.setPage(page); doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(...palette.discret);
+    doc.setDrawColor(...palette.bordure); doc.setLineWidth(0.2); doc.line(marge, hauteur - 13, marge + largeur, hauteur - 13);
+    doc.text("FTRANSPORT · Contrôle CPF / CRM · Données de contrôle, sans modification des factures", marge, hauteur - 8);
+    doc.text(`Page ${page} / ${pages}`, marge + largeur, hauteur - 8, { align: "right" });
   }
   doc.save("controle-toutes-factures-CPF.pdf");
 }
