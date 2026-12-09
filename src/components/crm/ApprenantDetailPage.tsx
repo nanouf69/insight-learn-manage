@@ -563,7 +563,7 @@ export default function ApprenantDetailPage({ apprenantId, onBack }: ApprenantDe
         <Button variant="ghost" size="icon" onClick={onBack}>
           <ArrowLeft className="w-5 h-5" />
         </Button>
-        <div className="flex items-center gap-4 flex-1">
+        <div className="flex items-center gap-4 flex-1 min-w-0">
           <Avatar className="w-16 h-16">
             <AvatarImage 
               src={photoDoc?.url || getAvatarUrl(apprenant.prenom, apprenant.nom, apprenant.civilite)} 
@@ -571,10 +571,30 @@ export default function ApprenantDetailPage({ apprenantId, onBack }: ApprenantDe
             />
             <AvatarFallback className="text-lg">{initials}</AvatarFallback>
           </Avatar>
-          <div>
-            <h1 className="text-2xl font-bold text-foreground">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+            <h1 className="text-2xl font-bold text-foreground select-text break-words min-w-0">
               {apprenant.civilite} {apprenant.prenom} {apprenant.nom}
             </h1>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="shrink-0"
+              aria-label="Copier le nom complet"
+              title="Copier le nom complet"
+              onClick={async () => {
+                const nomComplet = [apprenant.prenom, apprenant.nom].filter(Boolean).join(" ").trim();
+                try {
+                  await navigator.clipboard.writeText(nomComplet);
+                  toast.success("Nom complet copié");
+                } catch {
+                  toast.error("Copie impossible : sélectionnez le nom pour le copier.");
+                }
+              }}
+            >
+              <Copy className="w-4 h-4" />
+            </Button>
+            </div>
             <div className="flex items-center gap-2 mt-1 flex-wrap">
               <Badge variant="secondary">
                 {typeLabels[apprenant.type_apprenant || ''] || apprenant.type_apprenant || '-'}
