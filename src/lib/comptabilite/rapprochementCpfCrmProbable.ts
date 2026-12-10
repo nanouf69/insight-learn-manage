@@ -58,3 +58,41 @@ export function rapprocherCpfCrmParDateMontant(cpf: FactureCpfControlee[], crm: 
 export function compterLiensCpfCrm(liens: LienCpfCrm[]): Record<NiveauLienCpfCrm, number> {
   return Object.fromEntries(ORDRE.map((n) => [n, liens.filter((l) => l.niveau === n).length])) as Record<NiveauLienCpfCrm, number>;
 }
+
+/** Tableau d'affichage de TOUTES les factures (CPF affichées + CRM Caisse des Dépôts absentes du CPF), une ligne par facture ou par paire. */
+export type NiveauTableauCpfCrm = "Certain" | NiveauLienCpfCrm;
+export interface LigneTableauCpfCrm {
+  niveau: NiveauTableauCpfCrm; raison: string; eleve: string; destinataire: string;
+  crmNumero: string; crmDate: string; crmCentimes: number | null;
+  cpfNumero: string; cpfDossier: string; cpfDate: string; cpfReglement: number | null; aCpf: boolean;
+}
+const ORDRE_TABLEAU: NiveauTableauCpfCrm[] = ["Certain", ...ORDRE];
+const eleveCpf = (l: FactureCpfControlee) => `${l.prenom} ${l.nom}`.trim() || `${l.prenomFiche ?? ""} ${l.nomFiche ?? ""}`.trim() || "Non identifié";
+
+export function tableauToutesFacturesCpfCrm(lignes: FactureCpfControlee[], crmAbsentes: FactureCdcAbsenteCpf[]): LigneTableauCpfCrm[] {
+  const cpfSeul = (l: FactureCpfControlee) => ({ eleve: eleveCpf(l), destinataire: l.destinataire || "Non renseigné", cpfNumero: l.numeroCpf, cpfDossier: l.dossierCpf, cpfDate: l.dateCpf, cpfReglement: l.reglementCpf, aCpf: true });
+  const sansCrm = { crmNumero: "—", crmDate: "—", crmCentimes: null };
+  const sortie: LigneTableauCpfCrm[] = [];
+  const aRapprocher: FactureCpfControlee[] = [];
+  for (const l of lignes) {
+    if (l.numeroCrm) sortie.push({ niveau: "Certain", raison: `Même numéro de facture des deux côtés (constat du tableau 01 : ${l.constat}).`, ...cpfSeul(l),
+      crmNumero: l.numeroCrm, crmDate: l.dateCrm || "Non renseigné", crmCentimes: l.factureCrm === null ? null : Math.round(l.factureCrm * 100) });
+    else if (l.constat === "Facture CRM manquante") aRapprocher.push(l);
+    else sortie.push({ niveau: "Sans correspondance", raison: `Constat du tableau 01 : ${l.constat}. Aucun rapprochement par date et montant tenté.`, ...cpfSeul(l), ...sansCrm });
+  }
+  for (const lien of rapprocherCpfCrmParDateMontant(aRapprocher, crmAbsentes)) {
+    const { cpf, crm } = lien;
+    sortie.push({
+      niveau: lien.niveau, raison: lien.raison,
+      eleve: crm ? crm.eleve : eleveCpf(cpf!), destinataire: crm?.destinataire || cpf?.destinataire || "Non renseigné",
+      crmNumero: crm?.numeroFacture ?? "—", crmDate: crm?.dateFacture ?? "—", crmCentimes: crm ? crm.factureCentimes : null,
+      cpfNumero: cpf?.numeroCpf ?? "—", cpfDossier: cpf?.dossierCpf ?? "—", cpfDate: cpf?.dateCpf ?? "—", cpfReglement: cpf?.reglementCpf ?? null, aCpf: !!cpf,
+    });
+  }
+  const date = (l: LigneTableauCpfCrm) => l.crmDate !== "—" && l.crmDate !== "Non renseigné" ? l.crmDate : l.cpfDate;
+  return sortie.sort((a, b) => ORDRE_TABLEAU.indexOf(a.niveau) - ORDRE_TABLEAU.indexOf(b.niveau) || date(a).localeCompare(date(b))
+    || a.crmNumero.localeCompare(b.crmNumero) || a.cpfNumero.localeCompare(b.cpfNumero));
+}
+export function compterTableauCpfCrm(t: LigneTableauCpfCrm[]): Record<NiveauTableauCpfCrm, number> {
+  return Object.fromEntries(ORDRE_TABLEAU.map((n) => [n, t.filter((l) => l.niveau === n).length])) as Record<NiveauTableauCpfCrm, number>;
+}

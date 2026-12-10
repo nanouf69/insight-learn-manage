@@ -22,3 +22,4 @@
 - Invoice edit defaults only an empty recipient to EMAIL_FACTURE_PAR_DEFAUT; it stays editable and known addresses are preserved. Why: never replace a known recipient.
 - A saved invoice version that differs only by recipient address (seulDestinataireChange) is never auto-sent; it stays manually sendable from the version history. Why: confirming an address before trashing must not announce a replacement invoice.
 - CPF PDF annexes are read-only; bank links require justificatif→invoice, imports are deduplicated and unread sources stay unknown. Why: never infer allocations or mutate finances.
+- The CPF PDF "all invoices side by side" table (rapprochementCpfCrmProbable) lists every displayed CPF invoice and every CDC invoice absent from the export; non-identical-number links are date/amount hints labelled Probable/Possible/À vérifier, display only, each invoice used once. Why: hints must never feed constats, gaps, conformity or payments.

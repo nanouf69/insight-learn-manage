@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import jsPDF from "jspdf";
 import { writeFileSync } from "node:fs";
-import { compterLiensCpfCrm, rapprocherCpfCrmParDateMontant } from "@/lib/comptabilite/rapprochementCpfCrmProbable";
+import { compterLiensCpfCrm, compterTableauCpfCrm, rapprocherCpfCrmParDateMontant, tableauToutesFacturesCpfCrm } from "@/lib/comptabilite/rapprochementCpfCrmProbable";
 import type { FactureCpfControlee } from "@/lib/comptabilite/toutesFacturesCpf";
 import type { FactureCdcAbsenteCpf } from "@/lib/comptabilite/toutesFacturesCpfAnnexes";
 import { telechargerToutesFacturesCpfPdf } from "@/lib/comptabilite/toutesFacturesCpfPdf";
@@ -36,6 +36,18 @@ describe("rapprochement indicatif CPF / CRM par date et montant", () => {
     expect(liens.find((l) => l.crm?.numeroFacture === "X1")?.cpf).toBeNull();
     expect(liens.filter((l) => l.cpf).length).toBe(C.length); expect(liens.filter((l) => l.crm).length).toBe(R.length);
     expect(compterLiensCpfCrm(liens)).toEqual({ Probable: 1, Possible: 2, "À vérifier": 1, "Sans correspondance": 3 + 3 });
+  });
+  it("affiche toutes les factures avec élève, date et destinataire, y compris celles au même numéro", () => {
+    const trouvee: FactureCpfControlee = { ...cpf("OK1", "2026-06-10", 1499), numeroCrm: "OK1", dateCrm: "2026-06-10", factureCrm: 1499, constat: "Conforme" as FactureCpfControlee["constat"], nom: "Martin", prenom: "Léa", destinataire: "Caisse des Dépôts et Consignations" };
+    const ambigue: FactureCpfControlee = { ...cpf("AMB", "2026-06-11", 10), constat: "À vérifier" as FactureCpfControlee["constat"] };
+    const t = tableauToutesFacturesCpfCrm([...C, trouvee, ambigue], R);
+    expect(t.filter((l) => l.aCpf).length).toBe(C.length + 2);
+    expect(t.filter((l) => l.crmNumero !== "—").length).toBe(R.length + 1);
+    expect(t[0]).toMatchObject({ niveau: "Certain", eleve: "Léa Martin", destinataire: "Caisse des Dépôts et Consignations", crmNumero: "OK1", crmDate: "2026-06-10", crmCentimes: 149900, cpfNumero: "OK1" });
+    expect(t.find((l) => l.cpfNumero === "AMB")).toMatchObject({ niveau: "Sans correspondance", crmNumero: "—" });
+    expect(t.find((l) => l.cpfNumero === "P1")).toMatchObject({ niveau: "Probable", eleve: "Élève fictif", destinataire: "Caisse des Dépôts et Consignations" });
+    expect(t.find((l) => l.cpfNumero === "S1")).toMatchObject({ eleve: "Non identifié", destinataire: "Non renseigné" });
+    expect(compterTableauCpfCrm(t)).toEqual({ Certain: 1, Probable: 1, Possible: 2, "À vérifier": 1, "Sans correspondance": 7 });
   });
   it("ne modifie aucune ligne source et s'imprime dans le PDF", () => {
     const avant = JSON.stringify([C, R]);
