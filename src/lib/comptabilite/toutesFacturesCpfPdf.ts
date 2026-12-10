@@ -27,6 +27,12 @@ export const ENTETES_TOUTES_FACTURES_CPF_PDF = [
 export const COLONNE_ECART_PDF = 8;
 export const COLONNES_FACTURE_CRM_PDF = [4, 5];
 
+/** Même constat que le tableau : une ambiguïté n'est jamais une absence prouvée. */
+export function facturesCpfNonRetrouveesPdf(lignes: FactureCpfControlee[]) {
+  return lignes.filter((l) => l.constat === "Facture CRM manquante")
+    .slice().sort((a, b) => a.dateCpf.localeCompare(b.dateCpf) || a.numeroCpf.localeCompare(b.numeroCpf));
+}
+
 const euroPdf = (valeur: number | null) => valeur === null
   ? "Non disponible"
   : `${valeur.toFixed(2).replace(".", ",")} EUR`;
@@ -218,7 +224,22 @@ export function telechargerToutesFacturesCpfPdf(lignes: FactureCpfControlee[], f
       [virements ? `TOTAL — ${virements.lignes.length}` : "TOTAL non calculable", "", "", "", virements ? eurosCentimes(virements.totalCentimes) : "—", ""],
       [30, 42, 118, 72, 38, 96], [4]);
   }
-  const recap = recapitulatifTotauxCpf(lignes, annexes);
+  const manquantes = facturesCpfNonRetrouveesPdf(lignes);
+  const totalManquantes = totauxFacturesCpf(manquantes);
+  section("Factures CPF non retrouvées dans le CRM",
+    "Liste extraite des factures affichées du tableau 01, avec les mêmes filtres. Numéro non retrouvé à l’identique dans le périmètre CRM Caisse des Dépôts : une facture peut exister sous un autre numéro. Les rapprochements ambigus sont exclus. Les montants ci-dessous sont les règlements indiqués dans l’export CPF, pas des montants facturés ni une preuve de réception bancaire ou de manque d’argent.",
+    ["N° original facture CPF", "N° dossier CPF", "Date d’émission CPF", "Montant règlement CPF", "Statut règlement CPF", "Date règlement CPF", "Motif"],
+    manquantes.length ? manquantes.map((l) => [l.numeroCpf, l.dossierCpf, l.dateCpf, euroPdf(l.reglementCpf), l.statutReglement || "Non renseigné", l.dateReglementCpf || "Non disponible", "Numéro de facture non retrouvé à l’identique dans le CRM Caisse des Dépôts."])
+      : [["Aucune facture CPF non retrouvée dans les lignes affichées", "", "", "", "", "", ""]],
+    [`TOTAL — ${manquantes.length} facture${manquantes.length > 1 ? "s" : ""}`, "", `${totalManquantes.nbReglementCpf} / ${manquantes.length} montants disponibles`, eurosCentimes(totalManquantes.reglementCpfCentimes), "", "", ""],
+    [50, 48, 36, 44, 38, 36, 144], [3]);
+  const referenceManquantes = String(numeroSection).padStart(2, "0");
+  const recap = [...recapitulatifTotauxCpf(lignes, annexes), {
+    libelle: `${referenceManquantes} · Factures CPF non retrouvées dans le CRM — Règlement CPF`,
+    nombre: `${manquantes.length} factures ; ${totalManquantes.nbReglementCpf} montants disponibles`,
+    montantCentimes: totalManquantes.reglementCpfCentimes,
+    explication: "Sous-ensemble du total règlement CPF du tableau 01, déjà compris dans celui-ci : ne pas l’ajouter. Numéros non retrouvés à l’identique, pas une preuve de factures oubliées ni de manque d’argent.",
+  }];
   section("Récapitulatif de tous les totaux",
     "Synthèse de tous les totaux du document avec leur signification exacte. Ces montants relèvent de natures différentes (facturation, règlements CPF, paiements CRM, virements non rattachés) et ne s’additionnent pas entre eux.",
     ["Total / section", "Nombre", "Montant", "Ce que représente ce total"],
