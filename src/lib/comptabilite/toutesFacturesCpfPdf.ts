@@ -2,6 +2,7 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { ecartFactureCrmReglementCpf, nomApprenantAffiche, MENTION_FICHE_FACTURE, PAS_DE_FACTURE_CRM, type FactureCpfControlee } from "./toutesFacturesCpf";
 import { recapitulatifTotauxCpf, totauxFacturesCpf, type AnnexesToutesFacturesCpf } from "./toutesFacturesCpfAnnexes";
+import { compterLiensCpfCrm, rapprocherCpfCrmParDateMontant } from "./rapprochementCpfCrmProbable";
 import { texteDateBanque, texteVersementBancaire } from "./versementsBancairesCpf";
 
 export interface FiltresToutesFacturesCpfPdf {
@@ -234,6 +235,18 @@ export function telechargerToutesFacturesCpfPdf(lignes: FactureCpfControlee[], f
     [`TOTAL — ${manquantes.length} facture${manquantes.length > 1 ? "s" : ""}`, "", `${totalManquantes.nbReglementCpf} / ${manquantes.length} montants disponibles`, eurosCentimes(totalManquantes.reglementCpfCentimes), "", "", ""],
     [50, 48, 36, 44, 38, 36, 144], [3]);
   const referenceManquantes = String(numeroSection).padStart(2, "0");
+  // Indices par date et montant entre les deux listes « non retrouvées » : affichage seul, aucun constat modifié.
+  const liens = annexes ? rapprocherCpfCrmParDateMontant(manquantes, annexes.cdcAbsentes.lignes) : null;
+  const nbLiens = liens ? compterLiensCpfCrm(liens) : null;
+  section("Factures CPF et factures CRM qui semblent aller ensemble",
+    liens ? `Essai de rapprochement, par date et montant uniquement, entre les factures CPF non retrouvées dans le CRM (section précédente) et les factures Caisse des Dépôts du CRM non retrouvées dans l’export CPF. Probable : une seule facture de chaque côté à cette date et ce montant. Possible : plusieurs factures identiques le même jour, le groupe va ensemble sans savoir laquelle avec laquelle. À vérifier : même montant, dates différentes (10 jours d’écart au plus). Ce sont des indices, pas des preuves : l’export CPF ne nomme pas l’élève, et aucun constat ni montant du document n’est modifié.${nbLiens ? ` Résultat : ${nbLiens["Probable"]} probable(s), ${nbLiens["Possible"]} possible(s), ${nbLiens["À vérifier"]} à vérifier, ${nbLiens["Sans correspondance"]} sans correspondance.` : ""}`
+      : "Factures CRM non lues : aucun rapprochement n’est tenté.",
+    ["Lien", "Pourquoi", "CRM — N° facture", "CRM — Date", "CRM — Élève", "CRM — Montant TTC", "CPF — N° facture", "CPF — N° dossier", "CPF — Date d’émission", "CPF — Montant règlement"],
+    liens?.length ? liens.map((l) => [l.niveau, l.raison, l.crm?.numeroFacture ?? "—", l.crm?.dateFacture ?? "—", l.crm?.eleve ?? "—", l.crm ? eurosCentimes(l.crm.factureCentimes) : "—",
+      l.cpf?.numeroCpf ?? "—", l.cpf?.dossierCpf ?? "—", l.cpf?.dateCpf ?? "—", l.cpf ? euroPdf(l.cpf.reglementCpf) : "—"])
+      : [[liens ? "Aucune facture à rapprocher" : "Non lu", "", "", "", "", "", "", "", "", ""]],
+    ["", "", "", "", "", "", "", "", "", ""],
+    [44, 90, 36, 26, 46, 32, 40, 36, 28, 32], [5, 9]);
   const recap = [...recapitulatifTotauxCpf(lignes, annexes), {
     libelle: `${referenceManquantes} · Factures CPF non retrouvées dans le CRM — Règlement CPF`,
     nombre: `${manquantes.length} factures ; ${totalManquantes.nbReglementCpf} montants disponibles`,
