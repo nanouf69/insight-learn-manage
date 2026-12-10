@@ -169,7 +169,7 @@ export function recapitulatifTotauxCpf(lignes: FactureCpfControlee[], annexes: A
   const virements = annexes.virementsNonRattaches;
   resultat.push(
     {
-      libelle: "02 · Paiements hors CPF enregistrés dans le CRM",
+      libelle: "02 · Paiements hors CPF enregistrés dans le CRM (il doit y avoir des erreurs)",
       nombre: hors ? `${hors.lignes.length} paiement${hors.lignes.length > 1 ? "s" : ""}` : "Non lu",
       montantCentimes: hors ? hors.totalCentimes : null,
       montantIndisponible: "Non calculable",
@@ -178,13 +178,13 @@ export function recapitulatifTotauxCpf(lignes: FactureCpfControlee[], annexes: A
         : "Paiements CRM non lus : aucun montant ni aucune absence de paiement n’est supposé.",
     },
     {
-      libelle: "03 · Factures Caisse des Dépôts absentes du CPF — Facturé TTC",
+      libelle: "03 · Factures Caisse des Dépôts absentes du CPF — Facturé TTC (normalement, factures à ne pas prendre en compte)",
       nombre: `${abs.lignes.length} facture${abs.lignes.length > 1 ? "s" : ""}`,
       montantCentimes: abs.totalCentimes,
       explication: `Total TTC des factures CRM adressées à la Caisse des Dépôts dont le numéro n’apparaît pas dans les FACTURE de l’export CPF (${periodes}), indépendamment des filtres du tableau 01.`,
     },
     {
-      libelle: "03 · Factures Caisse des Dépôts absentes du CPF — Réglé CRM",
+      libelle: "03 · Factures Caisse des Dépôts absentes du CPF — Réglé CRM (normalement, factures à ne pas prendre en compte)",
       nombre: `${abs.lignes.length} facture${abs.lignes.length > 1 ? "s" : ""}`,
       montantCentimes: abs.totalRegleCentimes,
       montantIndisponible: "Non lu",
