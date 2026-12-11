@@ -71,13 +71,28 @@ export function heuresSessionPourApprenant(s: SessionHeuresSource & { heures_tot
   return heuresSessionAffichees(s);
 }
 
+/**
+ * Lecture seule : session théorique d'une ancienne formation portée par le même dossier.
+ * Limité au parcours TA : une session déclarée pour d'autres filières uniquement
+ * (ni TA ni TAXI) n'appartient pas à la passerelle ; ses signatures restent conservées,
+ * elles ne sont simplement pas comptées dans les heures de la passerelle.
+ */
+export function sessionAutreFormation(s: SessionHeuresSource | null | undefined, filiere?: string | null): boolean {
+  if (String(filiere ?? "").toLowerCase() !== "ta" || !s || isPratiqueType(s.type_session)) return false;
+  const nom = (s.nom || "").toLowerCase();
+  const types = (s.types_apprenant || []).map((t) => String(t).toUpperCase());
+  if (types.includes("TA") || types.includes("TAXI") || /taxi|\bta\b/.test(nom)) return false;
+  // Filière inconnue = on ne retire rien.
+  return types.some((t) => t === "VTC" || t === "VA") || /vtc|\bva\b/.test(nom);
+}
+
 /** Read-only denominator: overlapping shared-track enrollments are one training period. */
 export function heuresTheorieInscrites(inscriptions: any[], filiere?: string | null): number {
   const sessionsVues = new Set<string>();
   const periodes: { debut: string; fin: string; heures: number; partagee: boolean }[] = [];
   for (const row of inscriptions) {
     const s = row.sessions;
-    if (!s || row.liste_attente === true || row.emargements_exclus === true || /annul/i.test(String(s.statut ?? "")) || !/theorique/i.test(s.type_session ?? "")) continue;
+    if (!s || row.liste_attente === true || row.emargements_exclus === true || /annul/i.test(String(s.statut ?? "")) || !/theorique/i.test(s.type_session ?? "") || sessionAutreFormation(s, filiere)) continue;
     const id = s.id ?? row.session_id;
     if (id && sessionsVues.has(id)) continue;
     if (id) sessionsVues.add(id);

@@ -2,7 +2,7 @@ import { estSignatureVideConnue } from "@/lib/preuveSignatureEmargement";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/supabase/fetch-all-rows";
-import { heuresSessionPourApprenant, heuresTheorieInscrites } from "@/lib/sessionHeures";
+import { heuresSessionPourApprenant, heuresTheorieInscrites, sessionAutreFormation } from "@/lib/sessionHeures";
 import { isPratiqueType } from "@/lib/sessionTypes";
 import { daySlotsDepuisConfigs, resolvePratiqueSlotParts, normalizePratiqueType, normalizePratiqueCreneau } from "@/lib/pratiqueSlots";
 import { planningCreneaux, marquerFiliereRows } from "@/lib/signaturesManquantes";
@@ -37,9 +37,12 @@ export function calculerTauxPresenceHeures(emargements: any[], inscriptions: any
   const vus = new Set<string>();
   const signes: JourPresence[] = [];
   const signesExacts: IntervallePresence[] = [];
-  const prevusExacts = inscriptions.flatMap(row => creneauxSessionInscrite(row, filiere ?? 'VTC').map(slot => ({...slot,categorie:'theorie'})));
+  const prevusExacts = inscriptions.filter(row => !sessionAutreFormation(row.sessions, filiere)).flatMap(row => creneauxSessionInscrite(row, filiere ?? 'VTC').map(slot => ({...slot,categorie:'theorie'})));
   const autorises = new Set<string>();
   const pratiquesVues = new Set<string>();
+  // Deux fiches de session pour la même journée pratique = une seule journée prévue.
+  const pratiquePrevueParDate = new Map<string, number>();
+  const autresFormations: string[] = [];
   const { parDate } = planningCreneaux(inscriptions, reservations, configs);
   const daySlots = daySlotsDepuisConfigs([...parDate.keys()], configs);
   for (const row of inscriptions) {
@@ -47,13 +50,18 @@ export function calculerTauxPresenceHeures(emargements: any[], inscriptions: any
     if (!s || row.liste_attente === true || row.emargements_exclus === true || /annul/i.test(String(s.statut ?? ""))) continue;
     const pratique = isPratiqueType(s.type_session);
     if (!pratique && !/theorique/i.test(s.type_session ?? "")) continue;
+    // Ancienne formation sur le même dossier : signatures conservées, non comptées ici.
+    if (sessionAutreFormation(s, filiere)) { if (s.nom && !autresFormations.includes(s.nom)) autresFormations.push(s.nom); continue; }
     const cible = pratique ? res.pratique : res.session;
     const sessionId = String(s.id ?? row.session_id ?? row.id ?? '');
     // FC (9h–12h / 13h–17h) : la durée vient des horaires réels du créneau, jamais du forfait 3 h de l'après-midi.
     const sessionFc = !pratique && /continue|\bfc\b/i.test(String(s.nom ?? ''));
     if (pratique && (!appliquerLotVtc || !pratiquesVues.has(sessionId))) {
       pratiquesVues.add(sessionId);
-      cible.prevues += heuresSessionPourApprenant(s, filiere) ?? 0;
+      const jour = d10(s.date_debut) || sessionId;
+      const heures = heuresSessionPourApprenant(s, filiere) ?? 0;
+      const deja = pratiquePrevueParDate.get(jour) ?? 0;
+      if (heures > deja) { cible.prevues += heures - deja; pratiquePrevueParDate.set(jour, heures); }
     }
     const debut = [d10(s.date_debut), d10(row.date_debut)].filter(Boolean).sort().at(-1) ?? "";
     const fin = [d10(s.date_fin || s.date_debut), d10(row.date_fin_personnalisee || row.date_fin)].filter(Boolean).sort()[0] ?? "";
@@ -128,7 +136,7 @@ export function calculerTauxPresenceHeures(emargements: any[], inscriptions: any
     res.session.faites = Math.min(res.session.prevues,res.session.faites);
     res.pratique.faites = Math.min(res.pratique.prevues,res.pratique.faites);
   }
-  return { ...res, admin, signees, manuelles: union.manuellesMinutes/60 };
+  return { ...res, admin, signees, manuelles: union.manuellesMinutes/60, autresFormations };
 }
 
 /** Chargeur partage avec la fiche apprenant ; aucune regle de calcul n'est dupliquee. */
@@ -219,6 +227,7 @@ export function TauxPresenceSessionsCard({ apprenantId, filiere }: { apprenantId
           </div>
         );
       })}
+      {!!data?.autresFormations.length && <p role="status" className="text-sm text-muted-foreground sm:col-span-2">Ancienne formation non comptée dans ces heures (signatures conservées) : {data.autresFormations.join(" · ")}</p>}
       {!!data?.admin.revue.length && <p role="status" className="text-sm text-muted-foreground">Présences administratives à vérifier : chevauchement ou créneau non précisé, sans double comptage.</p>}
     </div>
   );

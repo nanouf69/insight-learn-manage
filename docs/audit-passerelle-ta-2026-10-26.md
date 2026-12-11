@@ -1,0 +1,28 @@
+# Audit session passerelle TA du 26/10/2026 — 11/12/2026
+
+Lecture seule sur les données ; correction de calcul uniquement (aucune signature, inscription, fiche ni déclaration EDOF modifiée). Non publié.
+
+## Causes
+1. Journée pratique du 11/12/2026 enregistrée sous deux fiches de session (« Formation pratique TAXI - 11/12/2026 » et « Formation pratique TAXI - Ven 11 déc ») : chaque élève inscrit aux deux → 12 h prévues au lieu de 6 h (6/12 = 50 %).
+2. PNDUKYAN : même dossier que son ancienne formation VTC (session « VTC cours du soir - 11 au 24 mai 2026 », examen du 26/05/2026) → +40 h prévues et +20 h signées (10 signatures du soir, apposées les 17/11 et 11/12/2026). Total affiché 56/82 h.
+3. PNDUKYAN : dates de la fiche restées au 12–25/01/2026 → fiche traitée comme un ancien dossier (affichage e-learning, activités de mars à mai). NON CORRIGÉ : modification de fiche soumise à accord.
+
+## Correction (calcul)
+- Pratique prévue comptée une fois par date (toutes filières).
+- TA : session théorique déclarée pour d'autres filières (ni TA ni TAXI) non comptée ; mention affichée, signatures conservées.
+
+## Résultats (calcul de l'application sur les données réelles, lecture seule)
+| Élève | Avant | Après |
+|---|---|---|
+| PNDUKYAN | théorie 50/70, pratique 6/12, total 56/82 = 68,3 % | 30/30, 6/6, 36/36 = 100 % |
+| DAKHLAOUI | 30/30, 6/12, 36/42 = 85,7 % | 30/30, 6/6, 36/36 = 100 % |
+| BEN ALI | 30/30, 6/12, 36/42 = 85,7 % | 30/30, 6/6, 36/36 = 100 % |
+| EL HAJI (dossier 793e…) | aucune théorie inscrite, 6/12 = 50 % | aucune théorie inscrite, 6/6 = 100 % |
+| EL HAJI (dossier d0f7…) | 0/30 | 0/30 (inchangé) |
+
+EL HAJI : non inscrit à la session du 26/10 ; deux dossiers ; inscription théorie (session du 7 au 28/09/2026) sur le dossier d0f7 sans signature ; 17 signatures de septembre masquées et pratique signée sur le dossier 793e (EDOF validé le 12/11). Rien modifié : décision du dirigeant.
+
+## Tests
+- `src/test/presence-ta-passerelle.test.ts` (5 tests fictifs) PASS ; 67 tests existants présence/heures/signatures PASS.
+- Autres élèves : NON PROUVÉ par recalcul individuel ; 55 élèves ont une journée pratique en double (leur dénominateur ne peut que baisser), 1 seul TA (PNDUKYAN) a une session d'une autre filière.
+- Compteurs de signatures attendues et droits de signature des anciens créneaux : inchangés.
