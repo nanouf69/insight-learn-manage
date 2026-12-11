@@ -149,11 +149,12 @@ class Contrat(unittest.TestCase):
         self.assertIn('"copie_depuis_autre_fiche": true', sql(f"SELECT prerequis_signer_document('{a}', 'analyse-besoin', '{SIG}', 300, 100)"))
         self.assertEqual(sql(f"SELECT donnees::text FROM apprenant_documents_completes WHERE apprenant_id='{ancien}'"), '{"_status": "completed", "reponse": "x"}')
         self.assertEqual(sql(f"SELECT donnees->>'reponse' FROM apprenant_documents_completes WHERE apprenant_id='{a}'"), 'x')
-    def test_13_toutes_ecritures_directes_refusees_avant_completude(self):
+    def test_13_ecritures_jamais_bloquees_meme_sans_document(self):
+        # Décision du 11/12/2026 (0363) : documents manquants = signalement seul, aucune écriture refusée.
         sql("UPDATE parcours_prerequis_config SET actif=true"); a = nouveau(U1, 'vtc')
-        for table in TABLES:
-            with self.assertRaisesRegex(RuntimeError, 'P0581', msg=table): sql(f"INSERT INTO {table}(apprenant_id) VALUES ('{a}')", U1)
-        self.assertEqual(sql(f"SELECT prerequis_cours_autorise('{a}')", U1), 'f')
+        for table in TABLES: sql(f"INSERT INTO {table}(apprenant_id) VALUES ('{a}')", U1)
+        self.assertEqual(sql(f"SELECT prerequis_cours_autorise('{a}')", U1), 't')
+        self.assertIn('"debloque": false', etat(a, U1))
         completer(a)
         for table in TABLES: sql(f"INSERT INTO {table}(apprenant_id) VALUES ('{a}')", U1)
         self.assertEqual(sql(f"SELECT prerequis_cours_autorise('{a}')", U1), 't')
@@ -166,16 +167,14 @@ class Contrat(unittest.TestCase):
             sql(f"INSERT INTO {table}(apprenant_id) VALUES ('{a}')", ADM)
             sql(f"INSERT INTO {table}(apprenant_id) VALUES ('{a}')")
         self.assertEqual(sql("SELECT count(*) FROM apprenant_module_completion"), '3')
-    def test_15_rpc_submit_quiz_attempt_direct_refuse_puis_accepte(self):
+    def test_15_rpc_submit_quiz_attempt_jamais_refuse(self):
         sql("UPDATE parcours_prerequis_config SET actif=true"); a = nouveau(U1, 'vtc')
         args = f"'{a}','module_2_exo_1','quiz','{{\"1-q1\":[\"A\"]}}'::jsonb"
-        with self.assertRaisesRegex(RuntimeError, 'P0581'): sql(f"SELECT submit_quiz_attempt({args})", U1)
-        self.assertEqual(sql("SELECT count(*) FROM reponses_apprenants"), '0')
-        completer(a); sql(f"SELECT submit_quiz_attempt({args})", U1)
+        sql(f"SELECT submit_quiz_attempt({args})", U1)
         self.assertEqual(sql("SELECT status FROM reponses_apprenants"), 'submitted')
-    def test_16_lecture_contenu_api_refusee_puis_debloquee(self):
+    def test_16_lecture_contenu_jamais_refusee(self):
         sql("UPDATE parcours_prerequis_config SET actif=true"); a = nouveau(U1, 'vtc')
-        self.assertEqual(sql("SET ROLE authenticated; SELECT count(*) FROM module_editor_state; RESET ROLE", U1), '0')
+        self.assertEqual(sql("SET ROLE authenticated; SELECT count(*) FROM module_editor_state; RESET ROLE", U1), '1')
         completer(a)
         self.assertEqual(sql("SET ROLE authenticated; SELECT count(*) FROM module_editor_state; RESET ROLE", U1), '1')
     def test_17_jpeg_historique_meme_document_et_empreinte(self):
@@ -186,9 +185,9 @@ class Contrat(unittest.TestCase):
         self.assertIn('"debloque": true', etat(a, U1))
         self.assertEqual(sql("SELECT count(*) FROM prerequis_signatures_verifiees"), '4')
         self.assertEqual(sql(f"SELECT count(*) FROM apprenant_documents_completes WHERE apprenant_id='{a}'"), '0')
-    def test_18_service_de_sauvegarde_verifie_le_verrou(self):
+    def test_18_service_de_sauvegarde_jamais_verrouille(self):
         sql("UPDATE parcours_prerequis_config SET actif=true"); a = nouveau(U1, 'vtc')
-        self.assertEqual(sql(f"SET ROLE service_role; SELECT prerequis_cours_autorise('{a}'); RESET ROLE"), 'f')
+        self.assertEqual(sql(f"SET ROLE service_role; SELECT prerequis_cours_autorise('{a}'); RESET ROLE"), 't')
         completer(a)
         self.assertEqual(sql(f"SET ROLE service_role; SELECT prerequis_cours_autorise('{a}'); RESET ROLE"), 't')
     def test_19_meme_image_refusee_sur_deux_documents(self):
@@ -203,7 +202,7 @@ class Contrat(unittest.TestCase):
         sql("UPDATE parcours_prerequis_config SET actif=true")
         for type_ in ('ta','va','ta-e','va-e'):
             a = nouveau(U1, type_, email=f'{type_}@example.invalid')
-            self.assertIn('"debloque": false', etat(a, U1)); self.assertEqual(sql(f"SELECT prerequis_cours_autorise('{a}')", U1), 'f')
+            self.assertIn('"debloque": false', etat(a, U1)); self.assertEqual(sql(f"SELECT prerequis_cours_autorise('{a}')", U1), 't')
             completer(a)
             if type_.endswith('-e'):
                 doc(a, 'dossier-bienvenue', bienvenue()); sql(f"SELECT prerequis_attester_signature(id, signature_document_extraite(donnees),300,100) FROM apprenant_documents_completes WHERE apprenant_id='{a}' AND type_document='dossier-bienvenue'")
@@ -220,6 +219,10 @@ def main():
         for f in fichiers:
             r = subprocess.run(AS_USER + ['psql', '-h', TEMP, '-p', PORT, '-U', 'lovable', '-d', 't', '-v', 'ON_ERROR_STOP=1', '-q', '-f', f], capture_output=True, text=True, env=ENV)
             if r.returncode: raise SystemExit(f + ': ' + r.stderr)
+        # 0363 : seule la partie « prérequis non bloquants » concerne ce contrat (le registre de suivi a son propre contrat).
+        partie = (ROOT / 'drizzle/migrations/0363_suivi_pedagogique_exercice_prerequis_non_bloquant.sql').read_text().split('-- 2. Registre')[0]
+        r = subprocess.run(AS_USER + ['psql', '-h', TEMP, '-p', PORT, '-U', 'lovable', '-d', 't', '-v', 'ON_ERROR_STOP=1', '-q', '-c', partie], capture_output=True, text=True, env=ENV)
+        if r.returncode: raise SystemExit('0363: ' + r.stderr)
         if not unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(Contrat)).wasSuccessful(): raise SystemExit(1)
     finally:
         subprocess.run(AS_USER + ['pg_ctl', '-D', DATA, '-m', 'immediate', 'stop'], stdout=subprocess.DEVNULL, env=ENV)

@@ -6,6 +6,7 @@ import { MessageCircle, Send, X, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
+import { EVENEMENT_OUVRIR_CHAT } from "@/lib/suiviPedagogique";
 
 interface Question {
   id: string;
@@ -47,6 +48,13 @@ export const ApprenantChatWidget = ({ apprenantId, apprenantNom }: Props) => {
       .subscribe();
     return () => { supabase.removeChannel(ch); };
   }, [apprenantId]);
+
+  // Ouverture demandée par un message de suivi (« Poser une question au formateur »).
+  useEffect(() => {
+    const ouvrir = () => setOpen(true);
+    window.addEventListener(EVENEMENT_OUVRIR_CHAT, ouvrir);
+    return () => window.removeEventListener(EVENEMENT_OUVRIR_CHAT, ouvrir);
+  }, []);
 
   useEffect(() => {
     if (open && unread > 0) {

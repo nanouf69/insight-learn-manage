@@ -217,6 +217,7 @@ import {
 } from "./shared-exercise-overrides";
 import { resolveOverrideConflict, buildAdminEditJournalMap } from "@/components/fournisseurs/quiz-editor-utils";
 import { exoIdDepuisArchive, type PassageFige } from "./passagesFiges";
+import { signalerRepriseTerminee } from "@/lib/suiviPedagogiqueLecture";
 import { questionSelonProvenance, faussesSelonCorrigeActuel, resoudrePerimetreCopieInitiale, MESSAGE_CORRIGE_NON_VERIFIABLE } from "@/lib/revisionCorrigeActuel";
 import { lirePerimetresServeur, MESSAGE_PERIMETRE_NON_VERIFIABLE, type PerimetreServeur } from "@/lib/perimetreInstantaneServeur";
 import { BilanFutureExam, lireRouteBilanFuture } from "./BilanFutureExam";
@@ -9899,6 +9900,15 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
                           const repRev: Record<string, string | string[]> = {};
                           Object.entries(selectedAnswers).forEach(([k, v]) => { if (k.startsWith(`${exo.id}-`)) repRev[k] = v; });
                           setRevisionsTerminees((prev) => ({ ...prev, [exo.id]: repRev }));
+                          // Suivi pédagogique : décompte des questions corrigées (informatif, jamais bloquant, aucune note modifiée).
+                          try {
+                            const aRefaire = revisionEffective(exo.id, questionsSafe);
+                            if (apprenantId && aRefaire && aRefaire.size > 0) {
+                              const refaites = questionsSafe.filter((q: any) => aRefaire.has(String(q.id)) && !isQuestionQrc(q));
+                              const corrigees = refaites.filter((q: any) => isAnswerCorrect(selectedAnswers[`${exo.id}-${q.id}`], q)).length;
+                              signalerRepriseTerminee({ apprenantId, exerciceId: buildExerciceId(module.id, exo.id), corrigees, fausses: refaites.length });
+                            }
+                          } catch { /* jamais bloquant */ }
                           setRepriseEnAttente((prev) => { const n = { ...prev }; delete n[exo.id]; return n; });
                         }
                         const revisionsRestantes = { ...revisionQuestionsFor };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coursVerrouilles, masquerFormulairesIntroduction, sansFormulairesAdministratifs, type EtatPrerequis } from '@/lib/prerequisAdministratifs';
+import { coursVerrouilles, documentsASignaler, masquerFormulairesIntroduction, sansFormulairesAdministratifs, type EtatPrerequis } from '@/lib/prerequisAdministratifs';
 import { blocPrerequisMail, modaliteParcours } from '../../supabase/functions/_shared/prerequisMail';
 
 const etat = (concerne: boolean, debloque: boolean): EtatPrerequis => ({ version: 'v', modalite: 'presentiel', concerne, debloque, documents: [] });
@@ -8,12 +8,18 @@ describe('prérequis administratifs — nouveaux comptes seulement', () => {
     expect(coursVerrouilles(null, undefined, true)).toBe(false);
     expect(masquerFormulairesIntroduction(null, etat(true, false))).toBe(false);
   });
-  it('nouveau compte : bloqué tant que le serveur n’a pas confirmé, ou en cas d’erreur de lecture', () => {
-    expect(coursVerrouilles('v', undefined, false)).toBe(true);
-    expect(coursVerrouilles('v', undefined, true)).toBe(true);
-    expect(coursVerrouilles('v', etat(true, false), false)).toBe(true);
+  it('nouveau compte : JAMAIS bloqué (document manquant, signature manquante ou erreur de lecture) — signalement seul', () => {
+    expect(coursVerrouilles('v', undefined, false)).toBe(false);
+    expect(coursVerrouilles('v', undefined, true)).toBe(false);
+    expect(coursVerrouilles('v', etat(true, false), false)).toBe(false);
     expect(coursVerrouilles('v', etat(true, true), false)).toBe(false);
-    expect(coursVerrouilles('v', etat(false, true), false)).toBe(false);
+    const manquants: EtatPrerequis = { ...etat(true, false), documents: [
+      { type: 'analyse-besoin', complet: false, a_signer: true, source_apprenant_id: null, autre_fiche: false },
+      { type: 'test-competences', complet: true, source_apprenant_id: null, autre_fiche: false }] };
+    expect(documentsASignaler('v', manquants).map((d) => d.type)).toEqual(['analyse-besoin']);
+    expect(documentsASignaler(null, manquants)).toEqual([]);
+    expect(documentsASignaler('v', undefined)).toEqual([]);
+    expect(documentsASignaler('v', { ...manquants, concerne: false })).toEqual([]);
   });
   it('formulaires retirés de l’Introduction seulement pour un nouveau compte concerné', () => {
     expect(masquerFormulairesIntroduction('v', etat(true, true))).toBe(true);

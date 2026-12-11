@@ -16,9 +16,9 @@ export function blocPrerequisMail(a: { parcours_version?: string | null; type_ap
   const docs = ['Test de compétences avant formation', 'Analyse du besoin – Fiche client', 'Questionnaire Projet professionnel', 'CGV et règlement intérieur'];
   if (m === 'elearning') docs.push('Dossier de bienvenue complet et signé (toutes les cases cochées)');
   return `<div style="background:#fef2f2;border:1px solid #fca5a5;border-radius:8px;padding:16px;margin:16px 0;">
-  <p style="margin:0 0 8px;font-weight:bold;color:#991b1b;">📋 Avant d'accéder à vos cours</p>
-  <p style="margin:0 0 8px;">Dès votre première connexion, complétez et signez ces documents obligatoires :</p>
+  <p style="margin:0 0 8px;font-weight:bold;color:#991b1b;">📋 Documents à compléter</p>
+  <p style="margin:0 0 8px;">Dès votre première connexion, merci de compléter et signer ces documents :</p>
   <ul style="margin:0 0 8px;padding-left:20px;">${docs.map((d) => `<li>${d}</li>`).join('')}</ul>
-  <p style="margin:0;">Les documents déjà remplis (par exemple via un lien reçu par e-mail) sont reconnus automatiquement : seuls les manquants vous seront demandés. Vos cours s'ouvrent dès que tout est reçu.</p>
+  <p style="margin:0;">Les documents déjà remplis (par exemple via un lien reçu par e-mail) sont reconnus automatiquement : seuls les manquants vous seront signalés. Ils ne bloquent pas l'accès à vos cours.</p>
 </div>`;
 }

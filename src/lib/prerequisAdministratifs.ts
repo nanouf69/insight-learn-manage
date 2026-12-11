@@ -24,11 +24,17 @@ export async function lireEtatPrerequis(apprenantId: string): Promise<EtatPrereq
   return data as unknown as EtatPrerequis;
 }
 
-/** Gate decision: only a server answer can unlock; a concerned account with a read error stays locked (no client bypass). */
-export function coursVerrouilles(parcoursVersion: string | null | undefined, etat: EtatPrerequis | undefined, erreur: boolean): boolean {
-  if (!parcoursVersion) return false;
-  if (erreur || !etat) return true;
-  return etat.concerne && !etat.debloque;
+/**
+ * Décision du dirigeant (11/12/2026) : un document ou une signature manquante ne ferme JAMAIS l'accès
+ * (compte, cours, bilans, examens). Cette fonction reste pour les appels existants et répond toujours « non verrouillé ».
+ */
+export function coursVerrouilles(_parcoursVersion?: string | null, _etat?: EtatPrerequis, _erreur?: boolean): boolean {
+  return false;
+}
+/** Signalement seul : documents encore à compléter ou à signer d'un nouveau compte concerné ; lecture impossible = rien à afficher. */
+export function documentsASignaler(parcoursVersion: string | null | undefined, etat: EtatPrerequis | undefined): EtatPrerequis["documents"] {
+  if (!parcoursVersion || !etat?.concerne) return [];
+  return (etat.documents ?? []).filter((d) => !d.complet);
 }
 /** Hide the 4 admin forms from the Introduction only for concerned new-version accounts. */
 export const masquerFormulairesIntroduction = (parcoursVersion: string | null | undefined, etat: EtatPrerequis | undefined) =>

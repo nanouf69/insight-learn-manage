@@ -7,7 +7,8 @@ import { useState, useEffect, useCallback, memo, useRef, useMemo } from "react";
 import { useNavigate, Navigate, useLocation } from "react-router-dom";
 import MonDossierFormation from "@/components/cours-en-ligne/MonDossierFormation";
 import PrerequisAdministratifs from "@/components/cours-en-ligne/PrerequisAdministratifs";
-import { lireEtatPrerequis, coursVerrouilles, masquerFormulairesIntroduction, EVENEMENT_PREREQUIS, verifierSignaturesPrerequis } from "@/lib/prerequisAdministratifs";
+import { lireEtatPrerequis, documentsASignaler, masquerFormulairesIntroduction, EVENEMENT_PREREQUIS, verifierSignaturesPrerequis, LIBELLES_PREREQUIS } from "@/lib/prerequisAdministratifs";
+import MessagesSuiviPedagogique from "@/components/cours-en-ligne/MessagesSuiviPedagogique";
 import { ChangementMotDePasseObligatoire } from "@/components/cours-en-ligne/ChangementMotDePasseObligatoire";
 import { isElearningType } from "@/lib/dossierFormation";
 import { chargerDernierModulePedagogique, contourModulePedagogique } from '@/lib/dernierModulePedagogique';
@@ -1043,7 +1044,9 @@ const CoursPublic = ({ embedded, apprenantOverride }: CoursPublicProps) => {
     window.addEventListener(EVENEMENT_PREREQUIS, r);
     return () => window.removeEventListener(EVENEMENT_PREREQUIS, r);
   }, [prerequisQuery.refetch]);
-  const coursBloquesPrerequis = coursVerrouilles(parcoursVersion, prerequisQuery.data, prerequisQuery.isError);
+  // Signalement seul (11/12/2026) : les documents manquants ne ferment jamais l'accès ; l'écran ne s'ouvre que sur demande de l'élève.
+  const documentsManquants = documentsASignaler(parcoursVersion, prerequisQuery.data);
+  const [documentsOuverts, setDocumentsOuverts] = useState(false);
 
   // Verrou central « Vue apprenant » armé DÈS LE RENDU (avant tout effet
   // enfant) : en aperçu admin/formateur, aucune écriture liée à l'élève
@@ -2024,11 +2027,11 @@ const CoursPublic = ({ embedded, apprenantOverride }: CoursPublicProps) => {
     />
   ) : null;
 
-  // Nouveaux comptes : aucun module (ni lien direct) tant que les documents obligatoires ne sont pas confirmés par le serveur.
-  if (apprenant?.id && coursBloquesPrerequis) {
+  // Documents à compléter : écran ouvert uniquement à la demande, avec retour permanent aux cours.
+  if (apprenant?.id && documentsOuverts) {
     return (
       <PrerequisAdministratifs etat={prerequisQuery.data} erreur={prerequisQuery.isError} chargement={prerequisQuery.isLoading || prerequisQuery.isFetching}
-        onRafraichir={() => { void prerequisQuery.refetch(); }} apprenantId={apprenant.id} apprenantType={apprenant.type_apprenant || null} apprenantInfo={apprenantInfoForModule} />
+        onRafraichir={() => { void prerequisQuery.refetch(); }} apprenantId={apprenant.id} apprenantType={apprenant.type_apprenant || null} apprenantInfo={apprenantInfoForModule} onFermer={() => setDocumentsOuverts(false)} />
     );
   }
 
@@ -2601,6 +2604,18 @@ const CoursPublic = ({ embedded, apprenantOverride }: CoursPublicProps) => {
             {isStudentSession && (
               <ChangementMotDePasseObligatoire surTableauDeBord={!selectedModule} apercu={!!embedded} />
             )}
+
+            {/* Documents manquants : simple signalement, jamais un blocage */}
+            {isStudentSession && !selectedModule && documentsManquants.length > 0 && (
+              <div role="status" data-testid="documents-a-signaler" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+                <p className="font-semibold">Documents à compléter ou à signer</p>
+                <p className="mt-1">{documentsManquants.map((d) => LIBELLES_PREREQUIS[d.type]).join(" · ")}. Vos cours restent accessibles.</p>
+                <Button size="sm" variant="outline" className="mt-2" onClick={() => setDocumentsOuverts(true)}>Compléter mes documents</Button>
+              </div>
+            )}
+
+            {/* Suivi pédagogique : message automatique après 2 échecs sur le même exercice (plateforme seulement) */}
+            {isStudentSession && !selectedModule && apprenant?.id && <MessagesSuiviPedagogique apprenantId={apprenant.id} />}
 
             {/* E-learning : « Mon dossier de formation » remplace « Modules à réviser » */}
             {apprenant?.id && isElearningType(apprenant?.type_apprenant) && (

@@ -2,7 +2,9 @@ import jsPDF from 'jspdf';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import logoImage from '@/assets/logo-ftransport.png';
-import { SEUIL_ECHEC_QUIZ_POURCENT, libelleContact, texteScore, type ModuleRemediation } from '@/lib/remediationModules';
+import { NB_ECHECS_ALERTE, SEUIL_ECHEC_QUIZ_POURCENT, libelleContact, texteReprise, texteScore, type ModuleRemediation } from '@/lib/remediationModules';
+import { LIBELLE_MESSAGE_AUTO, texteScoreSuivi } from '@/lib/suiviPedagogique';
+import { formaterReponse, reponseRenseignee, sectionsProjetProfessionnel } from './libellesFormulairesPedagogiques';
 
 const COMPANY_INFO = {
   name: 'Ftransport',
@@ -208,33 +210,48 @@ function renderEvaluationAcquis(doc: jsPDF, donnees: any, y: number, margin: num
   return y;
 }
 
+/**
+ * Résumé du projet professionnel : mêmes questions (mot pour mot) et mêmes réponses en clair que le PDF du formulaire
+ * (libellesFormulairesPedagogiques). Lecture seule ; un titre de section n'est jamais séparé de sa première question.
+ */
 function renderProjetProfessionnel(doc: jsPDF, donnees: any, y: number, margin: number, pw: number): number {
-  const SECTIONS: { title: string; keys: string[] }[] = [
-    { title: 'INFORMATIONS GENERALES', keys: ['formType', 'dateEntretien', 'conseiller', 'lieuNaissance'] },
-    { title: 'SITUATION ACTUELLE', keys: ['statutActuel', 'metierActuel', 'anciennete', 'niveauFormation'] },
-    { title: 'PROJET PROFESSIONNEL', keys: ['motivations', 'dejaTransport', 'detailTransport', 'permis3ans', 'datePermis', 'modeExercice', 'plateformes', 'diffTaxiVtc', 'modeExerciceTaxi', 'demandeADS', 'zoneExercice', 'zoneAutre', 'activitesCompl', 'demarchesEntreprise', 'craintes'] },
-    { title: 'CONNAISSANCES PREALABLES', keys: ['commentConnu', 'consulteProgram', 'saitExamen', 'connaitZone', 'conduiteUrbaine', 'connaitSites'] },
-    { title: 'BESOINS SPECIFIQUES', keys: ['besoinsAdaptation', 'accesOrdinateur', 'precisionsBesoins'] },
-    { title: 'AVIS CONSEILLER', keys: ['coherenceProjet', 'niveauMotivation', 'observations'] },
-  ];
-
-  for (const section of SECTIONS) {
-    const filled = section.keys.filter(k => donnees[k] !== undefined && donnees[k] !== null && donnees[k] !== '');
-    if (filled.length === 0) continue;
-
-    y = ensureSpace(doc, y, 14);
+  const largeur = pw - margin * 2 - 14;
+  const bloc = (question: string, reponse: string) => {
+    doc.setFontSize(7.5);
+    doc.setFont('helvetica', 'bold');
+    const lq = doc.splitTextToSize(question, largeur) as string[];
+    doc.setFont('helvetica', 'normal');
+    const lr = doc.splitTextToSize(reponse, largeur - 4) as string[];
+    return { lq, lr, hauteur: lq.length * 3.8 + lr.length * 3.8 + 3 };
+  };
+  const ecrire = (b: { lq: string[]; lr: string[] }) => {
+    doc.setFontSize(7.5);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(80, 80, 80);
+    for (const l of b.lq) { doc.text(l, margin + 6, y); y += 3.8; }
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(30, 30, 30);
+    for (const l of b.lr) { y = ensureSpace(doc, y, 5); doc.text(l, margin + 10, y); y += 3.8; }
+    y += 3;
+  };
+  for (const section of sectionsProjetProfessionnel(donnees.formType)) {
+    const renseignees = section.questions.filter(q => reponseRenseignee(donnees[q.cle]));
+    if (renseignees.length === 0) continue;
+    const blocs = renseignees.map(q => bloc(q.question, formaterReponse(donnees[q.cle])));
+    // Titre + première question solidaires.
+    y = ensureSpace(doc, y, 12 + Math.min(blocs[0].hauteur, 60));
     doc.setFillColor(230, 240, 250);
     doc.rect(margin + 3, y - 3, pw - margin * 2 - 6, 8, 'F');
     doc.setFontSize(8);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(13, 37, 64);
-    doc.text(section.title, margin + 6, y + 2);
+    doc.text(section.titre, margin + 6, y + 2);
     y += 10;
-
-    for (const key of filled) {
-      y = renderField(doc, key, donnees[key], y, margin, pw);
-    }
-    y += 3;
+    blocs.forEach((b, i) => {
+      if (i > 0) y = ensureSpace(doc, y, Math.min(b.hauteur, 60));
+      ecrire(b);
+    });
+    y += 2;
   }
   return y;
 }
@@ -575,9 +592,9 @@ function renderDocContent(doc: jsPDF, docLabel: string, donnees: any, y: number,
 }
 
 // ===== Main export =====
-const jourPdf = (d?: string | null) => { try { return d ? format(new Date(d), 'dd/MM/yyyy HH:mm', { locale: fr }) : 'date non enregistree'; } catch (_) { return 'date non enregistree'; } };
+const jourPdf = (d?: string | null) => { try { return d ? format(new Date(d), "dd/MM/yyyy 'à' HH:mm", { locale: fr }) : 'date non enregistrée'; } catch (_) { return 'date non enregistrée'; } };
 
-/** Historique de remédiation par module. `null` = lecture impossible (jamais imprimé comme « aucun échec »). */
+/** Historique de remédiation et suivi pédagogique par exercice. `null` = lecture impossible (jamais imprimé comme « aucun échec »). */
 function renderRemediation(doc: jsPDF, remediation: ModuleRemediation[] | null, y: number, margin: number, pw: number): number {
   const largeur = pw - margin * 2;
   const ligne = (texte: string, opts: { bold?: boolean; rouge?: boolean; retrait?: number; taille?: number } = {}) => {
@@ -596,24 +613,28 @@ function renderRemediation(doc: jsPDF, remediation: ModuleRemediation[] | null, 
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(8);
   doc.setFont('helvetica', 'bold');
-  doc.text('HISTORIQUE DE REMEDIATION PAR MODULE', margin + 4, y + 5.5);
+  doc.text('HISTORIQUE DE REMÉDIATION - SUIVI PAR EXERCICE', margin + 4, y + 5.5);
   y += 13;
-  ligne(`Echec = quiz de module valide a moins de ${SEUIL_ECHEC_QUIZ_POURCENT} %. Resultats enregistres uniquement.`, { taille: 7 });
+  ligne(`Échec = résultat à moins de ${SEUIL_ECHEC_QUIZ_POURCENT} % (quiz validé, ou reprise « Refaire les fausses » restant sous ce seuil). Alerte après ${NB_ECHECS_ALERTE} échecs sur le même exercice. Résultats enregistrés uniquement.`, { taille: 7 });
   y += 1;
-  if (remediation === null) { ligne('Historique non lu au moment de la generation : presence ou absence d\'echec non etablie.', { bold: true, rouge: true }); return y + 4; }
-  if (remediation.length === 0) { ligne('Aucun echec enregistre sur les quiz de module.'); return y + 4; }
+  if (remediation === null) { ligne("Historique non lu au moment de la génération : présence ou absence d'échec non établie.", { bold: true, rouge: true }); return y + 4; }
+  if (remediation.length === 0) { ligne('Aucun échec enregistré sur les quiz de module.'); return y + 4; }
   for (const m of remediation) {
     y = ensureSpace(doc, y, 16);
-    ligne(`${m.nom} - ${m.echecs.length} echec${m.echecs.length > 1 ? 's' : ''}`, { bold: true, taille: 9 });
-    if (m.alerte) ligne(`Alerte formateur : ${m.echecs.length} echecs sur ce module, contact a effectuer.`, { bold: true, rouge: true, retrait: 3 });
+    ligne(`${m.nom} - ${m.echecs.length} échec${m.echecs.length > 1 ? 's' : ''}`, { bold: true, taille: 9 });
+    for (const x of m.exercices.filter(e => e.alerte)) ligne(`Alerte : ${x.nbEchecs} échecs sur l'exercice « ${x.titre} », non encore traitée.`, { bold: true, rouge: true, retrait: 3 });
     for (const e of m.echecs) {
       y = ensureSpace(doc, y, 20);
       ligne(e.titre, { bold: true, retrait: 3 });
-      ligne(`1. Echec : ${texteScore(e.echec)} le ${jourPdf(e.echec.date)}`, { retrait: 6, rouge: true });
-      ligne('2. Module a revoir', { retrait: 6 });
-      ligne(`3. Questions refaites : ${e.refaites ? `${e.refaites.nbReponses} reponse(s) enregistree(s) (${jourPdf(e.refaites.date)})` : 'aucune reprise enregistree'}`, { retrait: 6 });
-      ligne(`4. Nouveau resultat : ${e.nouveau ? `${texteScore(e.nouveau)} le ${jourPdf(e.nouveau.date)}` : e.refaites ? 'reprise non notee (entrainement libre), pas de nouvelle note enregistree' : 'en attente'}`, { retrait: 6 });
+      ligne(`1. Échec : ${texteScore(e.echec)} le ${jourPdf(e.echec.date)}`, { retrait: 6, rouge: true });
+      ligne('2. Module à revoir', { retrait: 6 });
+      ligne(`3. Questions refaites : ${e.repriseNotee ? `${e.repriseNotee.corrigees}/${e.repriseNotee.fausses} corrigées (${jourPdf(e.repriseNotee.date)})` : e.refaites ? `${e.refaites.nbReponses} réponse(s) enregistrée(s) (${jourPdf(e.refaites.date)})` : 'aucune reprise enregistrée'}`, { retrait: 6 });
+      ligne(`4. Nouveau résultat : ${e.nouveau ? `${texteScore(e.nouveau)} le ${jourPdf(e.nouveau.date)}` : e.repriseNotee ? `${texteReprise(e.repriseNotee).replace(/—/g, '-')} le ${jourPdf(e.repriseNotee.date)}` : e.refaites ? 'reprise non notée (entraînement libre), pas de nouvelle note enregistrée' : 'en attente'}`, { retrait: 6 });
       y += 1;
+    }
+    for (const x of m.exercices) {
+      for (const e of x.messages) ligne(`${LIBELLE_MESSAGE_AUTO} (automatique) : ${x.titre} - ${texteScoreSuivi(e.bonnes, e.total)} - le ${jourPdf(e.created_at)}`, { bold: true, retrait: 3 });
+      for (const e of x.traitements) ligne(`Vu, traité par ${e.auteur_nom || 'nom non enregistré'} : ${x.titre} - le ${jourPdf(e.created_at)}`, { bold: true, retrait: 3 });
     }
     for (const c of m.contacts) ligne(`Contact fait : ${libelleContact(c.type_contact)} le ${jourPdf(c.contact_le)}`, { bold: true, retrait: 3 });
     y += 3;

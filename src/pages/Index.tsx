@@ -43,6 +43,7 @@ import { PaiementsFcRevue } from "@/components/dashboard/PaiementsFcRevue";
 import { ConvocationsFcSimulation } from "@/components/dashboard/ConvocationsFcSimulation";
 import { PersonalFinancingTransfersTable } from "@/components/dashboard/PersonalFinancingTransfersTable";
 import { ApprenantQuestionsPanel } from "@/components/dashboard/ApprenantQuestionsPanel";
+import { SuiviPedagogiqueSemaine } from "@/components/dashboard/SuiviPedagogiqueSemaine";
 import { EmargementsManquants } from "@/components/dashboard/EmargementsManquants";
 import { PratiqueEdofEnAttente } from "@/components/dashboard/PratiqueEdofEnAttente";
 import { ApprenantsTauxComplets } from "@/components/dashboard/ApprenantsTauxComplets";
@@ -440,6 +441,9 @@ const Index = () => {
               </div>
 
             </div>
+
+            {/* Suivi pédagogique : apprenants en difficulté sur un exercice */}
+            <SuiviPedagogiqueSemaine onNavigateToApprenant={handleNavigateToApprenant} />
 
             {/* Questions des apprenants */}
             <ApprenantQuestionsPanel />

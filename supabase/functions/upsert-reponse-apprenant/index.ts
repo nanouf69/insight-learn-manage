@@ -127,23 +127,8 @@ Deno.serve(async (req) => {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    // Le rôle de service contourne la RLS : le verrou du nouveau parcours doit
-    // donc être vérifié explicitement AVANT tout accusé ou appel de persistance.
-    if (learner.parcours_version) {
-      const { data: autorise, error: verrouError } = await supabase.rpc("prerequis_cours_autorise", { p_apprenant: apprenant_id });
-      if (verrouError) {
-        traceSauvegarde(requestId, 'prerequis_lecture_refusee', 500, operation, verrouError.code);
-        return new Response(JSON.stringify({ error: "Vérification des prérequis impossible", code: "PREREQUIS_LECTURE", request_id: requestId }), {
-          status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      if (autorise !== true) {
-        traceSauvegarde(requestId, 'prerequis_incomplets', 403, operation, 'P0581');
-        return new Response(JSON.stringify({ error: "Documents administratifs obligatoires incomplets", code: "P0581", request_id: requestId }), {
-          status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-    }
+    // Décision du dirigeant (11/12/2026) : un document ou une signature manquante ne bloque jamais
+    // une sauvegarde (cours, bilans, examens). Les documents manquants sont seulement signalés à l'écran.
 
     // Ne jamais confirmer un lot partiellement journalisé : les événements sont
     // idempotents par event_id et le client retire seulement ceux réellement ACK.

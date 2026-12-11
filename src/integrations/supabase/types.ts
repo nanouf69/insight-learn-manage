@@ -11974,6 +11974,78 @@ export type Database = {
         }
         Relationships: []
       }
+      suivi_pedagogique_evenements: {
+        Row: {
+          apprenant_id: string
+          auteur: string | null
+          auteur_nom: string | null
+          automatique: boolean
+          bonnes: number | null
+          corrigees: number | null
+          created_at: string
+          echec_le: string | null
+          echec_ref: string | null
+          exercice_id: string
+          fausses: number | null
+          id: string
+          module_id: number
+          nb_echecs: number | null
+          source: string | null
+          tentative: number | null
+          total: number | null
+          type: string
+        }
+        ComputedFields: never
+        Insert: {
+          apprenant_id: string
+          auteur?: string | null
+          auteur_nom?: string | null
+          automatique?: boolean
+          bonnes?: number | null
+          corrigees?: number | null
+          created_at?: string
+          echec_le?: string | null
+          echec_ref?: string | null
+          exercice_id: string
+          fausses?: number | null
+          id?: string
+          module_id: number
+          nb_echecs?: number | null
+          source?: string | null
+          tentative?: number | null
+          total?: number | null
+          type: string
+        }
+        Update: {
+          apprenant_id?: string
+          auteur?: string | null
+          auteur_nom?: string | null
+          automatique?: boolean
+          bonnes?: number | null
+          corrigees?: number | null
+          created_at?: string
+          echec_le?: string | null
+          echec_ref?: string | null
+          exercice_id?: string
+          fausses?: number | null
+          id?: string
+          module_id?: number
+          nb_echecs?: number | null
+          source?: string | null
+          tentative?: number | null
+          total?: number | null
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suivi_pedagogique_evenements_apprenant_id_fkey"
+            columns: ["apprenant_id"]
+            isOneToOne: false
+            referencedRelation: "apprenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       taches: {
         Row: {
           created_at: string
@@ -14513,6 +14585,65 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      suivi_pedagogique_generer: {
+        Args: { p_apprenant: string }
+        Returns: number
+      }
+      suivi_pedagogique_marquer_vu: { Args: { p_items: Json }; Returns: number }
+      suivi_pedagogique_mes_messages: {
+        Args: { p_apprenant: string }
+        Returns: Json
+      }
+      suivi_pedagogique_norm: { Args: { v: Json }; Returns: Json }
+      suivi_pedagogique_reprise_terminee: {
+        Args: {
+          p_apprenant: string
+          p_corrigees: number
+          p_exercice_id: string
+          p_fausses: number
+        }
+        Returns: Json
+      }
+      suivi_pedagogique_resultats: {
+        Args: { p_apprenant: string }
+        Returns: {
+          apprenant_id: string
+          bonnes: number
+          corrigees: number
+          echec: boolean
+          exercice_id: string
+          fausses: number
+          module_id: number
+          rang_echec: number
+          ref: string
+          resultat_le: string
+          tentative: number
+          total: number
+        }[]
+      }
+      suivi_pedagogique_semaine: {
+        Args: { p_depuis: string }
+        Returns: {
+          apprenant_id: string
+          bonnes: number
+          corrigees: number
+          derniere_question: string
+          echec_le: string
+          exercice_id: string
+          fausses: number
+          message_auto_le: string
+          module_id: number
+          nb_echecs: number
+          nb_questions: number
+          nom: string
+          prenom: string
+          ref: string
+          tentative: number
+          total: number
+          traite_le: string
+          traite_par: string
+        }[]
       }
       surveillance_compte_reponses: {
         Args: { p_attempt_ids: string[] }

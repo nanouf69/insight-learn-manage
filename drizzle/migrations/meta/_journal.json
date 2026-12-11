@@ -2542,6 +2542,20 @@
       "when": 1796980874472,
       "tag": "0362_cpf_dossiers_eleves",
       "breakpoints": true
+    },
+    {
+      "idx": 363,
+      "version": "7",
+      "when": 1797008448020,
+      "tag": "0363_suivi_pedagogique_exercice_prerequis_non_bloquant",
+      "breakpoints": true
+    },
+    {
+      "idx": 364,
+      "version": "7",
+      "when": 1797008829126,
+      "tag": "0364_suivi_pedagogique_lecture_unique",
+      "breakpoints": true
     }
   ]
 }

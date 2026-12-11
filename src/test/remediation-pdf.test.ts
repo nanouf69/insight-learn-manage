@@ -16,21 +16,29 @@ async function texte(opts: any, sortie?: string) {
 const exo = (e: number, b: number, d: string) => ({ exercice_id: `module_2_exo_${e}`, status: 'submitted', submitted_at: d, tentative: 1, bonnes_reponses: b, total_questions: 10 });
 
 describe('PDF Contrôle qualité — historique de remédiation', () => {
-  it('imprime échecs, alerte et contact', async () => {
-    const remediation = construireRemediation({ reponses: [exo(1, 2, '2026-12-01T10:00:00Z'), exo(2, 3, '2026-12-02T10:00:00Z')], nomModule: () => 'Module fictif' });
+  it('imprime échecs, alerte par exercice, message automatique, vu traité et contact', async () => {
+    const reponses = [exo(1, 2, '2026-12-01T10:00:00Z')];
+    const reprise = { id: 'r1', exercice_id: 'module_2_exo_1', type: 'reprise', tentative: 1, corrigees: 3, fausses: 8, bonnes: 5, total: 10, created_at: '2026-12-02T10:00:00Z' };
+    const remediation = construireRemediation({ reponses, evenements: [reprise], nomModule: () => 'Module fictif', titreExercice: () => 'Exercice fictif' });
     const t = await texte({ remediation }, '/tmp/remediation-fictif.pdf');
-    expect(t).toContain('HISTORIQUE DE REMEDIATION PAR MODULE');
-    expect(t).toContain('Module fictif - 2 echecs');
-    expect(t).toContain('1. Echec : 2/10 \\(20 %\\)');
-    expect(t).toContain('Alerte formateur');
-    const avec = construireRemediation({ reponses: [exo(1, 2, '2026-12-01T10:00:00Z'), exo(2, 3, '2026-12-02T10:00:00Z')], contacts: [{ id: 'c', module_id: 2, type_contact: 'appel', contact_le: '2026-12-03T10:00:00Z' }] });
+    expect(t).toContain('SUIVI PAR EXERCICE');
+    expect(t).toContain('Module fictif - 1 \xe9chec');
+    expect(t).toContain('1. \xc9chec : 2/10 \\(20 %\\)');
+    expect(t).toContain('Alerte : 2 \xe9checs sur l');
+    expect(t).toContain('3/8 questions corrig\xe9es');
+    const avec = construireRemediation({ reponses, evenements: [reprise,
+      { id: 'm1', exercice_id: 'module_2_exo_1', type: 'message_auto', echec_ref: 'reprise:r1', bonnes: 5, total: 10, created_at: '2026-12-02T10:00:01Z' },
+      { id: 'v1', exercice_id: 'module_2_exo_1', type: 'vu_traite', echec_ref: 'reprise:r1', auteur_nom: 'Formateur Fictif', created_at: '2026-12-03T10:00:00Z' }],
+      contacts: [{ id: 'c', module_id: 2, type_contact: 'appel', contact_le: '2026-12-03T10:00:00Z' }] });
     const t2 = await texte({ remediation: avec });
+    expect(t2).toContain('Message de suivi automatique \\(automatique\\)');
+    expect(t2).toContain('Vu, trait\xe9 par Formateur Fictif');
     expect(t2).toContain('Contact fait : Appel le');
-    expect(t2).not.toContain('Alerte formateur');
+    expect(t2).not.toContain('Alerte :');
   });
   it('lecture impossible ≠ aucun échec ; non demandé = rien', async () => {
     expect(await texte({ remediation: null })).toContain('Historique non lu');
-    expect(await texte({ remediation: [] })).toContain('Aucun echec enregistre');
-    expect(await texte({})).not.toContain('HISTORIQUE DE REMEDIATION');
+    expect(await texte({ remediation: [] })).toContain('Aucun \xe9chec enregistr\xe9');
+    expect(await texte({})).not.toContain('SUIVI PAR EXERCICE');
   });
 });

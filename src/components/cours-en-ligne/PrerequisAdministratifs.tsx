@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CheckCircle2, Circle, Loader2, Lock } from "lucide-react";
+import { CheckCircle2, Circle, FileSignature, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import CompetencesChecklist from "./CompetencesChecklist";
@@ -20,10 +20,12 @@ interface Props {
   apprenantId: string;
   apprenantType: string | null;
   apprenantInfo: any;
+  /** Retour aux cours : toujours possible, les documents ne bloquent jamais l'accès. */
+  onFermer: () => void;
 }
 
-/** Écran de prérequis : les formulaires restent accessibles (pas de blocage circulaire), les cours s'ouvrent dès que le serveur confirme. */
-export default function PrerequisAdministratifs({ etat, erreur, chargement, onRafraichir, apprenantId, apprenantType, apprenantInfo }: Props) {
+/** Écran des documents à compléter : signalement seul, les cours restent toujours accessibles (bouton de retour permanent). */
+export default function PrerequisAdministratifs({ etat, erreur, chargement, onRafraichir, apprenantId, apprenantType, apprenantInfo, onFermer }: Props) {
   const [ouvert, setOuvert] = useState<TypePrerequis | null>(null);
   const [aSigner, setASigner] = useState<TypePrerequis | null>(null);
   const [signature, setSignature] = useState("");
@@ -47,7 +49,7 @@ export default function PrerequisAdministratifs({ etat, erreur, chargement, onRa
   if (ouvert) {
     return (
       <div className="mx-auto w-full max-w-4xl p-4">
-        <Button variant="ghost" className="mb-4" onClick={() => { setOuvert(null); onRafraichir(); }}>← Retour aux documents obligatoires</Button>
+        <Button variant="ghost" className="mb-4" onClick={() => { setOuvert(null); onRafraichir(); }}>← Retour aux documents à compléter</Button>
         <h2 className="mb-4 text-xl font-bold">{LIBELLES_PREREQUIS[ouvert]}</h2>
         {formulaire(ouvert)}
       </div>
@@ -55,13 +57,14 @@ export default function PrerequisAdministratifs({ etat, erreur, chargement, onRa
   }
   return (
     <div className="mx-auto w-full max-w-3xl p-4" data-testid="prerequis-administratifs">
+      <Button variant="ghost" className="mb-4" onClick={onFermer}>← Retour à mes cours</Button>
       <Card>
         <CardContent className="space-y-4 p-5">
           <div className="flex items-start gap-3">
-            <Lock className="mt-1 h-6 w-6 shrink-0 text-destructive" />
+            <FileSignature className="mt-1 h-6 w-6 shrink-0 text-primary" />
             <div>
-              <h1 className="text-xl font-bold">Documents obligatoires avant l’accès aux cours</h1>
-              <p className="text-sm text-muted-foreground">Complétez et signez les documents ci-dessous. Vos cours s’ouvrent automatiquement dès que tout est reçu. Les documents déjà faits (y compris par e-mail) sont reconnus.</p>
+              <h1 className="text-xl font-bold">Documents à compléter et à signer</h1>
+              <p className="text-sm text-muted-foreground">Merci de compléter et signer les documents ci-dessous. Ils ne bloquent pas l’accès à vos cours, bilans et examens. Les documents déjà faits (y compris par e-mail) sont reconnus.</p>
             </div>
           </div>
           {chargement && <p role="status" className="flex items-center gap-2 text-sm"><Loader2 className="h-4 w-4 animate-spin" />Vérification de vos documents…</p>}
