@@ -2,7 +2,7 @@ import { estSignatureVideConnue } from "@/lib/preuveSignatureEmargement";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/supabase/fetch-all-rows";
-import { heuresSessionPourApprenant, heuresTheorieInscrites, sessionAutreFormation } from "@/lib/sessionHeures";
+import { heuresSessionPourApprenant, heuresTheorieInscrites, sessionAutreFormation, passerelleTaDansPerimetre, BORNE_PASSERELLE_TA } from "@/lib/sessionHeures";
 import { isPratiqueType } from "@/lib/sessionTypes";
 import { daySlotsDepuisConfigs, resolvePratiqueSlotParts, normalizePratiqueType, normalizePratiqueCreneau } from "@/lib/pratiqueSlots";
 import { planningCreneaux, marquerFiliereRows } from "@/lib/signaturesManquantes";
@@ -37,7 +37,10 @@ export function calculerTauxPresenceHeures(emargements: any[], inscriptions: any
   const vus = new Set<string>();
   const signes: JourPresence[] = [];
   const signesExacts: IntervallePresence[] = [];
-  const prevusExacts = inscriptions.filter(row => !sessionAutreFormation(row.sessions, filiere)).flatMap(row => creneauxSessionInscrite(row, filiere ?? 'VTC').map(slot => ({...slot,categorie:'theorie'})));
+  // Périmètre : TA dont la session débute à compter du 01/09/2026 ; avant, calcul antérieur inchangé.
+  const estTa = String(filiere ?? '').toLowerCase() === 'ta';
+  const ecarterAutres = passerelleTaDansPerimetre(inscriptions, filiere);
+  const prevusExacts = inscriptions.filter(row => !(ecarterAutres && sessionAutreFormation(row.sessions, filiere))).flatMap(row => creneauxSessionInscrite(row, filiere ?? 'VTC').map(slot => ({...slot,categorie:'theorie'})));
   const autorises = new Set<string>();
   const pratiquesVues = new Set<string>();
   // Deux fiches de session pour la même journée pratique = une seule journée prévue.
@@ -51,17 +54,19 @@ export function calculerTauxPresenceHeures(emargements: any[], inscriptions: any
     const pratique = isPratiqueType(s.type_session);
     if (!pratique && !/theorique/i.test(s.type_session ?? "")) continue;
     // Ancienne formation sur le même dossier : signatures conservées, non comptées ici.
-    if (sessionAutreFormation(s, filiere)) { if (s.nom && !autresFormations.includes(s.nom)) autresFormations.push(s.nom); continue; }
+    if (ecarterAutres && sessionAutreFormation(s, filiere)) { if (s.nom && !autresFormations.includes(s.nom)) autresFormations.push(s.nom); continue; }
     const cible = pratique ? res.pratique : res.session;
     const sessionId = String(s.id ?? row.session_id ?? row.id ?? '');
     // FC (9h–12h / 13h–17h) : la durée vient des horaires réels du créneau, jamais du forfait 3 h de l'après-midi.
     const sessionFc = !pratique && /continue|\bfc\b/i.test(String(s.nom ?? ''));
     if (pratique && (!appliquerLotVtc || !pratiquesVues.has(sessionId))) {
       pratiquesVues.add(sessionId);
-      const jour = d10(s.date_debut) || sessionId;
+      const jour = d10(s.date_debut);
       const heures = heuresSessionPourApprenant(s, filiere) ?? 0;
-      const deja = pratiquePrevueParDate.get(jour) ?? 0;
-      if (heures > deja) { cible.prevues += heures - deja; pratiquePrevueParDate.set(jour, heures); }
+      if (estTa && jour >= BORNE_PASSERELLE_TA) {
+        const deja = pratiquePrevueParDate.get(jour) ?? 0;
+        if (heures > deja) { cible.prevues += heures - deja; pratiquePrevueParDate.set(jour, heures); }
+      } else cible.prevues += heures;
     }
     const debut = [d10(s.date_debut), d10(row.date_debut)].filter(Boolean).sort().at(-1) ?? "";
     const fin = [d10(s.date_fin || s.date_debut), d10(row.date_fin_personnalisee || row.date_fin)].filter(Boolean).sort()[0] ?? "";

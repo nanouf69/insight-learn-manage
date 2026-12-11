@@ -86,13 +86,30 @@ export function sessionAutreFormation(s: SessionHeuresSource | null | undefined,
   return types.some((t) => t === "VTC" || t === "VA") || /vtc|\bva\b/.test(nom);
 }
 
+/** Périmètre décidé le 11/12/2026 : sessions débutant à compter du 1er septembre 2026 ; rien d'antérieur n'est recalculé. */
+export const BORNE_PASSERELLE_TA = "2026-09-01";
+
+/**
+ * Lecture seule : dossier TA portant une session théorique de sa passerelle (TA/TAXI ou filière
+ * non précisée) qui débute à compter de la borne. Hors périmètre, le calcul antérieur est conservé.
+ */
+export function passerelleTaDansPerimetre(inscriptions: any[], filiere?: string | null): boolean {
+  if (String(filiere ?? "").toLowerCase() !== "ta") return false;
+  return inscriptions.some((row) => {
+    const s = row?.sessions;
+    if (!s || row.liste_attente === true || row.emargements_exclus === true || /annul/i.test(String(s.statut ?? "")) || !/theorique/i.test(s.type_session ?? "") || sessionAutreFormation(s, filiere)) return false;
+    return String(s.date_debut ?? "").slice(0, 10) >= BORNE_PASSERELLE_TA;
+  });
+}
+
 /** Read-only denominator: overlapping shared-track enrollments are one training period. */
 export function heuresTheorieInscrites(inscriptions: any[], filiere?: string | null): number {
   const sessionsVues = new Set<string>();
   const periodes: { debut: string; fin: string; heures: number; partagee: boolean }[] = [];
+  const ecarterAutres = passerelleTaDansPerimetre(inscriptions, filiere);
   for (const row of inscriptions) {
     const s = row.sessions;
-    if (!s || row.liste_attente === true || row.emargements_exclus === true || /annul/i.test(String(s.statut ?? "")) || !/theorique/i.test(s.type_session ?? "") || sessionAutreFormation(s, filiere)) continue;
+    if (!s || row.liste_attente === true || row.emargements_exclus === true || /annul/i.test(String(s.statut ?? "")) || !/theorique/i.test(s.type_session ?? "") || (ecarterAutres && sessionAutreFormation(s, filiere))) continue;
     const id = s.id ?? row.session_id;
     if (id && sessionsVues.has(id)) continue;
     if (id) sessionsVues.add(id);

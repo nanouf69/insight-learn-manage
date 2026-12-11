@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { calculerTauxPresenceHeures } from "@/components/crm/TauxPresenceSessionsCard";
 import { tauxTotalPresence } from "@/lib/tauxTotalPresence";
-import { sessionAutreFormation } from "@/lib/sessionHeures";
+import { sessionAutreFormation, passerelleTaDansPerimetre, BORNE_PASSERELLE_TA } from "@/lib/sessionHeures";
 
 // Données fictives : aucune fiche réelle.
 const IMG = "data:image/png;base64," + "A".repeat(400);
@@ -41,6 +41,27 @@ describe("passerelle TA : 30 h de théorie + 6 h de pratique", () => {
   it("deux journées pratiques à des dates différentes restent deux obligations", () => {
     const P3 = ins("p3", { ...P2.sessions, id: "p3", date_debut: "2026-12-14", date_fin: "2026-12-14" });
     expect(calc([], [TA, P1, P3]).pratique.prevues).toBe(12);
+  });
+
+  it("périmètre : rien n'est recalculé pour une session TA débutant avant le 1er septembre 2026", () => {
+    const TA_MAI = ins("ta-mai", { type_session: "theorique", nom: "Session TA - Du 4 au 25 mai 2026", date_debut: "2026-05-04", date_fin: "2026-05-25", types_apprenant: ["TA"] });
+    const PA = ins("pa", { ...P1.sessions, id: "pa", date_debut: "2026-06-12", date_fin: "2026-06-12" });
+    const PB = ins("pb", { ...P2.sessions, id: "pb", date_debut: "2026-06-12", date_fin: "2026-06-12" });
+    expect(passerelleTaDansPerimetre([VTC_SOIR, TA_MAI], "ta")).toBe(false);
+    const r = calc([], [VTC_SOIR, TA_MAI, PA, PB]);
+    // Calcul antérieur conservé : ancienne session comptée, journée pratique en double non fusionnée.
+    expect(r.session.prevues).toBe(70);
+    expect(r.pratique.prevues).toBe(12);
+    expect(r.autresFormations).toEqual([]);
+  });
+
+  it("périmètre : session du 1er septembre 2026 incluse, autres filières jamais concernées", () => {
+    const TA_SEPT = ins("ta-sept", { ...TA.sessions, id: "ta-sept", date_debut: BORNE_PASSERELLE_TA, date_fin: "2026-09-22" });
+    expect(passerelleTaDansPerimetre([TA_SEPT], "ta")).toBe(true);
+    expect(passerelleTaDansPerimetre([TA_SEPT], "taxi")).toBe(false);
+    expect(passerelleTaDansPerimetre([{ ...TA_SEPT, emargements_exclus: true }], "ta")).toBe(false);
+    // TAXI et VTC : une journée pratique en double reste comptée comme avant.
+    expect(calc([], [TA, P1, P2], "taxi").pratique.prevues).toBe(12);
   });
 
   it("la règle ne touche que le TA et jamais une session TAXI/TA ou de filière inconnue", () => {
