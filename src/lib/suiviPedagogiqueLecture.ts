@@ -28,7 +28,7 @@ export function signalerRepriseTerminee(p: { apprenantId: string; exerciceId: st
 
 /** Tableau de bord : apprenants en difficulté depuis `depuis` (administrateurs). Une erreur remonte : jamais « personne » par défaut. */
 export async function lireSuiviSemaine(depuis: Date): Promise<LigneSuiviSemaine[]> {
-  const { data, error } = await supabase.rpc("suivi_pedagogique_semaine", { p_depuis: depuis.toISOString() });
+  const { data, error } = await supabase.rpc("suivi_pedagogique_semaine_v2", { p_depuis: depuis.toISOString() });
   if (error) throw error;
   return (data ?? []) as unknown as LigneSuiviSemaine[];
 }

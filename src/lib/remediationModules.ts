@@ -68,7 +68,9 @@ export interface ExerciceRemediation {
   dernierEchecRef: string;
   messages: EvenementSuivi[];
   traitements: EvenementSuivi[];
-  /** 2 échecs ou plus sur cet exercice, sans « Vu, traité » ni contact depuis le dernier échec. */
+  /** Première reprise réussie (80 % ou plus) après le dernier échec ; elle reste dans l'historique. */
+  resolutionAuto: RepriseNotee | null;
+  /** 2 échecs ou plus, sans résolution automatique, « Vu, traité » ni contact depuis le dernier échec. */
   alerte: boolean;
 }
 export interface ResultatQuiz { bonnes: number; total: number; pourcent: number; date: string; tentative: number }
@@ -185,11 +187,12 @@ export function construireRemediation(p: {
     const dernier = tous[tous.length - 1];
     const messages = evenements.filter((e) => e.type === "message_auto" && e.exercice_id === exerciceId).sort((a, b) => ms(a.created_at)! - ms(b.created_at)!);
     const traitements = evenements.filter((e) => e.type === "vu_traite" && e.exercice_id === exerciceId).sort((a, b) => ms(a.created_at)! - ms(b.created_at)!);
+    const resolutionAuto = reprisesNotees(exerciceId).find((r) => r.reussi && ms(r.date)! > ms(dernier.date)!) ?? null;
     const traite = traitements.some((t) => ms(t.created_at)! >= ms(dernier.date)!)
       || (p.contacts ?? []).some((c) => Number(c.module_id) === moduleId && (ms(c.contact_le) ?? -1) >= ms(dernier.date)!);
     exercices.set(moduleId, [...(exercices.get(moduleId) ?? []), {
       exerciceId, titre: titre(exerciceId), nbEchecs: tous.length, dernierEchecLe: dernier.date, dernierEchecRef: dernier.ref,
-      messages, traitements, alerte: tous.length >= NB_ECHECS_ALERTE && !traite,
+      messages, traitements, resolutionAuto, alerte: tous.length >= NB_ECHECS_ALERTE && !traite && !resolutionAuto,
     }]);
   }
 

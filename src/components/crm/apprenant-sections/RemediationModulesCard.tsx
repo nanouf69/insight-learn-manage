@@ -106,12 +106,13 @@ export function RemediationModulesCard({ apprenantId }: { apprenantId: string })
                 </li>
               ))}
             </ol>
-            {m.exercices.some((x) => x.messages.length + x.traitements.length > 0) && (
+            {m.exercices.some((x) => x.messages.length + x.traitements.length > 0 || x.resolutionAuto) && (
               <div className="text-xs space-y-0.5" data-testid={`suivi-${m.moduleId}`}>
                 <p className="font-semibold">Suivi pédagogique</p>
                 {m.exercices.flatMap((x) => [
                   ...x.messages.map((e) => <p key={e.id}>✉ {LIBELLE_MESSAGE_AUTO} (automatique) — {x.titre} — {texteScoreSuivi(e.bonnes, e.total)} — {jour(e.created_at)}</p>),
                   ...x.traitements.map((e) => <p key={e.id}>✓ Vu, traité par {e.auteur_nom || "nom non enregistré"} — {x.titre} — {jour(e.created_at)}</p>),
+                  ...(x.resolutionAuto ? [<p key={`resolution-${x.exerciceId}-${x.resolutionAuto.date}`}>✓ Résolu automatiquement — {x.titre} — {texteReprise(x.resolutionAuto)} — {jour(x.resolutionAuto.date)}</p>] : []),
                 ])}
               </div>
             )}

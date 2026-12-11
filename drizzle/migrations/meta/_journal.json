@@ -2556,6 +2556,13 @@
       "when": 1797008829126,
       "tag": "0364_suivi_pedagogique_lecture_unique",
       "breakpoints": true
+    },
+    {
+      "idx": 365,
+      "version": "7",
+      "when": 1797009236180,
+      "tag": "0365_suivi_pedagogique_resolution_automatique",
+      "breakpoints": true
     }
   ]
 }

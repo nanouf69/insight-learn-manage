@@ -41,6 +41,13 @@ export interface LigneSuiviSemaine {
   derniere_question: string | null;
   traite_le: string | null;
   traite_par: string | null;
+  resolu_automatiquement: boolean;
+  resolu_le: string | null;
+  resolution_ref: string | null;
+  resolution_bonnes: number | null;
+  resolution_total: number | null;
+  resolution_corrigees: number | null;
+  resolution_fausses: number | null;
 }
 
 export const pourcentScore = (bonnes: number, total: number) => Math.round((bonnes / total) * 1000) / 10;
@@ -57,6 +64,6 @@ export function texteMessageSuivi(m: Pick<MessageSuivi, "bonnes" | "total" | "co
     + "Relisez le cours puis refaites les questions fausses avec le bouton « Refaire les fausses ». Si un point reste flou, posez votre question au formateur.";
 }
 
-/** Lignes encore à traiter (bouton « Tout marquer vu »). */
-export const lignesNonTraitees = (lignes: LigneSuiviSemaine[]) => lignes.filter((l) => !l.traite_le);
+/** Lignes encore à traiter : une résolution automatique ne demande jamais « Vu, traité ». */
+export const lignesNonTraitees = (lignes: LigneSuiviSemaine[]) => lignes.filter((l) => !l.traite_le && !l.resolu_automatiquement);
 export const cleLigneSuivi = (l: Pick<LigneSuiviSemaine, "apprenant_id" | "exercice_id" | "ref">) => `${l.apprenant_id}|${l.exercice_id}|${l.ref}`;

@@ -46,7 +46,7 @@ export function SuiviPedagogiqueSemaine({ onNavigateToApprenant }: { onNavigateT
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
-          Apprenants ayant eu, sur les {JOURS} derniers jours, un {NB_ECHECS_ALERTE}e échec (moins de {SEUIL_ECHEC_QUIZ_POURCENT} %) ou plus sur le même exercice. Aucun e-mail n'est envoyé.
+          Apprenants ayant eu, sur les {JOURS} derniers jours, un {NB_ECHECS_ALERTE}e échec (moins de {SEUIL_ECHEC_QUIZ_POURCENT} %) ou plus sur le même exercice. Une reprise à {SEUIL_ECHEC_QUIZ_POURCENT} % ou plus est résolue automatiquement. Aucun e-mail n'est envoyé.
         </p>
       </CardHeader>
       <CardContent>
@@ -72,7 +72,7 @@ export function SuiviPedagogiqueSemaine({ onNavigateToApprenant }: { onNavigateT
                   const cle = cleLigneSuivi(l);
                   const nom = `${l.nom || ""} ${l.prenom || ""}`.trim() || "Nom non enregistré";
                   return (
-                    <tr key={cle} className={`border-b align-top ${l.traite_le ? "text-muted-foreground" : ""}`}>
+                    <tr key={cle} className={`border-b align-top ${l.traite_le || l.resolu_automatiquement ? "text-muted-foreground" : ""}`}>
                       <td className="py-2 pr-3 font-medium">
                         {onNavigateToApprenant
                           ? <button type="button" className="text-left underline-offset-2 hover:underline" onClick={() => onNavigateToApprenant(l.apprenant_id)}>{nom}</button>
@@ -82,16 +82,19 @@ export function SuiviPedagogiqueSemaine({ onNavigateToApprenant }: { onNavigateT
                       <td className="py-2 pr-3 whitespace-nowrap">
                         {texteScoreSuivi(l.bonnes, l.total)}
                         {typeof l.corrigees === "number" && typeof l.fausses === "number" && <><br /><span className="text-muted-foreground">reprise : {l.corrigees}/{l.fausses} corrigées</span></>}
+                        {l.resolu_automatiquement && <><br /><span>Après reprise : {texteScoreSuivi(l.resolution_bonnes, l.resolution_total)}</span><br /><span className="text-muted-foreground">{l.resolution_corrigees ?? "?"}/{l.resolution_fausses ?? "?"} corrigées</span></>}
                       </td>
                       <td className="py-2 pr-3 whitespace-nowrap">{jour(l.echec_le)}</td>
                       <td className="py-2 pr-3">{l.message_auto_le ? `Envoyé le ${jour(l.message_auto_le)}` : "Non envoyé"}</td>
                       <td className="py-2 pr-3 max-w-[16rem]">{l.nb_questions > 0 ? <>{l.nb_questions} depuis l'échec{l.derniere_question && <><br /><span className="italic line-clamp-2">« {l.derniere_question} »</span></>}</> : "Aucune"}</td>
                       <td className="py-2">
-                        {l.traite_le
-                          ? <span>Vu, traité par {l.traite_par || "nom non enregistré"}<br />le {jour(l.traite_le)}</span>
-                          : <Button size="sm" className="h-7 gap-1 text-xs" disabled={enCours !== null} onClick={() => marquer([l], cle)} aria-label={`Vu, traité — ${nom}`}>
-                              {enCours === cle ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCheck className="h-3 w-3" />}Vu, traité
-                            </Button>}
+                        {l.resolu_automatiquement
+                          ? <span><Badge variant="secondary">Résolu automatiquement</Badge><br />le {jour(l.resolu_le)}{l.traite_le && <><br /><span className="text-muted-foreground">Vu, traité par {l.traite_par || "nom non enregistré"} le {jour(l.traite_le)}</span></>}</span>
+                          : l.traite_le
+                            ? <span>Vu, traité par {l.traite_par || "nom non enregistré"}<br />le {jour(l.traite_le)}</span>
+                            : <Button size="sm" className="h-7 gap-1 text-xs" disabled={enCours !== null} onClick={() => marquer([l], cle)} aria-label={`Vu, traité — ${nom}`}>
+                                {enCours === cle ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCheck className="h-3 w-3" />}Vu, traité
+                              </Button>}
                       </td>
                     </tr>
                   );

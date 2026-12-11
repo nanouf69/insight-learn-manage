@@ -14645,6 +14645,36 @@ export type Database = {
           traite_par: string
         }[]
       }
+      suivi_pedagogique_semaine_v2: {
+        Args: { p_depuis: string }
+        Returns: {
+          apprenant_id: string
+          bonnes: number
+          corrigees: number
+          derniere_question: string
+          echec_le: string
+          exercice_id: string
+          fausses: number
+          message_auto_le: string
+          module_id: number
+          nb_echecs: number
+          nb_questions: number
+          nom: string
+          prenom: string
+          ref: string
+          resolu_automatiquement: boolean
+          resolu_le: string
+          resolution_bonnes: number
+          resolution_corrigees: number
+          resolution_fausses: number
+          resolution_ref: string
+          resolution_total: number
+          tentative: number
+          total: number
+          traite_le: string
+          traite_par: string
+        }[]
+      }
       surveillance_compte_reponses: {
         Args: { p_attempt_ids: string[] }
         Returns: {

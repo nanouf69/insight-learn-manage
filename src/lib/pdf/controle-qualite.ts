@@ -633,6 +633,7 @@ function renderRemediation(doc: jsPDF, remediation: ModuleRemediation[] | null, 
       y += 1;
     }
     for (const x of m.exercices) {
+      if (x.resolutionAuto) ligne(`Résolu automatiquement : ${x.titre} - ${texteReprise(x.resolutionAuto).replace(/—/g, '-')} - le ${jourPdf(x.resolutionAuto.date)}`, { bold: true, retrait: 3 });
       for (const e of x.messages) ligne(`${LIBELLE_MESSAGE_AUTO} (automatique) : ${x.titre} - ${texteScoreSuivi(e.bonnes, e.total)} - le ${jourPdf(e.created_at)}`, { bold: true, retrait: 3 });
       for (const e of x.traitements) ligne(`Vu, traité par ${e.auteur_nom || 'nom non enregistré'} : ${x.titre} - le ${jourPdf(e.created_at)}`, { bold: true, retrait: 3 });
     }
