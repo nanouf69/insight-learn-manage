@@ -3722,6 +3722,37 @@ export type Database = {
           },
         ]
       }
+      cpf_dossiers_eleves: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          nom: string
+          numero_dossier: string
+          prenom: string
+          source_fichier: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          nom: string
+          numero_dossier: string
+          prenom?: string
+          source_fichier: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          nom?: string
+          numero_dossier?: string
+          prenom?: string
+          source_fichier?: string
+        }
+        Relationships: []
+      }
       cpf_exports: {
         Row: {
           created_at: string

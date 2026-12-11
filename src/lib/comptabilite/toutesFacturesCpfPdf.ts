@@ -1,6 +1,6 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import { ecartFactureCrmReglementCpf, nomApprenantAffiche, MENTION_FICHE_FACTURE, PAS_DE_FACTURE_CRM, type FactureCpfControlee } from "./toutesFacturesCpf";
+import { ecartFactureCrmReglementCpf, texteNomApprenant, PAS_DE_FACTURE_CRM, type FactureCpfControlee } from "./toutesFacturesCpf";
 import { recapitulatifTotauxCpf, totauxFacturesCpf, type AnnexesToutesFacturesCpf } from "./toutesFacturesCpfAnnexes";
 import { compterTableauCpfCrm, tableauToutesFacturesCpfCrm } from "./rapprochementCpfCrmProbable";
 import { texteDateBanque, texteVersementBancaire } from "./versementsBancairesCpf";
@@ -58,7 +58,7 @@ const LIGNE_MOIS = new RegExp(`^(?:${MOIS_FRANCAIS.join("|")})(?: / (?:${MOIS_FR
 export function lignesTableauToutesFacturesCpfPdf(lignes: FactureCpfControlee[]): string[][] {
   return lignes.map((l) => [
     l.destinataire || "Non renseigné",
-    (() => { const n = nomApprenantAffiche(l); return n.source === "fiche" ? `${n.texte}\n(${MENTION_FICHE_FACTURE})` : n.texte; })(),
+    texteNomApprenant(l),
     `CPF : ${l.dossierCpf}\nCRM : ${l.dossierCrm || "Non renseigné"}`,
     l.numeroCpf,
     l.numeroCrm || PAS_DE_FACTURE_CRM,
@@ -228,12 +228,12 @@ export function telechargerToutesFacturesCpfPdf(lignes: FactureCpfControlee[], f
   const manquantes = facturesCpfNonRetrouveesPdf(lignes);
   const totalManquantes = totauxFacturesCpf(manquantes);
   section("Factures CPF non retrouvées dans le CRM",
-    "Liste extraite des factures affichées du tableau 01, avec les mêmes filtres. Numéro non retrouvé à l’identique dans le périmètre CRM Caisse des Dépôts : une facture peut exister sous un autre numéro. Les rapprochements ambigus sont exclus. Les montants ci-dessous sont les règlements indiqués dans l’export CPF, pas des montants facturés ni une preuve de réception bancaire ou de manque d’argent.",
-    ["N° original facture CPF", "N° dossier CPF", "Date d’émission CPF", "Montant règlement CPF", "Statut règlement CPF", "Date règlement CPF", "Motif"],
-    manquantes.length ? manquantes.map((l) => [l.numeroCpf, l.dossierCpf, l.dateCpf, euroPdf(l.reglementCpf), l.statutReglement || "Non renseigné", l.dateReglementCpf || "Non disponible", "Numéro de facture non retrouvé à l’identique dans le CRM Caisse des Dépôts."])
-      : [["Aucune facture CPF non retrouvée dans les lignes affichées", "", "", "", "", "", ""]],
-    [`TOTAL — ${manquantes.length} facture${manquantes.length > 1 ? "s" : ""}`, "", `${totalManquantes.nbReglementCpf} / ${manquantes.length} montants disponibles`, eurosCentimes(totalManquantes.reglementCpfCentimes), "", "", ""],
-    [50, 48, 36, 44, 38, 36, 144], [3]);
+    "Liste extraite des factures affichées du tableau 01, avec les mêmes filtres. Numéro non retrouvé à l’identique dans le périmètre CRM Caisse des Dépôts : une facture peut exister sous un autre numéro. Les rapprochements ambigus sont exclus. Les montants ci-dessous sont les règlements indiqués dans l’export CPF, pas des montants facturés ni une preuve de réception bancaire ou de manque d’argent. Élève : titulaire du dossier CPF lu dans l’export des dossiers Mon Compte Formation enregistré dans le CRM ; « Non identifié » si le numéro de dossier n’y figure pas.",
+    ["N° original facture CPF", "N° dossier CPF", "Élève", "Date d’émission CPF", "Montant règlement CPF", "Statut règlement CPF", "Date règlement CPF", "Motif"],
+    manquantes.length ? manquantes.map((l) => [l.numeroCpf, l.dossierCpf, texteNomApprenant(l), l.dateCpf, euroPdf(l.reglementCpf), l.statutReglement || "Non renseigné", l.dateReglementCpf || "Non disponible", "Numéro de facture non retrouvé à l’identique dans le CRM Caisse des Dépôts."])
+      : [["Aucune facture CPF non retrouvée dans les lignes affichées", "", "", "", "", "", "", ""]],
+    [`TOTAL — ${manquantes.length} facture${manquantes.length > 1 ? "s" : ""}`, "", "", `${totalManquantes.nbReglementCpf} / ${manquantes.length} montants disponibles`, eurosCentimes(totalManquantes.reglementCpfCentimes), "", "", ""],
+    [46, 42, 66, 34, 40, 36, 34, 98], [4]);
   const referenceManquantes = String(numeroSection).padStart(2, "0");
   // Toutes les factures côte à côte ; liens par date et montant = indices d'affichage, aucun constat modifié.
   const tableauLiens = annexes ? tableauToutesFacturesCpfCrm(lignes, annexes.cdcAbsentes.lignes) : null;

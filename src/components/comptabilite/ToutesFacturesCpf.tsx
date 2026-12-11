@@ -5,7 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Download, ExternalLink, FileDown } from "lucide-react";
-import { CONSTATS_CPF, exporterToutesFacturesCpf, ecartFactureCrmReglementCpf, filtrerToutesFacturesCpf, trierFacturesCpfParDateCrm, nomApprenantAffiche, MENTION_FICHE_FACTURE, PAS_DE_FACTURE_CRM, type FactureCpfControlee } from "@/lib/comptabilite/toutesFacturesCpf";
+import { CONSTATS_CPF, exporterToutesFacturesCpf, ecartFactureCrmReglementCpf, filtrerToutesFacturesCpf, trierFacturesCpfParDateCrm, nomApprenantAffiche, MENTION_FICHE_FACTURE, MENTION_EXPORT_DOSSIERS, PAS_DE_FACTURE_CRM, type FactureCpfControlee } from "@/lib/comptabilite/toutesFacturesCpf";
 import { texteDateBanque, texteVersementBancaire } from "@/lib/comptabilite/versementsBancairesCpf";
 import { telechargerToutesFacturesCpfPdf, moisDesDates } from "@/lib/comptabilite/toutesFacturesCpfPdf";
 import type { AnnexesToutesFacturesCpf } from "@/lib/comptabilite/toutesFacturesCpfAnnexes";
@@ -57,7 +57,7 @@ export function ToutesFacturesCpf({ lignes, erreur, telecharger, annexes = null 
       <TableHeader><TableRow>{["Destinataire", "Nom/prénom apprenant", "Numéro dossier CPF", "Numéro original facture CPF", "Numéro original facture CRM", "Date facture CRM", "Montant facturé CRM", "Montant règlement CPF", "Écart (facturé CRM − réglé CPF)", "Dates de règlement CPF / CRM", "Constat / motifs", "Facture CRM"].map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
       <TableBody>{visibles.map((l) => <TableRow key={l.cle}>
         <TableCell className="min-w-48 whitespace-pre-wrap">{l.destinataire || "Non renseigné"}{!l.destinataire && <span className="block text-xs text-muted-foreground">Périmètre Caisse des Dépôts ; destinataire absent de l’export.</span>}</TableCell>
-        <TableCell>{(() => { const n = nomApprenantAffiche(l); return <>{n.texte}{n.source === "fiche" && <span className="block text-xs text-muted-foreground">{MENTION_FICHE_FACTURE}</span>}</>; })()}</TableCell>
+        <TableCell>{(() => { const n = nomApprenantAffiche(l); return <>{n.texte}{n.source === "fiche" && <span className="block text-xs text-muted-foreground">{MENTION_FICHE_FACTURE}</span>}{n.source === "export" && <span className="block text-xs text-muted-foreground">{MENTION_EXPORT_DOSSIERS}</span>}</>; })()}</TableCell>
         <TableCell className="whitespace-pre">CPF : {l.dossierCpf}<span className="block">CRM : {l.dossierCrm || "Non renseigné"}</span></TableCell>
         <TableCell className="whitespace-pre font-medium">{l.numeroCpf}</TableCell><TableCell className={`whitespace-pre font-medium ${l.numeroCrm ? "" : "font-bold text-red-600"}`}>{l.numeroCrm || PAS_DE_FACTURE_CRM}</TableCell>
         <TableCell className={`whitespace-nowrap ${l.numeroCrm ? "" : "font-bold text-red-600"}`}><DateAvecMois texte={l.dateCrm || (l.numeroCrm ? "Non renseigné" : PAS_DE_FACTURE_CRM)} /></TableCell>

@@ -15,7 +15,7 @@ import { suppressionsActives, type TraceCorbeilleFacture } from "@/lib/comptabil
 import { EcartsFacturationCpf } from "./EcartsFacturationCpf";
 import { centimesCpf, detaillerFacturationCpf } from "@/lib/comptabilite/ecartsFacturationCpf";
 import { perimetreClientCpf } from "@/lib/comptabilite/clientFactureCpf";
-import { controlerToutesFacturesCpf } from "@/lib/comptabilite/toutesFacturesCpf";
+import { attacherElevesDossiersCpf, controlerToutesFacturesCpf, type DossierEleveCpf } from "@/lib/comptabilite/toutesFacturesCpf";
 import { attribuerVersementsBancairesCpf } from "@/lib/comptabilite/versementsBancairesCpf";
 import { ToutesFacturesCpf } from "./ToutesFacturesCpf";
 import { construireAnnexesCpf, type JustificatifFactureAnnexe, type TransactionBancaireAnnexe } from "@/lib/comptabilite/toutesFacturesCpfAnnexes";
@@ -64,6 +64,7 @@ export function ControleExportCpf({ open, onOpenChange, onArchivesChange }: { op
   const [erreurDetails, setErreurDetails] = useState("");
   const [transactions, setTransactions] = useState<TransactionBancaireAnnexe[] | null>(null);
   const [justificatifsFactures, setJustificatifsFactures] = useState<JustificatifFactureAnnexe[] | null>(null);
+  const [dossiersEleves, setDossiersEleves] = useState<DossierEleveCpf[] | null>(null);
   useEffect(() => {
     if (!open) return;
     let actif = true;
@@ -114,6 +115,16 @@ export function ControleExportCpf({ open, onOpenChange, onArchivesChange }: { op
         } catch { if (actif) setErreurDetails("Identités et règlements CRM non vérifiés : lecture complémentaire incomplète. Aucun montant réglé CRM ni écart de règlements n’est supposé."); }
         // Rapprochement bancaire, lu séparément et en lecture seule : son échec n’invente aucune date de versement.
         // Tous les crédits sont nécessaires à la dernière annexe ; le filtre CPF reste appliqué par les libellés.
+        // Registre numéro de dossier CPF → titulaire, lu séparément : son échec n'affiche simplement aucun nom.
+        let registre: DossierEleveCpf[] | null = [];
+        try {
+          for (let from = 0; ; from += 1000) {
+            const r = await supabase.from("cpf_dossiers_eleves").select("numero_dossier,nom,prenom").order("id").range(from, from + 999);
+            if (r.error) throw r.error;
+            registre.push(...(r.data ?? [])); if ((r.data?.length ?? 0) < 1000) break;
+          }
+        } catch { registre = null; }
+        if (actif) setDossiersEleves(registre);
         let txs: TransactionBancaireAnnexe[] | null = [];
         try {
           for (let from = 0; ; from += 1000) {
@@ -175,7 +186,7 @@ export function ControleExportCpf({ open, onOpenChange, onArchivesChange }: { op
     return detaillerFacturationCpf(factures.map((f) => ({ ...f, siretEmetteur: SIRET_CRM })), archives.filter((a) => !exclus.has(a.id)), annee, siret);
   }, [r, factures, archives, exclus, annee, siret]);
   const toutes = useMemo(() => r ? controlerToutesFacturesCpf(factures.map((f) => ({ ...f, siretEmetteur: SIRET_CRM })), archives.filter((a) => !exclus.has(a.id)), annee, siret) : [], [r, factures, archives, exclus, annee, siret]);
-  const toutesAvecVersements = useMemo(() => attribuerVersementsBancairesCpf(toutes, transactions), [toutes, transactions]);
+  const toutesAvecVersements = useMemo(() => attacherElevesDossiersCpf(attribuerVersementsBancairesCpf(toutes, transactions), dossiersEleves), [toutes, transactions, dossiersEleves]);
   const annexes = useMemo(() => r ? construireAnnexesCpf(factures, r.crmAbsentes, r.periodes, transactions, justificatifsFactures) : null, [r, factures, transactions, justificatifsFactures]);
   const clientsIncertain = r ? factures.filter((f) => perimetreClientCpf(f) === "a_verifier" && r.periodes.some((p) => !!f.date_emission && f.date_emission >= p.debut && f.date_emission <= p.fin) && !["brouillon", "annulee"].includes(f.statut ?? "")) : [];
   return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className={`flex min-w-0 max-w-none flex-col overflow-hidden p-3 sm:p-5 ${pleinEcran ? "h-[100dvh] w-screen rounded-none sm:rounded-none" : "h-[95dvh] w-[98vw]"}`}>

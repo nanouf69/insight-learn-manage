@@ -1,4 +1,4 @@
-import type { FactureCpfControlee } from "./toutesFacturesCpf";
+import { nomApprenantAffiche, texteNomApprenant, type FactureCpfControlee } from "./toutesFacturesCpf";
 import type { FactureCdcAbsenteCpf } from "./toutesFacturesCpfAnnexes";
 
 /**
@@ -67,7 +67,14 @@ export interface LigneTableauCpfCrm {
   cpfNumero: string; cpfDossier: string; cpfDate: string; cpfReglement: number | null; aCpf: boolean;
 }
 const ORDRE_TABLEAU: NiveauTableauCpfCrm[] = ["Certain", ...ORDRE];
-const eleveCpf = (l: FactureCpfControlee) => `${l.prenom} ${l.nom}`.trim() || `${l.prenomFiche ?? ""} ${l.nomFiche ?? ""}`.trim() || "Non identifié";
+const eleveCpf = (l: FactureCpfControlee) => texteNomApprenant(l);
+const memeNom = (a: string, b: string) => { const n = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/\s+/).filter(Boolean).sort().join(" "); return n(a) === n(b); };
+/** Paire liée par date et montant : chaque nom garde sa provenance ; deux noms différents sont affichés tous les deux. */
+function elevePaire(cpf: FactureCpfControlee | null, crm: FactureCdcAbsenteCpf | null): string {
+  const c = cpf ? nomApprenantAffiche(cpf) : null, r = crm && crm.eleve !== "Non identifié" ? crm.eleve : "";
+  if (c?.source && r) return memeNom(c.texte, r) ? r : `${r}\n(facture CRM)\n${c.texte}\n(dossier CPF)`;
+  return c?.source ? eleveCpf(cpf!) : r || "Non identifié";
+}
 
 export function tableauToutesFacturesCpfCrm(lignes: FactureCpfControlee[], crmAbsentes: FactureCdcAbsenteCpf[]): LigneTableauCpfCrm[] {
   const cpfSeul = (l: FactureCpfControlee) => ({ eleve: eleveCpf(l), destinataire: l.destinataire || "Non renseigné", cpfNumero: l.numeroCpf, cpfDossier: l.dossierCpf, cpfDate: l.dateCpf, cpfReglement: l.reglementCpf, aCpf: true });
@@ -84,7 +91,7 @@ export function tableauToutesFacturesCpfCrm(lignes: FactureCpfControlee[], crmAb
     const { cpf, crm } = lien;
     sortie.push({
       niveau: lien.niveau, raison: lien.raison,
-      eleve: crm ? crm.eleve : eleveCpf(cpf!), destinataire: crm?.destinataire || cpf?.destinataire || "Non renseigné",
+      eleve: elevePaire(cpf, crm), destinataire: crm?.destinataire || cpf?.destinataire || "Non renseigné",
       crmNumero: crm?.numeroFacture ?? "—", crmDate: crm?.dateFacture ?? "—", crmCentimes: crm ? crm.factureCentimes : null,
       cpfNumero: cpf?.numeroCpf ?? "—", cpfDossier: cpf?.dossierCpf ?? "—", cpfDate: cpf?.dateCpf ?? "—", cpfReglement: cpf?.reglementCpf ?? null, aCpf: !!cpf,
     });

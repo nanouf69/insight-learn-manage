@@ -2535,6 +2535,13 @@
       "when": 1796831004603,
       "tag": "0361_cma_planning_rendez_vous",
       "breakpoints": true
+    },
+    {
+      "idx": 362,
+      "version": "7",
+      "when": 1796980874472,
+      "tag": "0362_cpf_dossiers_eleves",
+      "breakpoints": true
     }
   ]
 }
