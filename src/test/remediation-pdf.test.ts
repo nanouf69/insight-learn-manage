@@ -41,4 +41,22 @@ describe('PDF Contrôle qualité — historique de remédiation', () => {
     expect(await texte({ remediation: [] })).toContain('Aucun \xe9chec enregistr\xe9');
     expect(await texte({})).not.toContain('SUIVI PAR EXERCICE');
   });
+  it('reprise à 80 % : résolution automatique, message et échec conservés sans traitement manuel', async () => {
+    const exercice_id = 'module_2_exo_1';
+    const remediation = construireRemediation({ reponses: [exo(1, 2, '2026-12-01T10:00:00Z')], evenements: [
+      { id: 'r1', exercice_id, type: 'reprise', tentative: 1, corrigees: 3, fausses: 8, bonnes: 5, total: 10, created_at: '2026-12-02T10:00:00Z' },
+      { id: 'm1', exercice_id, type: 'message_auto', echec_ref: 'reprise:r1', bonnes: 5, total: 10, created_at: '2026-12-02T10:00:01Z' },
+      { id: 'r2', exercice_id, type: 'reprise', tentative: 1, corrigees: 6, fausses: 8, bonnes: 8, total: 10, created_at: '2026-12-03T10:00:00Z' },
+    ] });
+    expect(remediation[0].alerte).toBe(false);
+    expect(remediation[0].exercices[0].resolutionAuto).toMatchObject({ bonnes: 8, total: 10, corrigees: 6, fausses: 8, reussi: true });
+    expect(remediation[0].exercices[0].traitements).toEqual([]);
+    const t = await texte({ remediation }, '/tmp/remediation-resolution-fictif.pdf');
+    expect(t).toContain('R\xe9solu automatiquement');
+    expect(t).toContain('8/10 \\(80 %\\)');
+    expect(t).toContain('Message de suivi automatique');
+    expect(t).toContain('1. \xc9chec : 2/10');
+    expect(t).not.toContain('Alerte :');
+    expect(t).not.toContain('Vu, trait\xe9');
+  });
 });

@@ -1,4 +1,4 @@
-"""Contrat SQL jetable (aucune donnée réelle) : suivi pédagogique par exercice (0363, 0364)."""
+"""Contrat SQL jetable (aucune donnée réelle) : suivi pédagogique et résolution (0363–0365)."""
 import json, os, pathlib, subprocess, tempfile, unittest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TEMP = tempfile.mkdtemp(prefix='suivi-sql-', dir='/tmp'); os.chown(TEMP, 1000, 1000)
@@ -113,6 +113,34 @@ class Contrat(unittest.TestCase):
         self.assertEqual(sql("SET ROLE authenticated; SELECT count(DISTINCT apprenant_id) FROM suivi_pedagogique_evenements", U1), '1')
         self.assertEqual(sql("SET ROLE authenticated; SELECT count(DISTINCT apprenant_id) FROM suivi_pedagogique_evenements", ADM), '2')
 
+    def test_13_resolution_exactement_80_historique_et_reponses_intacts(self):
+        a = eleve(U1); quiz(a, 6, 20); reprise(a, 5, 14); messages(a, U1)
+        avant = sql("SELECT md5(string_agg(r::text, '')) FROM reponses_apprenants r")
+        reprise(a, 10, 14)
+        q = "SELECT resolu_automatiquement, resolution_bonnes, resolution_total, resolution_corrigees, resolution_fausses, traite_le IS NULL, resolu_le IS NOT NULL FROM suivi_pedagogique_semaine_v2(now() - interval '7 days')"
+        self.assertEqual(sql(q, ADM), 't|16|20|10|14|t|t')
+        self.assertEqual(n('message_auto'), '1'); self.assertEqual(n('vu_traite'), '0')
+        self.assertEqual(n('reprise'), '2')
+        self.assertEqual(sql("SELECT md5(string_agg(r::text, '')) FROM reponses_apprenants r"), avant)
+        self.assertEqual(sql(q, ADM), 't|16|20|10|14|t|t')
+
+    def test_14_reprise_sous_80_ou_absente_reste_a_traiter(self):
+        a = eleve(U1); quiz(a, 6, 20); reprise(a, 9, 14)
+        self.assertEqual(sql("SELECT resolu_automatiquement, resolution_ref IS NULL FROM suivi_pedagogique_semaine_v2(now() - interval '7 days')", ADM), 'f|t')
+        b = eleve(U2); archive(b, 1, 10, "now() - interval '1 hour'", 1); quiz(b, 2, 10, tentative=2)
+        self.assertEqual(sql("SELECT count(*) FROM suivi_pedagogique_semaine_v2(now() - interval '7 days') WHERE NOT resolu_automatiquement AND traite_le IS NULL", ADM), '2')
+
+    def test_15_reussite_autre_exercice_ne_resout_pas_et_acces_admin_seul(self):
+        a = eleve(U1); quiz(a, 6, 20); reprise(a, 5, 14)
+        quiz(a, 6, 20, exo='module_2_exo_2'); reprise(a, 14, 14, exo='module_2_exo_2')
+        self.assertEqual(sql("SELECT resolu_automatiquement FROM suivi_pedagogique_semaine_v2(now() - interval '7 days')", ADM), 'f')
+        with self.assertRaisesRegex(RuntimeError, '42501'): sql("SELECT * FROM suivi_pedagogique_semaine_v2(now())", U1)
+        with self.assertRaisesRegex(RuntimeError, '42501'): sql("SET ROLE anon; SELECT * FROM suivi_pedagogique_semaine_v2(now())")
+
+    def test_16_nouvel_echec_apres_resolution_reste_a_traiter(self):
+        a = eleve(U1); quiz(a, 6, 20); reprise(a, 5, 14); reprise(a, 10, 14); reprise(a, 9, 14)
+        self.assertEqual(sql("SELECT count(*) FILTER (WHERE resolu_automatiquement), count(*) FILTER (WHERE NOT resolu_automatiquement) FROM suivi_pedagogique_semaine_v2(now() - interval '7 days')", ADM), '1|1')
+
 def main():
     subprocess.run(AS_USER + ['initdb', '-D', DATA, '-A', 'trust', '--no-locale', '-E', 'UTF8', '-U', 'lovable'], check=True, stdout=subprocess.DEVNULL, env=ENV)
     subprocess.run(AS_USER + ['pg_ctl', '-D', DATA, '-l', TEMP + '/pg.log', '-o', f'-k {TEMP} -p {PORT} -h ""', '-w', 'start'], check=True, stdout=subprocess.DEVNULL, env=ENV)
@@ -124,6 +152,8 @@ def main():
         if r.returncode: raise SystemExit('0363: ' + r.stderr)
         r = psql(['-q', '-f', str(ROOT / 'drizzle/migrations/0364_suivi_pedagogique_lecture_unique.sql')])
         if r.returncode: raise SystemExit('0364: ' + r.stderr)
+        r = psql(['-q', '-f', str(ROOT / 'drizzle/migrations/0365_suivi_pedagogique_resolution_automatique.sql')])
+        if r.returncode: raise SystemExit('0365: ' + r.stderr)
         if not unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(Contrat)).wasSuccessful(): raise SystemExit(1)
     finally:
         subprocess.run(AS_USER + ['pg_ctl', '-D', DATA, '-m', 'immediate', 'stop'], stdout=subprocess.DEVNULL, env=ENV)

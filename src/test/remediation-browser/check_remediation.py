@@ -18,7 +18,7 @@ async def run(width):
         browser = await p.chromium.launch(headless=True)
         page = await browser.new_page(viewport={"width": width, "height": 1800})
         errors, ecritures, contacts, evenements, vus = [], [], [], list(EVENEMENTS), []
-        semaine = [SEM(A1, "FICTIF", nb_questions=1, derniere_question="Question fictive"), SEM(A2, "AUTRE", ref="tentative:2", corrigees=None, fausses=None, message_auto_le=None, traite_le="2026-12-10T12:00:00Z", traite_par="Formateur Fictif")]
+        semaine = [SEM(A1, "FICTIF", nb_questions=1, derniere_question="Question fictive"), SEM(A2, "AUTRE", ref="tentative:2", corrigees=None, fausses=None, message_auto_le=None, traite_le="2026-12-10T12:00:00Z", traite_par="Formateur Fictif"), SEM(A2, "RÉSOLU", ref="reprise:r0", resolu_automatiquement=True, resolu_le="2026-12-11T10:00:00Z", resolution_ref="reprise:r2", resolution_bonnes=16, resolution_total=20, resolution_corrigees=10, resolution_fausses=14)]
         page.on("pageerror", lambda e: errors.append(str(e)))
         async def backend(route):
             req = route.request
@@ -73,15 +73,30 @@ async def run(width):
             assert len(posts) == 1 and json.loads(posts[0][2])["type_contact"] == "rendez_vous" and json.loads(posts[0][2])["module_id"] == 2, posts
             await carte.screenshot(path=str(SHOTS / f"remediation_{width}_traite.png"))
             print(f"{width}px ok: alerte par exercice après 2 échecs, reprise 5/14, message automatique, « Vu, traité » avec nom, contact facultatif")
+            # Résolution après une nouvelle reprise : l'historique et le contact sont conservés.
+            evenements.append(EVT("r2", "reprise", corrigees=10, fausses=14, bonnes=16, total=20, created_at="2026-12-11T10:00:00Z"))
+            await page.reload()
+            carte = page.get_by_test_id("remediation-modules")
+            await expect(carte.get_by_text("Résolu automatiquement", exact=False)).to_be_visible()
+            await expect(carte.get_by_text("10/14 questions corrigées — résultat après reprise 16/20 (80 %)", exact=False).first).to_be_visible()
+            await expect(carte.get_by_role("alert")).to_have_count(0)
+            await expect(carte.get_by_role("button", name="Vu, traité")).to_have_count(0)
+            await expect(carte.get_by_text("Message de suivi automatique (automatique)", exact=False)).to_be_visible()
+            await expect(carte.get_by_text("✓ Rendez-vous — 09/12/2026", exact=False)).to_be_visible()
+            await carte.screenshot(path=str(SHOTS / f"resolution_{width}.png"))
+            print(f"{width}px ok: résolution à 80 %, historique et contacts conservés après relecture")
             # 1b. Tableau de bord : suivi de la semaine
             vus.clear()
             await page.goto(BASE + "?vue=semaine")
             bloc = page.get_by_test_id("suivi-pedagogique-semaine")
             await expect(bloc.get_by_text("Suivi pédagogique de la semaine")).to_be_visible()
             await expect(bloc.get_by_text("1 à traiter")).to_be_visible()
-            await expect(bloc.get_by_role("row")).to_have_count(3)
+            await expect(bloc.get_by_role("row")).to_have_count(4)
+            resolue = bloc.get_by_role("row").filter(has_text="RÉSOLU")
+            await expect(resolue.get_by_text("Résolu automatiquement", exact=True)).to_be_visible()
+            await expect(resolue.get_by_role("button", name=re.compile("Vu, traité"))).to_have_count(0)
             await expect(bloc.get_by_text("11/20 (55 %)").first).to_be_visible()
-            await expect(bloc.get_by_text("Envoyé le 10/12/2026", exact=False)).to_be_visible()
+            await expect(bloc.get_by_text("Envoyé le 10/12/2026", exact=False)).to_have_count(2)
             await expect(bloc.get_by_text("Non envoyé")).to_be_visible()
             await expect(bloc.get_by_text("« Question fictive »")).to_be_visible()
             await expect(bloc.get_by_text("Vu, traité par Formateur Fictif", exact=False)).to_have_count(1)
