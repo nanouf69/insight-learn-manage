@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { generateDocumentIndividuelPdf } from "../lib/pdf/document-individuel";
 
 describe.each([
-  ["analyse-besoin", "Analyse du besoin", "1. COORDONNEES DU STAGIAIRE"],
-  ["projet-professionnel", "Questionnaire projet professionnel", "INFORMATIONS GENERALES"],
+  ["analyse-besoin", "Analyse du besoin", "1. COORDONNÉES DU STAGIAIRE"],
+  ["projet-professionnel", "Questionnaire projet professionnel", "IDENTIFICATION DU CANDIDAT"],
 ])("Position de la décision : %s", (type, titre, sectionContenu) => {
   it("imprime la décision juste avant les signatures, après le contenu du document", async () => {
     const document = {

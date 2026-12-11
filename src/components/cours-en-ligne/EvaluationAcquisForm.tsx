@@ -324,7 +324,8 @@ const EvaluationAcquisForm = ({ formationType, apprenantId, onComplete }: Evalua
 
           <Label>Signature du stagiaire *</Label>
           <SignaturePad value={signature} onChange={setSignature} />
-          <Button size="lg" className="w-full gap-2" onClick={handleSubmit} disabled={!allFilled}>
+          {!signature && <p className="text-sm font-medium text-destructive">Signez dans le cadre ci-dessus pour pouvoir valider.</p>}
+          <Button size="lg" className="w-full gap-2" onClick={handleSubmit} disabled={!allFilled || !signature}>
             <CheckCircle2 className="w-5 h-5" />
             Valider l'évaluation des acquis
           </Button>

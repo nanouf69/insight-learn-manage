@@ -256,8 +256,10 @@ export default function CompetencesChecklist({ data, apprenantNom, apprenantId, 
               Cliquez sur « Valider le test de compétences » ci-dessous pour pouvoir passer à la suite.
             </p>
           </div>
+          {!signature && <p className="text-sm font-medium text-destructive">Signez dans le cadre ci-dessus pour pouvoir valider.</p>}
           <Button
             className="w-full"
+            disabled={!signature}
             onClick={handleSubmit}
           >
             {allAnswered ? "✅ Valider le test de compétences pour continuer" : `Répondez à toutes les questions (${answeredCount}/${totalItems})`}

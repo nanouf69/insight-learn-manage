@@ -462,8 +462,9 @@ export default function AnalyseBesoinForm({
 
       {/* Submit */}
       <Card className="border-primary/30 bg-primary/5">
-        <CardContent className="p-4">
-          <Button className="w-full" onClick={handleSubmit}>
+        <CardContent className="p-4 space-y-2">
+          {!hasSigned && <p className="text-sm font-medium text-destructive">Signez dans le cadre ci-dessus pour pouvoir valider.</p>}
+          <Button className="w-full" onClick={handleSubmit} disabled={!hasSigned}>
             ✅ Valider l'analyse du besoin
           </Button>
         </CardContent>

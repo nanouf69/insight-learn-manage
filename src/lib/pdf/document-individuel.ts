@@ -15,6 +15,7 @@ import {
   getStagiaireSignatureName,
   isImageSignature,
 } from '@/lib/pdf/document-signatures';
+import { CLES_ANALYSE_PORTAIL, NON_REPONDU, QUESTIONS_PORTAIL, formaterReponse, reponseRenseignee, sectionsProjetProfessionnel } from '@/lib/pdf/libellesFormulairesPedagogiques';
 
 // Returns the next upcoming theoretical exam session strictly after `today`,
 // or null if all configured dates are past.
@@ -47,92 +48,69 @@ const COMPANY_INFO = {
 
 const FIELD_LABELS: Record<string, string> = {
   formType: 'Type de formation',
-  dateEntretien: "Date d'entretien",
-  conseiller: 'Conseiller',
+  dateEntretien: "Date de l'entretien",
+  conseiller: 'Conseiller / Formateur',
   lieuNaissance: 'Lieu de naissance',
   statutActuel: 'Statut actuel',
-  metierActuel: 'Metier actuel',
-  anciennete: 'Anciennete',
+  metierActuel: 'Métier / Secteur actuel',
+  anciennete: 'Ancienneté dans le poste',
   niveauFormation: 'Niveau de formation',
-  motivations: 'Motivations',
-  dejaTransport: 'Experience transport',
-  detailTransport: 'Detail transport',
-  permis3ans: 'Permis > 3 ans',
-  datePermis: 'Date du permis',
-  modeExercice: "Mode d'exercice",
-  plateformes: 'Plateformes envisagees',
-  diffTaxiVtc: 'Difference Taxi/VTC',
-  modeExerciceTaxi: "Mode d'exercice Taxi",
-  demandeADS: 'Demande ADS',
-  zoneExercice: "Zone d'exercice",
-  zoneAutre: 'Zone (autre)',
-  activitesCompl: 'Activites complementaires',
-  demarchesEntreprise: 'Demarches entreprise',
-  craintes: 'Craintes',
-  commentConnu: 'Comment connu',
-  consulteProgram: 'Programme consulte',
-  saitExamen: "Connaissance de l'examen",
-  connaitZone: 'Connaissance de la zone',
-  conduiteUrbaine: 'Conduite urbaine',
-  connaitSites: 'Connaissance des sites',
-  besoinsAdaptation: 'Besoins adaptation',
-  accesOrdinateur: 'Acces ordinateur',
-  precisionsBesoins: 'Precisions besoins',
-  coherenceProjet: 'Coherence du projet',
-  niveauMotivation: 'Niveau de motivation',
-  observations: 'Observations',
-  nom: 'Nom', prenom: 'Prenom', email: 'Email', telephone: 'Telephone',
+  motivations: 'Pourquoi souhaitez-vous devenir conducteur ?',
+  dejaTransport: 'Avez-vous déjà exercé une activité de transport de personnes ?',
+  detailTransport: 'Précisez (type, durée, employeur)',
+  permis3ans: 'Permis de conduire depuis plus de 3 ans ?',
+  datePermis: "Date d'obtention du permis",
+  modeExercice: "Mode d'exercice envisagé après la certification ?",
+  plateformes: 'Plateformes envisagées',
+  diffTaxiVtc: 'Connaissez-vous la différence entre le taxi et le VTC ?',
+  modeExerciceTaxi: "Mode d'exercice envisagé après l'obtention de la carte taxi ?",
+  demandeADS: 'Avez-vous envisagé de demander une ADS ?',
+  zoneExercice: "Zone d'exercice envisagée ?",
+  zoneAutre: 'Précisez la zone',
+  activitesCompl: 'Activités complémentaires au taxi ?',
+  demarchesEntreprise: 'Démarches pour créer votre entreprise ?',
+  craintes: 'Principales craintes ou difficultés anticipées',
+  commentConnu: 'Comment avez-vous connu FTRANSPORT ?',
+  consulteProgram: 'Avez-vous consulté le programme de formation ?',
+  saitExamen: "Savez-vous ce qu'implique l'examen ?",
+  connaitZone: "Connaissez-vous bien la zone d'exercice ?",
+  conduiteUrbaine: 'Expérience de conduite en milieu urbain dense ?',
+  connaitSites: 'Connaissance des sites et bâtiments publics de Lyon ?',
+  besoinsAdaptation: "Besoins d'adaptation pédagogique ?",
+  accesOrdinateur: 'Accès à un ordinateur ou tablette pour le e-learning ?',
+  precisionsBesoins: 'Précisions éventuelles',
+  coherenceProjet: 'Cohérence du projet professionnel',
+  niveauMotivation: 'Niveau de motivation perçu',
+  observations: 'Observations du conseiller',
+  nom: 'Nom', prenom: 'Prénom', email: 'Email', telephone: 'Téléphone',
   adresse: 'Adresse', codePostal: 'Code postal', ville: 'Ville',
   formationVTC: 'Formation VTC', formationTAXI: 'Formation TAXI',
-  eligibility: 'Eligibilite', complementary: 'Complementaire',
-  centreFormation: 'Centre de formation', typeHandicap: 'Type handicap', besoinsCompensation: "Quels sont les besoins en compensation necessaires (humains, materiels, techniques et pedagogiques) ?", adaptationsOrganisme: "Quelles sont les adaptations mises en place par l'organisme de formation a la conception de l'information ?",
-  engagementAccepted: 'Engagement accepte', dateDocument: 'Date du document',
+  eligibility: 'Éligibilité', complementary: 'Complémentaire',
+  centreFormation: 'Centre de formation', typeHandicap: 'Type de handicap', besoinsCompensation: "Quels sont les besoins en compensation nécessaires (humains, matériels, techniques et pédagogiques) ?", adaptationsOrganisme: "Quelles sont les adaptations mises en place par l'organisme de formation à la conception de l'information ?",
+  engagementAccepted: 'Engagement accepté', dateDocument: 'Date du document',
   noteGlobale: 'Note globale', pointsForts: 'Points forts',
-  pointsAmeliorer: 'Points a ameliorer', suggestions: 'Suggestions',
+  pointsAmeliorer: 'Points à améliorer', suggestions: 'Suggestions',
   formationType: 'Type de formation', commentaires: 'Commentaires',
-  cgv_accepted: 'CGV acceptees', ri_accepted: 'Reglement interieur accepte',
+  cgv_accepted: 'CGV acceptées', ri_accepted: 'Règlement intérieur accepté',
   cgv_accepted_at: "Date d'acceptation des CGV", cgv_version: 'Version des CGV',
-  accepted: 'Accepte', accepted_at: 'Date acceptation',
+  accepted: 'Accepté', accepted_at: 'Date acceptation',
   signed_at: 'Date de signature', formationLabel: 'Formation',
   horaires: 'Horaires de formation',
-  type_formation: 'Type de formation', prix: 'Prix', duree: 'Duree',
+  type_formation: 'Type de formation', prix: 'Prix', duree: 'Durée',
   date_formation: 'Date de formation', date_inscription: "Date d'inscription",
   mode_financement: 'Mode de financement', code_postal: 'Code postal',
-  // Pre-information publique - Analyse du besoin
-  situation_actuelle: 'Quelle est votre situation actuelle ?',
-  niveau_etude: "Quel est votre niveau d'etudes ?",
-  experience_transport: 'Avez-vous une experience dans le transport de personnes ?',
-  type_experience: 'Si oui, dans quel secteur ?',
-  permis_conduire: 'Depuis combien de temps avez-vous le permis B ?',
-  motivation: 'Quelle est votre principale motivation pour cette formation ?',
-  disponibilite: 'Quelles sont vos disponibilites pour suivre la formation ?',
-  financement: 'Quel mode de financement envisagez-vous ?',
-  besoins_specifiques: 'Avez-vous des besoins specifiques ?',
-  comment_connu: 'Comment avez-vous connu FTRANSPORT ?',
-  attentes: 'Quelles sont vos principales attentes vis-a-vis de la formation ?',
-  delai_formation: 'Quand souhaitez-vous commencer la formation ?',
-  // Pre-information publique - Projet professionnel
-  objectif_court_terme: 'Quel est votre objectif a court terme (6 mois) ?',
-  objectif_moyen_terme: 'Quel est votre objectif a moyen terme (1 a 3 ans) ?',
-  type_activite: "Quel type d'activite envisagez-vous ?",
-  zone_geographique: 'Dans quelle zone geographique souhaitez-vous exercer ?',
-  statut_juridique: 'Quel statut juridique envisagez-vous ?',
-  vehicule_prevu: 'Avez-vous deja prevu un vehicule pour votre activite ?',
-  budget_investissement: "Quel est votre budget d'investissement estime ?",
-  date_debut_activite: 'Quand souhaitez-vous demarrer votre activite professionnelle ?',
-  connaissance_reglementation: 'Connaissez-vous la reglementation du secteur ?',
-  plateforme_envisagee: 'Envisagez-vous de travailler avec une plateforme de mise en relation ?',
-  accompagnement_souhaite: 'Souhaitez-vous un accompagnement apres la formation ?',
+  // Portail public de pré-information : questions mot pour mot
+  ...QUESTIONS_PORTAIL,
 };
 
 const TYPE_TITLES: Record<string, string> = {
   'test-competences': 'FICHE DE POSITIONNEMENT STAGIAIRE',
   'projet-professionnel': 'QUESTIONNAIRE PROJET PROFESSIONNEL',
   'analyse-besoin': 'ANALYSE DU BESOIN',
-  'evaluation-acquis': 'EVALUATION PEDAGOGIQUE',
-  'satisfaction': 'ENQUETE DE SATISFACTION',
-  'cgv-acceptation': 'CONDITIONS GENERALES DE VENTE',
-  'cgv-ri-acceptation': 'CGV ET REGLEMENT INTERIEUR',
+  'evaluation-acquis': 'ÉVALUATION PÉDAGOGIQUE',
+  'satisfaction': 'ENQUÊTE DE SATISFACTION',
+  'cgv-acceptation': 'CONDITIONS GÉNÉRALES DE VENTE',
+  'cgv-ri-acceptation': 'CGV ET RÈGLEMENT INTÉRIEUR',
   'devis-formation-continue': 'DEVIS DE FORMATION CONTINUE',
 };
 
@@ -152,8 +130,10 @@ function ensureSpace(doc: jsPDF, y: number, needed: number): number {
 
 // ---- Render helpers ----
 
+// Un titre de section n'est jamais laissé seul en bas de page : il réserve la place de sa première question.
+const HAUTEUR_BLOC_SOLIDAIRE = 42;
 function renderSectionHeader(doc: jsPDF, title: string, y: number, margin: number, pw: number): number {
-  y = ensureSpace(doc, y, 14);
+  y = ensureSpace(doc, y, 12 + HAUTEUR_BLOC_SOLIDAIRE);
   doc.setFillColor(13, 37, 64);
   doc.rect(margin, y - 3, pw - margin * 2, 9, 'F');
   doc.setFontSize(9);
@@ -166,10 +146,11 @@ function renderSectionHeader(doc: jsPDF, title: string, y: number, margin: numbe
 function renderQA(doc: jsPDF, question: string, answer: string, y: number, margin: number, pw: number, dateFormation = false, admisRouge = false): number {
   const maxW = pw - margin * 2 - 16;
 
-  // Question
-  y = ensureSpace(doc, y, 14);
+  // Question et réponse restent sur la même page quand elles tiennent dans un bloc.
   doc.setFontSize(dateFormation ? 10 : 8);
   doc.setFont('helvetica', 'bold');
+  const hauteurBloc = (doc.splitTextToSize(`Question : ${question}`, maxW).length + doc.splitTextToSize(`Réponse : ${answer || NON_REPONDU}`, maxW).length) * 4.5 + 3;
+  y = ensureSpace(doc, y, hauteurBloc <= HAUTEUR_BLOC_SOLIDAIRE ? hauteurBloc : 10);
   if (dateFormation) doc.setTextColor(185, 28, 28);
   else doc.setTextColor(13, 37, 64);
   const qLines = doc.splitTextToSize(`Question : ${question}`, maxW);
@@ -180,8 +161,8 @@ function renderQA(doc: jsPDF, question: string, answer: string, y: number, margi
   doc.setFont('helvetica', dateFormation || admisRouge ? 'bold' : 'normal');
   if (dateFormation || admisRouge) doc.setTextColor(185, 28, 28);
   else doc.setTextColor(30, 30, 30);
-  const displayAnswer = answer || '(Non repondu)';
-  const aLines = doc.splitTextToSize(`Reponse : ${displayAnswer}`, maxW);
+  const displayAnswer = answer || NON_REPONDU;
+  const aLines = doc.splitTextToSize(`Réponse : ${displayAnswer}`, maxW);
   for (const l of aLines) { y = ensureSpace(doc, y, 5); doc.text(l, margin + 10, y); y += 4.5; }
 
   // Special case: theoretical exam date in the past → show next upcoming session
@@ -196,7 +177,7 @@ function renderQA(doc: jsPDF, question: string, answer: string, y: number, margi
         doc.setFont('helvetica', 'italic');
         doc.setTextColor(185, 28, 28); // red-700
         const noteLines = doc.splitTextToSize(
-          `Cette session est passee. Prochaine session : ${next.date} (${next.horaire}) - ${next.lieu}`,
+          `Cette session est passée. Prochaine session : ${next.date} (${next.horaire}) - ${next.lieu}`,
           maxW,
         );
         for (const l of noteLines) { y = ensureSpace(doc, y, 5); doc.text(l, margin + 10, y); y += 4.5; }
@@ -218,7 +199,7 @@ function renderField(doc: jsPDF, key: string, value: any, y: number, margin: num
     doc.setFontSize(8);
     doc.setFont('helvetica', 'italic');
     doc.setTextColor(34, 150, 60);
-    doc.text(`${getLabel(key)} : [Signature numerique presente]`, margin + 6, y);
+    doc.text(`${getLabel(key)} : [Signature numérique présente]`, margin + 6, y);
     return y + 6;
   }
 
@@ -319,7 +300,7 @@ function renderTestCompetences(doc: jsPDF, donnees: any, y: number, margin: numb
       for (const [key, value] of sectionAnswers) {
         const qIdx = parseInt(key.split('-')[1]);
         const questionText = sectionItems?.[qIdx] || `Question ${qIdx + 1}`;
-        y = renderQA(doc, questionText, String(value), y, margin, pw);
+        y = renderQA(doc, questionText, formaterReponse(value), y, margin, pw);
       }
     }
   }
@@ -350,7 +331,7 @@ function renderCommentairePositionnement(doc: jsPDF, donnees: any, y: number, ma
 }
 
 function renderSatisfaction(doc: jsPDF, donnees: any, y: number, margin: number, pw: number): number {
-  const NOTES: Record<number, string> = { 1: 'Tres insatisfait', 2: 'Insatisfait', 3: 'Neutre', 4: 'Satisfait', 5: 'Tres satisfait' };
+  const NOTES: Record<number, string> = { 1: 'Très insatisfait', 2: 'Insatisfait', 3: 'Neutre', 4: 'Satisfait', 5: 'Très satisfait' };
 
   if (donnees.parties && Array.isArray(donnees.parties)) {
     for (const partie of donnees.parties) {
@@ -358,7 +339,7 @@ function renderSatisfaction(doc: jsPDF, donnees: any, y: number, margin: number,
 
       if (partie.criteres && Array.isArray(partie.criteres)) {
         for (const c of partie.criteres) {
-          const noteLabel = c.value != null ? `${c.value}/5 - ${NOTES[c.value] || ''}` : 'Non repondu';
+          const noteLabel = c.value != null ? `${c.value}/5 - ${NOTES[c.value] || ''}` : 'Non répondu';
           y = renderQA(doc, c.label, noteLabel, y, margin, pw);
         }
       }
@@ -372,7 +353,7 @@ function renderSatisfaction(doc: jsPDF, donnees: any, y: number, margin: number,
 }
 
 function renderEvaluationAcquis(doc: jsPDF, donnees: any, y: number, margin: number, pw: number): number {
-  const NIVEAUX: Record<string, string> = { A: 'Acquis', B: 'En cours', C: 'Non acquis', D: 'Non evalue' };
+  const NIVEAUX: Record<string, string> = { A: 'Acquis', B: 'En cours', C: 'Non acquis', D: 'Non évalué' };
 
   if (donnees.parties && Array.isArray(donnees.parties)) {
     for (const partie of donnees.parties) {
@@ -401,50 +382,27 @@ function renderProjetProfessionnel(doc: jsPDF, donnees: any, y: number, margin: 
     y = renderSectionHeader(doc, 'PROJET PROFESSIONNEL', y, margin, pw);
     for (const [key, value] of Object.entries(donnees.reponses)) {
       const question = getLabel(key);
-      const answer = Array.isArray(value) ? (value as string[]).join(', ') : String(value || '(Non repondu)');
+      const answer = formaterReponse(value);
       y = renderQA(doc, question, answer, y, margin, pw);
     }
     return y;
   }
 
-  const SECTIONS = [
-    { title: 'INFORMATIONS GENERALES', keys: ['formType', 'dateEntretien', 'conseiller', 'lieuNaissance'] },
-    { title: 'SITUATION ACTUELLE', keys: ['statutActuel', 'metierActuel', 'anciennete', 'niveauFormation'] },
-    { title: 'PROJET PROFESSIONNEL', keys: ['motivations', 'dejaTransport', 'detailTransport', 'permis3ans', 'datePermis', 'modeExercice', 'plateformes', 'diffTaxiVtc', 'modeExerciceTaxi', 'demandeADS', 'zoneExercice', 'zoneAutre', 'activitesCompl', 'demarchesEntreprise', 'craintes'] },
-    { title: 'CONNAISSANCES PREALABLES', keys: ['commentConnu', 'consulteProgram', 'saitExamen', 'connaitZone', 'conduiteUrbaine', 'connaitSites'] },
-    { title: 'BESOINS SPECIFIQUES', keys: ['besoinsAdaptation', 'accesOrdinateur', 'precisionsBesoins', 'besoinsCompensation', 'adaptationsOrganisme'] },
-    { title: 'AVIS CONSEILLER', keys: ['coherenceProjet', 'niveauMotivation', 'observations'] },
-  ];
-
-  for (const section of SECTIONS) {
-    const filled = section.keys.filter(k => donnees[k] !== undefined && donnees[k] !== null && donnees[k] !== '');
+  // Questions mot pour mot comme dans le formulaire rempli ; réponses listes/cases en clair.
+  for (const section of sectionsProjetProfessionnel(donnees.formType)) {
+    const filled = section.questions.filter(q => reponseRenseignee(donnees[q.cle]));
     if (filled.length === 0) continue;
-    y = renderSectionHeader(doc, section.title, y, margin, pw);
-    for (const key of filled) {
-      y = renderQA(doc, getLabel(key), String(donnees[key]), y, margin, pw);
-    }
+    y = renderSectionHeader(doc, section.titre, y, margin, pw);
+    for (const q of filled) y = renderQA(doc, q.question, formaterReponse(donnees[q.cle]), y, margin, pw);
   }
   return y;
 }
 
 // 12 questions QCM du portail public /pre-information (Analyse du besoin)
-const PORTAL_ANALYSE_QUESTIONS: Array<{ key: string; question: string }> = [
-  { key: 'situation_actuelle', question: 'Quelle est votre situation actuelle ?' },
-  { key: 'niveau_etude', question: "Quel est votre niveau d'etudes ?" },
-  { key: 'experience_transport', question: 'Avez-vous une experience dans le transport de personnes ?' },
-  { key: 'type_experience', question: 'Si oui, dans quel secteur ?' },
-  { key: 'permis_conduire', question: 'Depuis combien de temps avez-vous le permis B ?' },
-  { key: 'motivation', question: 'Quelle est votre principale motivation pour cette formation ?' },
-  { key: 'disponibilite', question: 'Quelles sont vos disponibilites pour suivre la formation ?' },
-  { key: 'financement', question: 'Quel mode de financement envisagez-vous ?' },
-  { key: 'besoins_specifiques', question: 'Avez-vous des besoins specifiques ?' },
-  { key: 'comment_connu', question: 'Comment avez-vous connu FTRANSPORT ?' },
-  { key: 'attentes', question: 'Quelles sont vos principales attentes vis-a-vis de la formation ?' },
-  { key: 'delai_formation', question: 'Quand souhaitez-vous commencer la formation ?' },
-];
+const PORTAL_ANALYSE_QUESTIONS = CLES_ANALYSE_PORTAIL.map(key => ({ key, question: QUESTIONS_PORTAIL[key] }));
 
 function renderAnalyseBesoin(doc: jsPDF, donnees: any, y: number, margin: number, pw: number): number {
-  const yesNo = (v: any) => (v === true ? 'Oui' : v === false ? 'Non' : '(Non repondu)');
+  const yesNo = (v: any) => (v === true ? 'Oui' : v === false ? 'Non' : NON_REPONDU);
   const hasPortalReponses = donnees.reponses && typeof donnees.reponses === 'object'
     && Object.keys(donnees.reponses).length > 0;
 
@@ -456,14 +414,12 @@ function renderAnalyseBesoin(doc: jsPDF, donnees: any, y: number, margin: number
     y = renderSectionHeader(doc, 'ANALYSE DU BESOIN', y, margin, pw);
     for (const { key, question } of PORTAL_ANALYSE_QUESTIONS) {
       const value = donnees.reponses[key];
-      const answer = Array.isArray(value)
-        ? (value.length ? value.join(', ') : '(Non repondu)')
-        : (value !== undefined && value !== null && value !== '' ? String(value) : '(Non repondu)');
+      const answer = formaterReponse(value);
       y = renderQA(doc, question, answer, y, margin, pw);
     }
     if (donnees.autres && typeof donnees.autres === 'object') {
       for (const [k, v] of Object.entries(donnees.autres)) {
-        if (v) y = renderQA(doc, `Precision (${getLabel(k)})`, String(v), y, margin, pw);
+        if (v) y = renderQA(doc, `Précision (${getLabel(k)})`, formaterReponse(v), y, margin, pw);
       }
     }
     return y;
@@ -472,12 +428,12 @@ function renderAnalyseBesoin(doc: jsPDF, donnees: any, y: number, margin: number
   // === Cas 2 : apprenant présentiel — fiche client classique ===
   // (Pour le présentiel, l'analyse du besoin détaillée est dans le module Introduction.)
   const identityKeys: Array<[string, any]> = [
-    ['Nom', donnees.nom], ['Prenom', donnees.prenom],
+    ['Nom', donnees.nom], ['Prénom', donnees.prenom],
     ['Adresse', donnees.adresse], ['Code postal', donnees.codePostal], ['Ville', donnees.ville],
-    ['Telephone', donnees.telephone], ['E-mail', donnees.email],
+    ['Téléphone', donnees.telephone], ['E-mail', donnees.email],
   ];
   if (identityKeys.some(([, v]) => v)) {
-    y = renderSectionHeader(doc, '1. COORDONNEES DU STAGIAIRE', y, margin, pw);
+    y = renderSectionHeader(doc, '1. COORDONNÉES DU STAGIAIRE', y, margin, pw);
     for (const [label, val] of identityKeys) {
       if (val) y = renderQA(doc, label, String(val), y, margin, pw);
     }
@@ -487,28 +443,28 @@ function renderAnalyseBesoin(doc: jsPDF, donnees: any, y: number, margin: number
   const formations: string[] = [];
   if (donnees.formationVTC) formations.push('Habilitation VTC (RS5637)');
   if (donnees.formationTAXI) formations.push('Habilitation TAXI (RS5635)');
-  y = renderQA(doc, 'Formation souhaitee (réponse d’origine)', formations.length ? formations.join(' + ') : '(Non renseignée)', y, margin, pw);
+  y = renderQA(doc, 'Formation souhaitée (réponse d’origine)', formations.length ? formations.join(' + ') : '(Non renseignée)', y, margin, pw);
 
   const eligibilityQuestions = [
-    "Avez-vous deja perdu 6 points d'un coup sur votre permis de conduire ?",
-    "Avez-vous deja ete condamne pour conduite d'un vehicule sans permis ?",
-    "Avez-vous ete condamne pour refus de restitution du permis malgre son annulation, invalidation ou interdiction de l'obtenir ?",
-    "Avez-vous deja ete condamne a au moins 6 mois d'emprisonnement pour vol, escroquerie, abus de confiance, atteinte volontaire a l'integrite de la personne, agression sexuelle ou infraction a la legislation sur les stupefiants (en France ou a l'etranger) ?",
+    "Avez-vous déjà perdu 6 points d'un coup sur votre permis de conduire ?",
+    "Avez-vous déjà été condamné pour conduite d'un véhicule sans permis ?",
+    "Avez-vous été condamné pour refus de restitution du permis malgré son annulation, invalidation ou interdiction de l'obtenir ?",
+    "Avez-vous déjà été condamné à au moins 6 mois d'emprisonnement pour vol, escroquerie, abus de confiance, atteinte volontaire à l'intégrité de la personne, agression sexuelle ou infraction à la législation sur les stupéfiants (en France ou à l'étranger) ?",
     "Avez-vous le casier judiciaire B3 vierge ?",
   ];
   const elig = donnees.eligibility || {};
-  y = renderSectionHeader(doc, "3. CRITERES D'ELIGIBILITE ET DE MORALITE", y, margin, pw);
+  y = renderSectionHeader(doc, "3. CRITÈRES D'ÉLIGIBILITÉ ET DE MORALITÉ", y, margin, pw);
   eligibilityQuestions.forEach((q, i) => {
     y = renderQA(doc, q, yesNo(elig[`e${i}`]), y, margin, pw);
   });
   y = renderQA(doc, 'Information casier judiciaire', "Important : si le casier judiciaire (bulletin n°2) comporte une mention, vous pouvez suivre la formation, mais vous ne pourrez pas obtenir la carte professionnelle tant que la mention reste inscrite. Vous pouvez demander l'effacement de la mention du bulletin n°2 ; cet effacement n'est pas garanti et le délai d'attente peut être long. La demande de carte professionnelle pourra se faire après la formation, et l'examen reste valide, sous réserve que la législation ne change pas entre-temps.", y, margin, pw);
 
   const complementaryQuestions = [
-    "Avez-vous deja realise une formation TAXI (en initiale ou en continue) ?",
-    "Etes-vous en situation de handicap ?",
+    "Avez-vous déjà réalisé une formation TAXI (en initiale ou en continue) ?",
+    "Êtes-vous en situation de handicap ?",
   ];
   const comp = donnees.complementary || {};
-  y = renderSectionHeader(doc, '4. INFORMATIONS COMPLEMENTAIRES', y, margin, pw);
+  y = renderSectionHeader(doc, '4. INFORMATIONS COMPLÉMENTAIRES', y, margin, pw);
   complementaryQuestions.forEach((q, i) => {
     y = renderQA(doc, q, yesNo(comp[`c${i}`]), y, margin, pw);
     if (i === 0 && comp[`c${i}`] === true && donnees.centreFormation) {
@@ -518,13 +474,13 @@ function renderAnalyseBesoin(doc: jsPDF, donnees: any, y: number, margin: number
       y = renderQA(doc, 'Type de handicap', String(donnees.typeHandicap), y, margin, pw);
     }
     if (i === 1 && comp[`c${i}`] === true) {
-      y = renderQA(doc, "Quels sont les besoins en compensation necessaires (humains, materiels, techniques et pedagogiques) ?", String(donnees.besoinsCompensation || '(Non renseigne)'), y, margin, pw);
-      y = renderQA(doc, "Quelles sont les adaptations mises en place par l'organisme de formation a la conception de l'information ?", String(donnees.adaptationsOrganisme || '(Non renseigne)'), y, margin, pw);
+      y = renderQA(doc, "Quels sont les besoins en compensation nécessaires (humains, matériels, techniques et pédagogiques) ?", String(donnees.besoinsCompensation || '(Non renseigné)'), y, margin, pw);
+      y = renderQA(doc, "Quelles sont les adaptations mises en place par l'organisme de formation à la conception de l'information ?", String(donnees.adaptationsOrganisme || '(Non renseigné)'), y, margin, pw);
     }
   });
 
   y = renderSectionHeader(doc, '5. ENGAGEMENT', y, margin, pw);
-  y = renderQA(doc, "Le stagiaire s'engage sur l'exactitude des reponses fournies",
+  y = renderQA(doc, "Le stagiaire s'engage sur l'exactitude des réponses fournies",
     yesNo(donnees.engagementAccepted), y, margin, pw);
   if (donnees.dateDocument) {
     y = renderQA(doc, 'Date du document', String(donnees.dateDocument), y, margin, pw);
@@ -562,14 +518,14 @@ function renderCGV(doc: jsPDF, donnees: any, y: number, margin: number, pw: numb
 }
 
 const ETAPES_BIENVENUE_LIBELLES: Record<string, string> = {
-  etape_3_departement: "Etape 3 - Departement d'examen confirme",
-  etape_4_type_epreuve: "Etape 4 - Type d'epreuve confirme",
-  etape_5_date_examen: "Etape 5 - Date d'examen confirmee",
-  etape_6_formulaire: 'Etape 6 - Formulaire CMA rempli',
-  etape_7_mot_de_passe: 'Etape 7 - Mot de passe cree',
-  etape_8_email_validation: "Etape 8 - E-mail de validation recu",
-  etape_9_activation_compte: 'Etape 9 - Compte active',
-  etape_10_documents: 'Etape 10 - Documents deposes',
+  etape_3_departement: "Étape 3 - Département d'examen confirmé",
+  etape_4_type_epreuve: "Étape 4 - Type d'épreuve confirmé",
+  etape_5_date_examen: "Étape 5 - Date d'examen confirmée",
+  etape_6_formulaire: 'Étape 6 - Formulaire CMA rempli',
+  etape_7_mot_de_passe: 'Étape 7 - Mot de passe créé',
+  etape_8_email_validation: "Étape 8 - E-mail de validation reçu",
+  etape_9_activation_compte: 'Étape 9 - Compte activé',
+  etape_10_documents: 'Étape 10 - Documents déposés',
 };
 
 /** Liste fidèle des cases enregistrées au moment de la signature ; une valeur absente n'est jamais présentée comme cochée. */
@@ -586,7 +542,7 @@ function renderCasesCocheesBienvenue(doc: jsPDF, d: any, y: number, margin: numb
     for (const [k, v] of Object.entries(d.etapes_confirmees)) lignes.push(`${box(v)} ${ETAPES_BIENVENUE_LIBELLES[k] ?? getLabel(k)}`);
   }
   if (lignes.length === 0) return y;
-  y = renderSectionHeader(doc, 'CASES COCHEES AVANT SIGNATURE', y, margin, pw);
+  y = renderSectionHeader(doc, 'CASES COCHÉES AVANT SIGNATURE', y, margin, pw);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
   doc.setTextColor(30, 30, 30);
@@ -596,12 +552,12 @@ function renderCasesCocheesBienvenue(doc: jsPDF, d: any, y: number, margin: numb
   }
   if (engRes.length && d.engagements_resultats?.version) {
     y = ensureSpace(doc, y, 6); doc.setFontSize(7); doc.setTextColor(110, 110, 110);
-    doc.text(`Engagements resultats examen theorique : version ${d.engagements_resultats.version}`, margin + 6, y); y += 6;
+    doc.text(`Engagements résultats examen théorique : version ${d.engagements_resultats.version}`, margin + 6, y); y += 6;
     doc.setFontSize(9); doc.setTextColor(30, 30, 30);
   }
   if (regles.length && d.regles_supplementaires?.version) {
     y = ensureSpace(doc, y, 6); doc.setFontSize(7); doc.setTextColor(110, 110, 110);
-    doc.text(`Regles supplementaires : version ${d.regles_supplementaires.version}`, margin + 6, y); y += 6;
+    doc.text(`Règles supplémentaires : version ${d.regles_supplementaires.version}`, margin + 6, y); y += 6;
   }
   return y + 2;
 }
@@ -615,7 +571,7 @@ function renderDocContent(doc: jsPDF, typeDocument: string, donnees: any, y: num
         // Dossier récent : l'instantané figé fait foi (aucun doublon avec les anciens champs).
         const { engagements_elearning: _e, b2_vierge: _b, parcours_chauffeur_ack: _p, engagements_resultats: _r, regles_supplementaires: _s, etapes_confirmees: _t, ...hist } = reste;
         y = renderGenericContent(doc, hist, y, margin, pw);
-        y = renderSectionHeader(doc, 'INSTANTANE DE VALIDATION - CASES COCHEES ET TEXTES ACCEPTES', y, margin, pw);
+        y = renderSectionHeader(doc, 'INSTANTANÉ DE VALIDATION - CASES COCHÉES ET TEXTES ACCEPTÉS', y, margin, pw);
         doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(30, 30, 30);
         for (const t of lignesInstantaneBienvenue(instantane_validation)) {
           for (const line of doc.splitTextToSize(t, pw - margin * 2 - 12)) { y = ensureSpace(doc, y, 6); doc.text(line, margin + 6, y); y += 4.8; }
@@ -680,7 +636,7 @@ function renderGenericContent(doc: jsPDF, donnees: any, y: number, margin: numbe
       doc.setFontSize(8);
       doc.setFont('helvetica', 'italic');
       doc.setTextColor(34, 150, 60);
-      doc.text(`${getLabel(key)} : [Signature numerique presente]`, margin + 6, y);
+      doc.text(`${getLabel(key)} : [Signature numérique présente]`, margin + 6, y);
       y += 6;
       continue;
     }
@@ -708,7 +664,7 @@ function renderGenericContent(doc: jsPDF, donnees: any, y: number, margin: numbe
         y = renderObjectFields(doc, value, y, margin, pw);
       }
     } else {
-      y = renderQA(doc, getLabel(key), value === null || value === undefined ? '(Non renseigne)' : String(value), y, margin, pw);
+      y = renderQA(doc, getLabel(key), value === null || value === undefined ? '(Non renseigné)' : formaterReponse(value), y, margin, pw);
     }
   }
   return y;
@@ -720,7 +676,8 @@ export async function prechargerSignatureCentre(): Promise<void> {
   if (signatureCentreCache) return;
   try { const { chargerElementAdmin } = await import('@/lib/documentAdminElements'); signatureCentreCache = await chargerElementAdmin('signature'); } catch { /* non admin : nom seul */ }
 }
-const TYPES_SIGNATURE_CENTRE = new Set(['analyse-besoin', 'projet-professionnel', 'test-competences']);
+const TYPES_SIGNATURE_CENTRE = new Set(['analyse-besoin', 'projet-professionnel', 'test-competences', 'evaluation-acquis']);
+export const RESPONSABLE_PEDAGOGIQUE_DEFAUT = 'Naoufal Guenichi';
 
 // ===== Main export =====
 export function generateDocumentIndividuelPdf(
@@ -770,11 +727,11 @@ export function generateDocumentIndividuelPdf(
 
   let completedDateStr = '';
   try {
-    completedDateStr = format(new Date(document.completed_at), 'dd MMMM yyyy a HH:mm', { locale: fr });
+    completedDateStr = format(new Date(document.completed_at), "dd MMMM yyyy 'à' HH:mm", { locale: fr });
   } catch (_) {
     completedDateStr = document.completed_at;
   }
-  if (!pedagogique) doc.text(`Complete le : ${completedDateStr}`, pw - margin - 4, y + 2, { align: 'right' });
+  if (!pedagogique) doc.text(`Complété le : ${completedDateStr}`, pw - margin - 4, y + 2, { align: 'right' });
 
   y += 24;
 
@@ -786,7 +743,7 @@ export function generateDocumentIndividuelPdf(
     doc.setFontSize(10);
     doc.setFont('helvetica', 'italic');
     doc.setTextColor(200, 60, 60);
-    doc.text('Aucune donnee disponible pour ce document.', margin + 6, y);
+    doc.text('Aucune donnée disponible pour ce document.', margin + 6, y);
     y += 10;
   }
 
@@ -795,7 +752,7 @@ export function generateDocumentIndividuelPdf(
     y = ensureSpace(doc, y, 42);
 
     y += 6;
-    y = renderSectionHeader(doc, 'COORDONNEES BANCAIRES POUR REGLEMENT PAR VIREMENT', y, margin, pw);
+    y = renderSectionHeader(doc, 'COORDONNÉES BANCAIRES POUR RÈGLEMENT PAR VIREMENT', y, margin, pw);
     const boxY = y - 2;
     const boxH = 32;
     doc.setFillColor(245, 249, 253);
@@ -807,11 +764,11 @@ export function generateDocumentIndividuelPdf(
     doc.setTextColor(30, 30, 30);
     const ribLines = [
       'Titulaire : SASU SERVICES PRO FTRANSPORT',
-      'Adresse : 86 Route de Genas, 69003 Lyon 3eme',
+      'Adresse : 86 Route de Genas, 69003 Lyon 3ème',
       'Banque : Revolut Bank UAB',
       'IBAN : FR76 2823 3000 0185 7527 9099 426',
       'BIC / SWIFT : REVOFRP2',
-      "Merci d'indiquer en reference du virement : NOM Prenom du stagiaire + intitule de la formation.",
+      "Merci d'indiquer en référence du virement : NOM Prénom du stagiaire + intitulé de la formation.",
     ];
     let ly = boxY + 5;
     for (const line of ribLines) {
@@ -827,7 +784,7 @@ export function generateDocumentIndividuelPdf(
   if (document.donnees && typeof document.donnees === 'object' && donneesWithSignatures.cgv_accepted) {
     y = ensureSpace(doc, y, 38);
     y += 6;
-    y = renderSectionHeader(doc, 'ACCEPTATION DES CONDITIONS GENERALES DE VENTE', y, margin, pw);
+    y = renderSectionHeader(doc, 'ACCEPTATION DES CONDITIONS GÉNÉRALES DE VENTE', y, margin, pw);
     doc.setFillColor(245, 250, 245);
     doc.setDrawColor(34, 150, 60);
     const boxY = y - 2;
@@ -837,14 +794,14 @@ export function generateDocumentIndividuelPdf(
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(30, 60, 30);
     const acceptedAt = donneesWithSignatures.cgv_accepted_at
-      ? (() => { try { return format(new Date(donneesWithSignatures.cgv_accepted_at), "dd/MM/yyyy a HH:mm", { locale: fr }); } catch { return String(donneesWithSignatures.cgv_accepted_at); } })()
+      ? (() => { try { return format(new Date(donneesWithSignatures.cgv_accepted_at), "dd/MM/yyyy 'à' HH:mm", { locale: fr }); } catch { return String(donneesWithSignatures.cgv_accepted_at); } })()
       : '-';
     const version = donneesWithSignatures.cgv_version || 'CGV Ftransport';
     const lines = [
-      `Le stagiaire reconnait avoir pris connaissance et accepte sans reserve les Conditions Generales`,
+      `Le stagiaire reconnaît avoir pris connaissance et accepte sans réserve les Conditions Générales`,
       `de Vente de Ftransport (${version}).`,
-      `Acceptation electronique enregistree le : ${acceptedAt}`,
-      `Cette acceptation est confirmee par la signature electronique apposee ci-dessous.`,
+      `Acceptation électronique enregistrée le : ${acceptedAt}`,
+      `Cette acceptation est confirmée par la signature électronique apposée ci-dessous.`,
     ];
     let ly = boxY + 5;
     for (const line of lines) {
@@ -862,7 +819,7 @@ export function generateDocumentIndividuelPdf(
   }
 
   // ---- Signatures section ----
-  const SIG_BLOCK_HEIGHT = 50; // header + box
+  const SIG_BLOCK_HEIGHT = pedagogique ? 58 : 50; // header + box (+ noms)
   y = ensureSpace(doc, y, SIG_BLOCK_HEIGHT + 6);
   y += 8;
   doc.setDrawColor(200, 200, 200);
@@ -921,18 +878,18 @@ export function generateDocumentIndividuelPdf(
       doc.setTextColor(34, 150, 60);
       doc.setFont('helvetica', 'italic');
       doc.setFontSize(8);
-      doc.text('[Signature numerique enregistree]', x + 4, yTop + 2 + boxH / 2);
+      doc.text('[Signature numérique enregistrée]', x + 4, yTop + 2 + boxH / 2);
     } else if (signedName) {
       doc.setTextColor(30, 30, 30);
       doc.setFont('helvetica', 'italic');
       doc.setFontSize(7.5);
-      const lines = doc.splitTextToSize(`Signe electroniquement : ${signedName}`, colW - 8);
+      const lines = doc.splitTextToSize(`Signé électroniquement : ${signedName}`, colW - 8);
       doc.text(lines, x + 4, yTop + 2 + boxH / 2);
     } else {
       doc.setTextColor(170, 170, 170);
       doc.setFont('helvetica', 'italic');
       doc.setFontSize(8);
-      doc.text('(Non signe)', x + 4, yTop + 2 + boxH / 2);
+      doc.text('(Non signé)', x + 4, yTop + 2 + boxH / 2);
     }
   };
 
@@ -944,12 +901,23 @@ export function generateDocumentIndividuelPdf(
     y,
   );
   drawSignatureBlock(
-    'Signature du responsable pedagogique :',
+    'Signature du responsable pédagogique :',
     donneesWithSignatures.signatureResponsable || (TYPES_SIGNATURE_CENTRE.has(document.type_document) ? signatureCentreCache ?? undefined : undefined),
     pedagogique ? getStagiaireSignatureName({ _signed_by: donneesWithSignatures.responsable_nom }) : 'Naoufal GUENICHI',
     margin + colW + colGap,
     y,
   );
+
+  // Nom de chaque signataire sous sa case : une identification, jamais une preuve de signature.
+  if (pedagogique) {
+    const nomResponsable = getStagiaireSignatureName({ _signed_by: donneesWithSignatures.responsable_nom }) || RESPONSABLE_PEDAGOGIQUE_DEFAUT;
+    doc.setFontSize(8);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(30, 30, 30);
+    doc.text(doc.splitTextToSize(`Nom : ${fullName}`, colW)[0], margin, y + 2 + boxH + 5);
+    doc.text(doc.splitTextToSize(`Nom : ${nomResponsable}`, colW)[0], margin + colW + colGap, y + 2 + boxH + 5);
+    y += 6;
+  }
 
   y += boxH + 6;
 
@@ -960,7 +928,7 @@ export function generateDocumentIndividuelPdf(
     doc.setFontSize(7);
     doc.setTextColor(150, 150, 150);
     doc.text(
-      `${COMPANY_INFO.name} - ${COMPANY_INFO.address} | Document genere le ${format(new Date(), 'dd/MM/yyyy a HH:mm', { locale: fr })}`,
+      `${COMPANY_INFO.name} - ${COMPANY_INFO.address} | Document généré le ${format(new Date(), "dd/MM/yyyy 'à' HH:mm", { locale: fr })}`,
       pw / 2, 290, { align: 'center' }
     );
     doc.text(`Page ${i}/${totalPages}`, pw - margin, 290, { align: 'right' });

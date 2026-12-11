@@ -573,8 +573,10 @@ export default function ProjetProfessionnelForm({
         <Label>Signature du stagiaire *</Label>
         <SignaturePad value={signature} onChange={setSignature} />
       </div>
+      {!signature && <p className="text-center text-sm font-medium text-destructive">Signez dans le cadre ci-dessus pour pouvoir valider.</p>}
       <div className="flex justify-center">
         <Button
+          disabled={!signature}
           onClick={async () => {
             // Validation des champs obligatoires
             const missing: { key: string; label: string }[] = [];
