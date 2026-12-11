@@ -47,3 +47,9 @@ Correction limitée au parcours TA et aux sessions débutant à compter du 01/09
 | 04–25/01/2027 | GROUIDI Foued, RACHID Ismail | 0/30 | 0/30 | session à venir, pas de pratique inscrite |
 
 Tests : `presence-ta-passerelle.test.ts` 7/7 (dont 2 de périmètre), 10 autres fichiers présence/heures PASS. Affichage à l'écran : NON PROUVÉ.
+
+### Autres endroits relus (même règle TA, même périmètre)
+- Corrigé : attestation de fin de formation (repli sans durées pratiques signées : journée pratique en double = 6 h pour un TA ≥ 01/09/2026) ; compteur « PRATIQUE » de la fiche (le chargeur applique la règle TA même sans filière fournie).
+- Conformes par code partagé : carte des taux, taux total de la fiche, bloc heures de Documents, liste « apprenants à 100 % ».
+- Non modifiés, à décider : compteur de signatures attendues / listes d'émargements manquants du tableau de bord et droits de signature (l'ancienne session VTC de mai de M. Pndukyan y reste attendue) ; dédoublonnage pratique pour VTC/TAXI (hors périmètre).
+- Échec préexistant sans lien : `fermeture-limites-612f754.test.ts` (texte de AuthContext).

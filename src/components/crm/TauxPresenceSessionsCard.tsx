@@ -1,3 +1,4 @@
+import { regleSuiviFormation } from "@/lib/suiviFormationIndicateurs";
 import { estSignatureVideConnue } from "@/lib/preuveSignatureEmargement";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -157,7 +158,9 @@ export async function chargerTauxPresenceHeures(apprenantId: string, filiere?: s
   ]);
   if (dossier.error || !dossier.data) throw dossier.error ?? new Error('Parcours de présence indisponible');
   const vtc = estVtcPresentiel(dossier.data);
-  return calculerTauxPresenceHeures(em, ins, filiere ?? (vtc ? 'vtc' : null), reservations, configs, validations, vtc, liens);
+  // Sans filière fournie, un dossier TA suit quand même sa règle (30 h + 6 h depuis le 01/09/2026).
+  const ta = !vtc && regleSuiviFormation(dossier.data).filiere === 'ta';
+  return calculerTauxPresenceHeures(em, ins, filiere ?? (vtc ? 'vtc' : ta ? 'ta' : null), reservations, configs, validations, vtc, liens);
 }
 
 export function useTauxPresenceHeures(apprenantId: string | null | undefined, actif = true, filiere?: string | null) {

@@ -8,7 +8,7 @@ import { chargerEtatGel } from '@/lib/releveJalonsGel';
 import { tableauAffichageJalons } from '@/lib/affichageJalons';
 import { attestationEstElearning, datesAttestationPresentiel, formatDateLongueFrancaise, formatPctAttestation, lignesJalonsAttestation } from '@/lib/pdf/attestation-fin-formation-contenu';
 import { chargerElementAdmin } from '@/lib/documentAdminElements';
-import { heuresTheorieInscrites } from '@/lib/sessionHeures';
+import { heuresTheorieInscrites, BORNE_PASSERELLE_TA } from '@/lib/sessionHeures';
 import logoImage from '@/assets/logo-ftransport.png';
 
 const COMPANY_INFO = {
@@ -76,15 +76,21 @@ function countWorkingDays(dateDebut: string, dateFin: string): number {
   return Math.max(count, 1);
 }
 
-function calculateSessionHours(sessions: SessionInfo[], type: string, pratiqueDurations: PratiqueDurationInfo[] = []): number {
+export function calculateSessionHours(sessions: SessionInfo[], type: string, pratiqueDurations: PratiqueDurationInfo[] = [], dedoublonnerPratiqueTa = false): number {
   if (type === 'pratique' && pratiqueDurations.length > 0) {
     const minutes = pratiqueDurations.reduce((sum, item) => sum + Math.max(0, Number(item.minutes) || 0), 0);
     return Math.round(minutes / 6) / 10;
   }
   let totalMinutes = 0;
+  // TA depuis le 01/09/2026 : une journée pratique enregistrée sous deux fiches de session ne compte qu'une fois.
+  const joursPratiqueVus = new Set<string>();
   for (const s of sessions) {
     const matchesType = type === 'pratique' ? isPratiqueType(s.type_session) : s.type_session?.toLowerCase() === type;
     if (!matchesType) continue;
+    if (type === 'pratique' && dedoublonnerPratiqueTa) {
+      const jour = String(s.date_debut ?? '').slice(0, 10);
+      if (jour >= BORNE_PASSERELLE_TA) { if (joursPratiqueVus.has(jour)) continue; joursPratiqueVus.add(jour); }
+    }
     const nbDays = countWorkingDays(s.date_debut, s.date_fin);
     if (s.heure_debut && s.heure_fin) {
       const start = parseTime(s.heure_debut);
@@ -195,9 +201,9 @@ export async function generateAttestationFinFormation(
   
   // Calcul des heures
   const practicalSessions = sessions.filter(s => isPratiqueType(s.type_session));
-  const heuresPratique = calculateSessionHours(sessions, 'pratique', pratiqueDurations);
   const type = String(apprenant.type_apprenant || '').toLowerCase();
   const filiere = /^ta(?:$|-)/.test(type) ? 'ta' : type.includes('taxi') ? 'taxi' : 'vtc';
+  const heuresPratique = calculateSessionHours(sessions, 'pratique', pratiqueDurations, filiere === 'ta');
   const heuresTheorie = heuresTheorieInscrites(sessions.map((s) => ({ sessions: s })), filiere);
   const heuresTotal = heuresPratique + heuresTheorie;
   // Dates = première et dernière signature d'émargement réellement enregistrées ; repli sur les dates inscrites.

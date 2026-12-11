@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { calculerTauxPresenceHeures } from "@/components/crm/TauxPresenceSessionsCard";
 import { tauxTotalPresence } from "@/lib/tauxTotalPresence";
+import { calculateSessionHours } from "@/lib/pdf/attestation-fin-formation";
 import { sessionAutreFormation, passerelleTaDansPerimetre, BORNE_PASSERELLE_TA } from "@/lib/sessionHeures";
 
 // Données fictives : aucune fiche réelle.
@@ -62,6 +63,14 @@ describe("passerelle TA : 30 h de théorie + 6 h de pratique", () => {
     expect(passerelleTaDansPerimetre([{ ...TA_SEPT, emargements_exclus: true }], "ta")).toBe(false);
     // TAXI et VTC : une journée pratique en double reste comptée comme avant.
     expect(calc([], [TA, P1, P2], "taxi").pratique.prevues).toBe(12);
+  });
+
+  it("attestation : pratique en double comptée 6 h pour un TA depuis septembre, inchangée ailleurs", () => {
+    const sessions: any[] = [P1.sessions, P2.sessions];
+    expect(calculateSessionHours(sessions, "pratique", [], true)).toBe(6);
+    expect(calculateSessionHours(sessions, "pratique", [], false)).toBe(12);
+    const juin = sessions.map(s => ({ ...s, date_debut: "2026-06-12", date_fin: "2026-06-12" }));
+    expect(calculateSessionHours(juin, "pratique", [], true)).toBe(12);
   });
 
   it("la règle ne touche que le TA et jamais une session TAXI/TA ou de filière inconnue", () => {
