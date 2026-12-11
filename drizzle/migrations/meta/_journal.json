@@ -2563,6 +2563,13 @@
       "when": 1797009236180,
       "tag": "0365_suivi_pedagogique_resolution_automatique",
       "breakpoints": true
+    },
+    {
+      "idx": 366,
+      "version": "7",
+      "when": 1797010541778,
+      "tag": "0366_positionnement_rattrapage_sauvegarde",
+      "breakpoints": true
     }
   ]
 }

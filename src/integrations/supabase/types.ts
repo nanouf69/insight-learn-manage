@@ -8062,6 +8062,88 @@ export type Database = {
         }
         Relationships: []
       }
+      positionnement_rattrapage_commentaires_20261211: {
+        Row: {
+          charge_le: string
+          commentaire_positionnement: NonNullable<Json>
+          document_id: string
+          md5_donnees_avant: string
+          niveaux_rubriques: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          charge_le?: string
+          commentaire_positionnement: NonNullable<Json>
+          document_id: string
+          md5_donnees_avant: string
+          niveaux_rubriques: NonNullable<Json>
+        }
+        Update: {
+          charge_le?: string
+          commentaire_positionnement?: NonNullable<Json>
+          document_id?: string
+          md5_donnees_avant?: string
+          niveaux_rubriques?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "positionnement_rattrapage_commentaires_2026121_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: true
+            referencedRelation: "positionnement_rattrapage_sauvegarde_20261211"
+            referencedColumns: ["document_id"]
+          },
+        ]
+      }
+      positionnement_rattrapage_sauvegarde_20261211: {
+        Row: {
+          apprenant_id: string | null
+          completed_at: string | null
+          created_at: string | null
+          document_id: string
+          donnees: NonNullable<Json>
+          md5_answers: string | null
+          md5_donnees: string
+          module_id: number | null
+          sauvegarde_le: string
+          titre: string | null
+          type_document: string
+          updated_at: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          apprenant_id?: string | null
+          completed_at?: string | null
+          created_at?: string | null
+          document_id: string
+          donnees: NonNullable<Json>
+          md5_answers?: string | null
+          md5_donnees: string
+          module_id?: number | null
+          sauvegarde_le?: string
+          titre?: string | null
+          type_document: string
+          updated_at?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          apprenant_id?: string | null
+          completed_at?: string | null
+          created_at?: string | null
+          document_id?: string
+          donnees?: NonNullable<Json>
+          md5_answers?: string | null
+          md5_donnees?: string
+          module_id?: number | null
+          sauvegarde_le?: string
+          titre?: string | null
+          type_document?: string
+          updated_at?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       pratique_candidate_note_revisions: {
         Row: {
           apprenant_id: string
