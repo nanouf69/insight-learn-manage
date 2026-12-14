@@ -48,7 +48,7 @@ describe('PDF de signatures rassemblées sans mutation', () => {
   it('pratique sans affectation : GUENICHI Naoufal, sans toucher aux autres séances', () => {
     const p = { date: '2026-10-13', typeFormation: 'vtc' as const, reservationCreneau: 'journee' as const, minutes: 360, label: '', parts: resolvePratiqueSlotParts(null, 'vtc') };
     expect(rassemblerSignatures([row()], [p], [])[0].formateur).toBe('GUENICHI Naoufal');
-    expect(rassemblerSignatures([row()], [], [session()])[0].formateur).toBe('Non renseigné');
+    expect(rassemblerSignatures([row()], [], [session()])[0].formateur).toBe('GUENICHI Naoufal');
   });
   it('formateur réel du planning pratique prioritaire, y compris un autre formateur', () => {
     const p = { date: '2026-10-13', typeFormation: 'taxi' as const, reservationCreneau: 'journee' as const, minutes: 360, label: '', parts: resolvePratiqueSlotParts(null, 'taxi') };

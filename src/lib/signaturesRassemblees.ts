@@ -51,7 +51,7 @@ export function rassemblerSignatures(rows: any[], pratique: PratiqueSlotDetail[]
     const horaires = practicalLabels.length === 1 ? String(practicalLabels[0]) : planning.length ? 'Horaires non déterminés' : candidates.length === 1 ? String(candidates[0]) : 'Horaires non déterminés';
     const formateurPlanning = normaliserFormateur(formateursPlanning.get(date));
     const formateursReels = formateursDeSessions(planning.length ? sessionsPratique : theory);
-    const formateur = planning.length ? formateurPlanning || formateursReels.join(' · ') || 'GUENICHI Naoufal' : formateursReels.join(' · ') || 'Non renseigné';
+    const formateur = planning.length ? formateurPlanning || formateursReels.join(' · ') || 'GUENICHI Naoufal' : formateursReels.join(' · ') || 'GUENICHI Naoufal';
     return { id: String(r.id), date, creneau: labels[demi] ?? demi, horaires,
       sourceHoraires: planning.length ? (planning.some(p => p.parts.some((x: any) => x.creneau === demi && x.horairesStandards)) ? 'Horaires standards de la pratique (aucun horaire spécifique saisi au planning)' : 'Planning pratique consulté à l’export') : candidates.length === 1 ? 'Session attribuée / créneau enregistré' : 'Source absente ou ambiguë',
       activite: planning.length ? `Pratique ${planning[0].typeFormation.toUpperCase()}` : theory.length ? 'Formation présentielle' : 'Présence (type non déterminé)',

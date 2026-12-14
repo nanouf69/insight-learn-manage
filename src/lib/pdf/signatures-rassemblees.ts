@@ -35,7 +35,7 @@ export function generateSignaturesRassembleesPdf(apprenant: { nom?: string; pren
   const rowGap = 3;
   const bodyBottom = 274;
   const name = `${apprenant.prenom ?? ''} ${apprenant.nom ?? ''}`.trim() || 'Non renseigné';
-  const formateurs = [...new Set(rows.map(row => row.formateur?.trim() || 'Non renseigné'))];
+  const formateurs = [...new Set(rows.map(row => row.formateur?.trim() || 'GUENICHI Naoufal'))];
   const formateursLabel = formateurs.join(' · ');
   const exportDate = dateSignatureParis(new Date().toISOString());
   let y = 0;
@@ -133,7 +133,7 @@ export function generateSignaturesRassembleesPdf(apprenant: { nom?: string; pren
     doc.text(doc.splitTextToSize(`${row.activite}${row.absent ? ' — absence déclarée' : ''}`, leftWidth), leftX, y + 15.5);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.2);
-    doc.text(doc.splitTextToSize(`Formateur : ${row.formateur || 'Non renseigné'}`, leftWidth), leftX, y + 20.5);
+    doc.text(doc.splitTextToSize(`Formateur : ${row.formateur || 'GUENICHI Naoufal'}`, leftWidth), leftX, y + 20.5);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(...NAVY);
     doc.text(doc.splitTextToSize(`Horaires de formation : ${row.horaires}`, leftWidth), leftX, y + 25.5);
