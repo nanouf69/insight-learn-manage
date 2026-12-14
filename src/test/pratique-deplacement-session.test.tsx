@@ -13,6 +13,10 @@ const candidats = [
 ];
 
 describe('Report pratique à la session suivante', () => {
+  it('refuse une confirmation portant sur un autre candidat', async () => {
+    mocks.rpc.mockResolvedValue({data:{ids:[candidats[1].id],deplaces:1,rejeu:false},error:null});
+    await expect(deplacerCandidatsPratique({operationId:'op',apprenantIds:[candidats[0].id],sourceExamen:'26 janvier 2027',sourcePeriode:'Période',cibleExamen:'30 mars 2027'})).rejects.toThrow('pas confirmé');
+  });
   beforeEach(() => { vi.clearAllMocks(); });
 
   it('n’écrit qu’après confirmation et transmet la source, la cible et tous les identifiants', async () => {
@@ -24,11 +28,22 @@ describe('Report pratique à la session suivante', () => {
     expect(screen.getByText('Nouvelle session :')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer le déplacement' }));
     await waitFor(() => expect(confirmed).toHaveBeenCalledWith(candidats.map(c => c.id)));
-    expect(mocks.rpc).toHaveBeenCalledWith('deplacer_candidats_pratique', expect.objectContaining({
+    expect(mocks.rpc).toHaveBeenCalledWith('deplacer_candidats_pratique_v2', expect.objectContaining({
       p_apprenant_ids: candidats.map(c => c.id), p_source_examen: '26 janvier 2027',
       p_source_periode: 'Du 22 fevrier au 5 mars 2027', p_cible_examen: '30 mars 2027',
     }));
     expect(mocks.success.mock.calls[0][0]).toContain('Aucun e-mail envoyé');
+  });
+
+  it('transmet la réservation affichée pour la libérer après confirmation seulement', async () => {
+    const reservation = { id:'resa-1', apprenant_id:candidats[0].id, date_choisie:'2027-02-24', type_formation:'vtc', creneau:'journee' };
+    mocks.rpc.mockResolvedValue({ data:{deplaces:1,ids:[candidats[0].id],rejeu:false}, error:null });
+    render(<DeplacerPratiqueButton candidats={[candidats[0]]} reservations={[reservation]} sourceExamen="26 janvier 2027" sourcePeriode="Du 22 fevrier au 5 mars 2027" cibleExamen="30 mars 2027" onConfirmed={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button',{name:'Déplacer Jean DUPONT à la session suivante'}));
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(screen.getByText(/Places à libérer/)).toHaveTextContent('24/02/2027');
+    fireEvent.click(screen.getByRole('button',{name:'Confirmer le déplacement'}));
+    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith('deplacer_candidats_pratique_v2',expect.objectContaining({p_reservations:[reservation]})));
   });
 
   it('annule sans aucun appel et refuse une cible inconnue', () => {

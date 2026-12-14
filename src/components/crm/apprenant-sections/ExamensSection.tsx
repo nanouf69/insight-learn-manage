@@ -63,7 +63,7 @@ export function ExamensSection({ apprenant }: ExamensSectionProps) {
   useEffect(() => {
     async function fetchReservation() {
       const { data } = await supabase
-        .from("reservations_pratique")
+        .from("reservations_pratique_actives")
         .select("date_choisie")
         .eq("apprenant_id", apprenant.id)
         .maybeSingle();

@@ -40,7 +40,7 @@ export async function syncPratiqueSessionsFromPlanning(
   };
 
   let query = supabase
-    .from("reservations_pratique")
+    .from("reservations_pratique_actives")
     .select("date_choisie, type_formation, apprenant_id, creneau");
   if (fromDate) query = query.gte("date_choisie", fromDate);
 
@@ -213,7 +213,7 @@ export async function checkPratiqueSessionsCoherence(
   };
 
   let query = supabase
-    .from("reservations_pratique")
+    .from("reservations_pratique_actives")
     .select("date_choisie, type_formation, apprenant_id");
   if (fromDate) query = query.gte("date_choisie", fromDate);
   const { data: reservations } = await query;

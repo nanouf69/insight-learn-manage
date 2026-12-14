@@ -25,7 +25,7 @@ export function EntrainementSansExamenAlerte({ reservations, debut = "planning",
     queryFn: async () => {
       const rows: ReservationLite[] = [];
       for (let offset = 0; ; offset += 500) {
-        const result = await supabase.from('reservations_pratique')
+        const result = await supabase.from('reservations_pratique_actives')
           .select('apprenant_id,date_choisie').gte('date_choisie', depuis)
           .order('id').range(offset, offset + 499);
         if (result.error) throw result.error;

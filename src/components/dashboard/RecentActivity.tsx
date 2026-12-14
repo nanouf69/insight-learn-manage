@@ -64,7 +64,7 @@ export function RecentActivity({ onNavigateToApprenant }: RecentActivityProps) {
             .order('updated_at', { ascending: false })
             .limit(5),
           supabase
-            .from('reservations_pratique')
+            .from('reservations_pratique_actives')
             .select('id, apprenant_id, date_choisie, type_formation, created_at')
             .order('created_at', { ascending: false })
             .limit(10),

@@ -219,7 +219,7 @@ export function PlanningCalendar({ onNavigateToApprenant }: { onNavigateToAppren
     try {
       // Fetch all reservations
       const { data: reservations, error: resError } = await supabase
-        .from("reservations_pratique")
+        .from("reservations_pratique_actives")
         .select("date_choisie, type_formation, apprenant_id, created_at");
       if (resError) throw resError;
 
@@ -268,11 +268,16 @@ export function PlanningCalendar({ onNavigateToApprenant }: { onNavigateToAppren
       const monthEnd = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
 
       // Réservations (table reservations_pratique) sur le mois
-      const { data: reservations } = await supabase
-        .from("reservations_pratique")
+      const { data: reservations, error: reservationError } = await supabase
+        .from("reservations_pratique_actives")
         .select("date_choisie, type_formation, apprenant_id, creneau")
         .gte("date_choisie", monthStart)
         .lte("date_choisie", monthEnd);
+      if (reservationError) throw reservationError;
+
+      const released = await fetchAllRows<any>((from,to) => supabase.from('pratique_deplacements')
+        .select('id,reservations_originales').order('id').range(from,to));
+      const releasedDays = new Set<string>(released.flatMap(r => (r.reservations_originales ?? []).map((x:any) => `${x.apprenant_id}:${x.date_choisie}`)));
 
       // Sessions pratiques du mois (créées via import planning, etc.) + leurs apprenants
       const { data: sessionsData } = await supabase
@@ -356,7 +361,7 @@ export function PlanningCalendar({ onNavigateToApprenant }: { onNavigateToAppren
           // Injecter les apprenants liés à la session si pas déjà présents via reservations
           (s.session_apprenants || []).forEach((sa: any) => {
             const app = appMap[sa.apprenant_id];
-            if (!app) return;
+            if (!app || releasedDays.has(`${sa.apprenant_id}:${k}`)) return;
             if (!byDate[k]) byDate[k] = [];
             const already = byDate[k].some(c => c.nom === app.nom && c.prenom === app.prenom);
             if (!already) {

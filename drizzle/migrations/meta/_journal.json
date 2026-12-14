@@ -2584,6 +2584,20 @@
       "when": 1797266390658,
       "tag": "0368_deplacement_pratique_index_lecture_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 369,
+      "version": "7",
+      "when": 1797268649602,
+      "tag": "0369_deplacement_pratique_places_liberees_historisees",
+      "breakpoints": true
+    },
+    {
+      "idx": 370,
+      "version": "7",
+      "when": 1797268832540,
+      "tag": "0370_deplacement_pratique_refus_sauvegarde_perimee",
+      "breakpoints": true
     }
   ]
 }

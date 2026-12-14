@@ -41,6 +41,7 @@ import { fetchPratiqueSignatures } from "@/lib/pratiqueEmargements";
 import { PRATIQUE_TYPES, THEORIQUE_TYPES } from "@/lib/sessionTypes";
 import { DecalerExamenButton } from "./DecalerExamenButton";
 import { DeplacerPratiqueButton } from "./DeplacerPratiqueButton";
+import { HistoriqueDeplacementsPratique } from './HistoriqueDeplacementsPratique';
 import { prochaineSessionApres } from "@/lib/decalageExamenTheorique";
 import { DecalesExamenTheorique } from "./DecalesExamenTheorique";
 import { usePratiqueCandidateNotes } from "@/hooks/usePratiqueCandidateNotes";
@@ -1405,6 +1406,8 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
       queryClient.invalidateQueries({ queryKey: ['all-apprenants'] }),
       queryClient.invalidateQueries({ queryKey: ['apprenants-examen'] }),
       queryClient.invalidateQueries({ queryKey: ['cma-lettre-preuves'] }),
+      queryClient.invalidateQueries({ queryKey: ['reservations-pratique-planning'] }),
+      queryClient.invalidateQueries({ queryKey: ['historique-deplacements-pratique'] }),
     ]);
   };
 
@@ -1495,11 +1498,12 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
         return;
       }
 
-      const existingReservation = (reservationsPratique || []).find((reservation) => reservation.apprenant_id === apprenantId);
+      const { data: existingReservation, error: lectureReservation } = await supabase.from('reservations_pratique').select('id').eq('apprenant_id', apprenantId).maybeSingle();
+      if (lectureReservation) throw lectureReservation;
       const { error } = existingReservation
         ? await supabase
           .from('reservations_pratique')
-          .update({ date_choisie: date, type_formation: typeFormation, creneau } as any)
+          .update({ date_choisie: date, type_formation: typeFormation, creneau, liberee_le: null } as any)
           .eq('apprenant_id', apprenantId)
         : await supabase
           .from('reservations_pratique')
@@ -1794,10 +1798,10 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
   // Fetch apprenants marqués "Déplacé à la prochaine session"
   // Source 1 : session_apprenants.presence_pratique = 'deplace' (candidats inscrits en session pratique)
   // Source 2 : apprenants.resultat_examen_pratique = 'deplace' (candidats sans session pratique, ex: Sarah)
-  const { data: deplacesSessionPratique } = useQuery({
-    queryKey: ['deplaces-session-pratique'],
+  const { data: deplacementsSession } = useQuery({
+    queryKey: ['deplaces-session-pratique', selectedExamDate],
     queryFn: async () => {
-      const [{ data: dataSession }, { data: dataApprenants }] = await Promise.all([
+      const [sessionResult, apprenantsResult, reports] = await Promise.all([
         supabase
           .from('session_apprenants')
           .select('apprenant_id, session_id, sessions!inner(type_session)')
@@ -1807,12 +1811,23 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
           .from('apprenants')
           .select('id')
           .eq('resultat_examen_pratique', 'deplace'),
+        fetchAllRows<any>((from,to) => supabase.from('pratique_deplacements').select('id,apprenant_id,cible_examen,created_at').order('created_at',{ascending:false}).order('id',{ascending:false}).range(from,to)),
       ]);
+      if (sessionResult.error) throw sessionResult.error;
+      if (apprenantsResult.error) throw apprenantsResult.error;
+      const dataSession = sessionResult.data;
+      const dataApprenants = apprenantsResult.data;
       const idsSession = (dataSession || []).map((d: any) => d.apprenant_id);
       const idsApprenants = (dataApprenants || []).map((d: any) => d.id);
-      return [...new Set([...idsSession, ...idsApprenants])];
+      const dernier = new Map<string, string>();
+      for (const r of reports) if (!dernier.has(r.apprenant_id)) dernier.set(r.apprenant_id, r.cible_examen);
+      const cibles = [...dernier].filter(([,cible]) => cible === selectedExamDate).map(([id]) => id);
+      return { ids: [...new Set([...idsSession, ...idsApprenants].filter(id => !dernier.has(id)).concat(cibles))], cibles };
     },
   });
+
+  const deplacesSessionPratique = deplacementsSession?.ids;
+  const deplacesNouvelleSession = new Set(deplacementsSession?.cibles ?? []);
 
   // Pratique effectuée = présence pratique + signature valide à la date de cette session.
   // Une présence administrative, une réservation ou une signature d'un autre jour ne suffisent pas.
@@ -1864,11 +1879,8 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
   const { data: reservationsPratique } = useQuery({
     queryKey: ['reservations-pratique-planning'],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('reservations_pratique')
-        .select('id, date_choisie, type_formation, apprenant_id');
-      if (error) throw error;
-      return data || [];
+      return fetchAllRows<any>((from,to) => supabase.from('reservations_pratique_actives')
+        .select('id, date_choisie, type_formation, apprenant_id, creneau, created_at').order('id').range(from,to));
     },
   });
 
@@ -2323,7 +2335,9 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
           !removedFormationSet.has(a.id)
         );
         // Les candidats déplacés sont retirés de la session actuelle.
-        const deplacesFormation: ExamApprenant[] = [];
+        const deplacesFormation = (allApprenants ?? []).filter(a => deplacesNouvelleSession.has(a.id)
+          && !reussisFormation.some(r => r.id === a.id) && !paFormation.some(r => r.id === a.id)
+          && !dejaFormesSet.has(a.id) && !removedFormationSet.has(a.id) && !(a as any).deleted_at);
         // Candidats ayant échoué l'examen pratique (repassage pratique)
         // Mais s'ils ont déjà été présents en session pratique, on ne les remet pas à former
         const echouesPratiqueFormation = (allApprenants || []).filter(a =>
@@ -3716,6 +3730,7 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                 <DeplacerPratiqueButton
                   groupe
                   candidats={candidatsSelectionnesDeplacement}
+                  reservations={(reservationsPratique ?? []).filter(r => cmaDeplacementSelection.has(r.apprenant_id))}
                   sourceExamen={selectedExamDate}
                   sourcePeriode={selectedDatePratique}
                   cibleExamen={sessionExamenSuivante?.date ?? null}
@@ -3748,6 +3763,7 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                             <div className="flex shrink-0 items-center gap-1">
                               <DeplacerPratiqueButton
                                 candidats={[a]}
+                                reservations={(reservationsPratique ?? []).filter(r => r.apprenant_id === a.id)}
                                 sourceExamen={selectedExamDate}
                                 sourcePeriode={selectedDatePratique}
                                 cibleExamen={sessionExamenSuivante?.date ?? null}
@@ -3776,6 +3792,7 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                             </div>
                             <DeplacerPratiqueButton
                               candidats={[a]}
+                                reservations={(reservationsPratique ?? []).filter(r => r.apprenant_id === a.id)}
                               sourceExamen={selectedExamDate}
                               sourcePeriode={selectedDatePratique}
                               cibleExamen={sessionExamenSuivante?.date ?? null}
@@ -4816,7 +4833,9 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
           !dejaFormesSetP.has(a.id) &&
           !removedFormationSetP.has(a.id)
         );
-        const deplacesFormationP: ExamApprenant[] = [];
+        const deplacesFormationP = (allApprenants ?? []).filter(a => deplacesNouvelleSession.has(a.id)
+          && !reussisFormationP.some(r => r.id === a.id) && !paFormationP.some(r => r.id === a.id)
+          && !dejaFormesSetP.has(a.id) && !removedFormationSetP.has(a.id) && !(a as any).deleted_at);
         const echouesPratiqueFormationP = (allApprenants || []).filter(a =>
           (a as any).resultat_examen_pratique === 'non' &&
           hasEligibleTheoryStatusP((a as any).resultat_examen) &&
@@ -5243,7 +5262,7 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                       };
 
                       return (
-                        <div data-planning-day={key} key={key} className={`group/day relative min-h-[120px] w-full min-w-0 rounded-lg border p-4 lg:p-2 ${key === compactDayKey ? "block" : "hidden"} lg:block ${(hasReservations || expectedType !== 'libre') ? 'bg-background' : 'bg-muted/30'} ${(vtcOverbooked || taxiOverbooked) ? 'border-destructive bg-destructive/5' : ''}`}>
+                        <div data-testid={`planning-day-${key}`} data-planning-day={key} key={key} className={`group/day relative min-h-[120px] w-full min-w-0 rounded-lg border p-4 lg:p-2 ${key === compactDayKey ? "block" : "hidden"} lg:block ${(hasReservations || expectedType !== 'libre') ? 'bg-background' : 'bg-muted/30'} ${(vtcOverbooked || taxiOverbooked) ? 'border-destructive bg-destructive/5' : ''}`}>
                           <div className="mb-2 flex items-center justify-center gap-2 border-b pb-2 text-center text-sm font-bold lg:mb-1 lg:gap-1 lg:pb-1 lg:text-xs">
                             <span className="min-w-0">{new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).format(day)}</span>
                             <button 
@@ -5468,13 +5487,21 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                                   >
                                     <Download className="h-3 w-3" /> Émargement VTC
                                   </Button>
+                                  <DeplacerPratiqueButton groupe candidats={vtcReserved.filter((a:any) => cmaDeplacementSelection.has(a.id))}
+                                    reservations={(reservationsPratique ?? []).filter(r => vtcReserved.some((a:any) => a.id === r.apprenant_id && cmaDeplacementSelection.has(a.id)))}
+                                    sourceExamen={selectedExamDate} sourcePeriode={selectedDatePratique} cibleExamen={sessionExamenSuivante?.date ?? null}
+                                    onBusyChange={busy => { deplacementPratiqueEnCoursRef.current = busy; }} onConfirmed={handleDeplacementPratiqueConfirme} />
                                 </>
                               )}
                               {vtcReserved.length > 0 ? vtcReserved.map((a: any, idx: number) => (
                                 <div key={a.id} className={`mb-2 w-full min-w-0 rounded border p-3 text-sm lg:mb-1 lg:px-1.5 lg:py-1 lg:text-[11px] ${vtcOverbooked && idx >= dayMax ? 'bg-destructive/10 border-destructive/40 text-destructive' : 'bg-blue-100 border-blue-200'}`}>
                                   <div className="flex min-w-0 items-start gap-2 lg:gap-1">
                                     <span className="mt-[2px] shrink-0 text-xs font-bold opacity-60 lg:mt-[1px] lg:text-[9px]">{idx + 1}.</span>
+                                    <Checkbox aria-label={`Sélectionner ${a.prenom} ${a.nom} pour déplacement`} checked={cmaDeplacementSelection.has(a.id)} onCheckedChange={checked => toggleCmaDeplacement(a.id, checked === true)} />
                                     <PratiqueApprenantLink apprenant={a} onOuvrir={onNavigateToApprenant} />
+                                    <DeplacerPratiqueButton candidats={[a]} reservations={(reservationsPratique ?? []).filter(r => r.apprenant_id === a.id)}
+                                      sourceExamen={selectedExamDate} sourcePeriode={selectedDatePratique} cibleExamen={sessionExamenSuivante?.date ?? null}
+                                      onBusyChange={busy => { deplacementPratiqueEnCoursRef.current = busy; }} onConfirmed={handleDeplacementPratiqueConfirme} />
                                     <EdofValideBadge apprenantId={a.id} />
                                     <button onClick={() => handleCancelReservation(a.id, `${a.nom} ${a.prenom}`)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-red-500 hover:bg-destructive/10 hover:text-red-700 lg:h-4 lg:w-4 lg:rounded-none lg:hover:bg-transparent" title="Annuler" aria-label={`Annuler la réservation de ${a.nom} ${a.prenom}`}>
                                       <X className="h-4 w-4 lg:h-3 lg:w-3" />
@@ -5517,6 +5544,10 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                                   >
                                     <Download className="h-3 w-3" /> Émargement TAXI
                                   </Button>
+                                  <DeplacerPratiqueButton groupe candidats={taxiReserved.filter((a:any) => cmaDeplacementSelection.has(a.id))}
+                                    reservations={(reservationsPratique ?? []).filter(r => taxiReserved.some((a:any) => a.id === r.apprenant_id && cmaDeplacementSelection.has(a.id)))}
+                                    sourceExamen={selectedExamDate} sourcePeriode={selectedDatePratique} cibleExamen={sessionExamenSuivante?.date ?? null}
+                                    onBusyChange={busy => { deplacementPratiqueEnCoursRef.current = busy; }} onConfirmed={handleDeplacementPratiqueConfirme} />
                                 </>
                               )}
 
@@ -5524,7 +5555,11 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                                 <div key={a.id} className={`mb-2 w-full min-w-0 rounded border p-3 text-sm lg:mb-1 lg:px-1.5 lg:py-1 lg:text-[11px] ${taxiOverbooked && idx >= dayMax ? 'bg-destructive/10 border-destructive/40 text-destructive' : 'bg-amber-100 border-amber-200'}`}>
                                   <div className="flex min-w-0 items-start gap-2 lg:gap-1">
                                     <span className="mt-[2px] shrink-0 text-xs font-bold opacity-60 lg:mt-[1px] lg:text-[9px]">{idx + 1}.</span>
+                                    <Checkbox aria-label={`Sélectionner ${a.prenom} ${a.nom} pour déplacement`} checked={cmaDeplacementSelection.has(a.id)} onCheckedChange={checked => toggleCmaDeplacement(a.id, checked === true)} />
                                     <PratiqueApprenantLink apprenant={a} onOuvrir={onNavigateToApprenant} />
+                                    <DeplacerPratiqueButton candidats={[a]} reservations={(reservationsPratique ?? []).filter(r => r.apprenant_id === a.id)}
+                                      sourceExamen={selectedExamDate} sourcePeriode={selectedDatePratique} cibleExamen={sessionExamenSuivante?.date ?? null}
+                                      onBusyChange={busy => { deplacementPratiqueEnCoursRef.current = busy; }} onConfirmed={handleDeplacementPratiqueConfirme} />
                                     <EdofValideBadge apprenantId={a.id} />
                                     <button onClick={() => handleCancelReservation(a.id, `${a.nom} ${a.prenom}`)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-red-500 hover:bg-destructive/10 hover:text-red-700 lg:h-4 lg:w-4 lg:rounded-none lg:hover:bg-transparent" title="Annuler" aria-label={`Annuler la réservation de ${a.nom} ${a.prenom}`}>
                                       <X className="h-4 w-4 lg:h-3 lg:w-3" />
@@ -5658,7 +5693,7 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
         const fsDecales = sectionFullscreen('decales');
 
         return (
-          <Card className={fsDecales.className("border-orange-200 bg-orange-50/30")}>
+          <Card data-testid="pratique-deplaces-session" className={fsDecales.className("border-orange-200 bg-orange-50/30")}>
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center justify-between text-orange-700">
                 <span className="flex items-center gap-2">
@@ -5709,6 +5744,8 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                                 variant="ghost"
                                 size="sm"
                                 className="text-xs text-red-600 hover:text-red-800 hover:bg-red-50 gap-1 h-7 px-2"
+                                disabled={deplacesNouvelleSession.has(a.id)}
+                                title={deplacesNouvelleSession.has(a.id) ? 'Report historisé : aucune annulation des preuves ni restauration automatique de la réservation' : undefined}
                                 onClick={() => handleAnnulerDeplace(a.id, `${a.nom} ${a.prenom}`)}
                               >
                                 <X className="h-3 w-3" /> Annuler
@@ -5752,6 +5789,8 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                                 variant="ghost"
                                 size="sm"
                                 className="text-xs text-red-600 hover:text-red-800 hover:bg-red-50 gap-1 h-7 px-2"
+                                disabled={deplacesNouvelleSession.has(a.id)}
+                                title={deplacesNouvelleSession.has(a.id) ? 'Report historisé : aucune annulation des preuves ni restauration automatique de la réservation' : undefined}
                                 onClick={() => handleAnnulerDeplace(a.id, `${a.nom} ${a.prenom}`)}
                               >
                                 <X className="h-3 w-3" /> Annuler
@@ -6445,6 +6484,8 @@ De 9h à 17h sur rendez-vous`;
       </Card>
 
       {/* Email Preview/Edit Dialog */}
+      <HistoriqueDeplacementsPratique session={selectedExamDate} />
+
       <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
         <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col">
           <DialogHeader>

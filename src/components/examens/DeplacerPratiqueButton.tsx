@@ -6,12 +6,12 @@ import {
   AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { deplacerCandidatsPratique } from '@/lib/pratiqueDeplacementSession';
+import { deplacerCandidatsPratique, type ReservationDeplacement } from '@/lib/pratiqueDeplacementSession';
 
 export type CandidatDeplacement = { id: string; nom: string; prenom: string };
 
 export function DeplacerPratiqueButton({
-  candidats, sourceExamen, sourcePeriode, cibleExamen, onConfirmed, onBusyChange, groupe = false,
+  candidats, sourceExamen, sourcePeriode, cibleExamen, onConfirmed, onBusyChange, groupe = false, reservations = [],
 }: {
   candidats: CandidatDeplacement[];
   sourceExamen: string;
@@ -20,6 +20,7 @@ export function DeplacerPratiqueButton({
   onConfirmed: (ids: string[]) => void | Promise<void>;
   onBusyChange?: (busy: boolean) => void;
   groupe?: boolean;
+  reservations?: ReservationDeplacement[];
 }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -36,7 +37,7 @@ export function DeplacerPratiqueButton({
       const result = await deplacerCandidatsPratique({
         operationId: operationRef.current,
         apprenantIds: candidats.map(c => c.id),
-        sourceExamen, sourcePeriode, cibleExamen,
+        sourceExamen, sourcePeriode, cibleExamen, reservations,
       });
       await onConfirmed(result.ids);
       toast.success(`${result.deplaces} candidat${result.deplaces > 1 ? 's' : ''} déplacé${result.deplaces > 1 ? 's' : ''} à la session du ${cibleExamen}. Aucun e-mail envoyé.`);
@@ -74,7 +75,8 @@ export function DeplacerPratiqueButton({
               <p><strong>Nouvelle session :</strong> {cibleExamen}</p>
               {plusieurs && <p className="max-h-36 overflow-y-auto rounded border p-2">{noms}</p>}
               <p>La fiche, les réponses, les notes et les documents sont conservés. Le candidat est retiré des listes de cette session et marqué pour la suivante.</p>
-              <p className="font-medium">Aucun e-mail n’est envoyé. Une réservation pratique existante bloque tout le groupe ; elle n’est jamais supprimée.</p>
+              {reservations.length > 0 && <p>Places à libérer : {reservations.map(r => `${r.date_choisie.split('-').reverse().join('/')} · ${r.type_formation.toUpperCase()} · ${r.creneau}`).join(', ')}.</p>}
+              <p className="font-medium">Aucun e-mail n’est envoyé. La place actuelle est libérée ; la réservation originale et toutes les signatures restent consultables dans l’historique. Aucune nouvelle journée n’est réservée automatiquement.</p>
             </div>
           </AlertDialogDescription>
         </AlertDialogHeader>

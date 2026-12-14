@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
       maintenant: () => new Date(),
       lire: async () => {
         const reservations = await toutLire<ReservationBrute>((de, a) =>
-          admin.from("reservations_pratique").select("id, apprenant_id, date_choisie, type_formation, creneau").order("id").range(de, a));
+          admin.from("reservations_pratique_actives").select("id, apprenant_id, date_choisie, type_formation, creneau").order("id").range(de, a));
         const periodes = await toutLire<PeriodePlanning>((de, a) =>
           admin.from("planning_pratique_config").select("planning_start_date, planning_end_date, excluded_days, extra_days").order("id").range(de, a));
         // Seuls les dossiers d'une réservation non passée sont lus (date comparée en texte AAAA-MM-JJ, recontrôlée ensuite).

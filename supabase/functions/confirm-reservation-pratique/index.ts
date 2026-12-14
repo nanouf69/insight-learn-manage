@@ -1,3 +1,4 @@
+import { choisirEcritureReservation } from './ecritureReservation.ts';
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -192,12 +193,12 @@ Deno.serve(async (req) => {
           .is("deleted_at", null)
           .single(),
         supabase
-          .from("reservations_pratique")
+          .from("reservations_pratique_actives")
           .select("date_choisie")
           .eq("apprenant_id", apprenantId)
           .maybeSingle(),
         supabase
-          .from("reservations_pratique")
+          .from("reservations_pratique_actives")
           .select("date_choisie, type_formation"),
       ]);
 
@@ -378,7 +379,7 @@ Deno.serve(async (req) => {
         const dayMax = perDayMap[selectedDate] ?? defaultMax;
 
         const { data: dayResas } = await supabase
-          .from("reservations_pratique")
+          .from("reservations_pratique_actives")
           .select("apprenant_id, type_formation")
           .eq("date_choisie", selectedDate);
         const sameTypeCount = (dayResas || []).filter(
@@ -397,11 +398,15 @@ Deno.serve(async (req) => {
       }
     }
 
-    // 2. Upsert reservation
-    if (isModification) {
+    // 2. Existing released originals are archived by the move; never overwrite an active first confirmation.
+    const { data: rawReservation, error: rawError } = await supabase.from('reservations_pratique')
+      .select('id,liberee_le').eq('apprenant_id', apprenantId).maybeSingle();
+    if (rawError) throw rawError;
+    const ecriture = choisirEcritureReservation(rawReservation, isModification === true);
+    if (ecriture === 'modifier') {
       // Remove from old session first
       const { data: oldRes } = await supabase
-        .from("reservations_pratique")
+        .from("reservations_pratique_actives")
         .select("date_choisie")
         .eq("apprenant_id", apprenantId)
         .maybeSingle();
@@ -427,19 +432,19 @@ Deno.serve(async (req) => {
 
       const { error: updateErr } = await supabase
         .from("reservations_pratique")
-        .update({ date_choisie: selectedDate, type_formation: type })
+        .update({ date_choisie: selectedDate, type_formation: type, liberee_le: null })
         .eq("apprenant_id", apprenantId);
 
       if (updateErr) throw updateErr;
+    } else if (ecriture === 'reprendre') {
+      const { data: saved, error: rebookError } = await supabase.from('reservations_pratique')
+        .update({date_choisie:selectedDate,type_formation:type,liberee_le:null})
+        .eq('id',rawReservation!.id).eq('liberee_le',rawReservation!.liberee_le!)
+        .select('id').single();
+      if (rebookError || !saved) throw rebookError ?? new Error('Réservation modifiée depuis votre choix : rechargez.');
     } else {
-      const { error: insertErr } = await supabase
-        .from("reservations_pratique")
-        .insert({
-          apprenant_id: apprenantId,
-          date_choisie: selectedDate,
-          type_formation: type,
-        });
-
+      const { error: insertErr } = await supabase.from('reservations_pratique')
+        .insert({apprenant_id:apprenantId,date_choisie:selectedDate,type_formation:type});
       if (insertErr) throw insertErr;
     }
 

@@ -8197,6 +8197,7 @@ export type Database = {
           created_at: string
           id: string
           operation_id: string
+          reservations_originales: NonNullable<Json>
           source_examen: string
           source_periode: string
         }
@@ -8208,6 +8209,7 @@ export type Database = {
           created_at?: string
           id?: string
           operation_id: string
+          reservations_originales?: NonNullable<Json>
           source_examen: string
           source_periode: string
         }
@@ -8218,6 +8220,7 @@ export type Database = {
           created_at?: string
           id?: string
           operation_id?: string
+          reservations_originales?: NonNullable<Json>
           source_examen?: string
           source_periode?: string
         }
@@ -11574,6 +11577,7 @@ export type Database = {
           creneau: string
           date_choisie: string
           id: string
+          liberee_le: string | null
           type_formation: string
         }
         ComputedFields: never
@@ -11583,6 +11587,7 @@ export type Database = {
           creneau?: string
           date_choisie: string
           id?: string
+          liberee_le?: string | null
           type_formation: string
         }
         Update: {
@@ -11591,6 +11596,7 @@ export type Database = {
           creneau?: string
           date_choisie?: string
           id?: string
+          liberee_le?: string | null
           type_formation?: string
         }
         Relationships: [
@@ -12360,6 +12366,45 @@ export type Database = {
         }
         ComputedFields: never
         Relationships: []
+      }
+      reservations_pratique_actives: {
+        Row: {
+          apprenant_id: string | null
+          created_at: string | null
+          creneau: string | null
+          date_choisie: string | null
+          id: string | null
+          liberee_le: string | null
+          type_formation: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          apprenant_id?: string | null
+          created_at?: string | null
+          creneau?: string | null
+          date_choisie?: string | null
+          id?: string | null
+          liberee_le?: string | null
+          type_formation?: string | null
+        }
+        Update: {
+          apprenant_id?: string | null
+          created_at?: string | null
+          creneau?: string | null
+          date_choisie?: string | null
+          id?: string | null
+          liberee_le?: string | null
+          type_formation?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reservations_pratique_apprenant_id_fkey"
+            columns: ["apprenant_id"]
+            isOneToOne: true
+            referencedRelation: "apprenants"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Functions: {
@@ -13228,6 +13273,17 @@ export type Database = {
           p_apprenant_ids: string[]
           p_cible_examen: string
           p_operation_id: string
+          p_source_examen: string
+          p_source_periode: string
+        }
+        Returns: Json
+      }
+      deplacer_candidats_pratique_v2: {
+        Args: {
+          p_apprenant_ids: string[]
+          p_cible_examen: string
+          p_operation_id: string
+          p_reservations?: Json
           p_source_examen: string
           p_source_periode: string
         }

@@ -111,7 +111,7 @@ serve(async (req) => {
     // 2. Reservations existantes
     const reserved = new Set<string>();
     {
-      const { data } = await supabase.from("reservations_pratique").select("apprenant_id");
+      const { data } = await supabase.from("reservations_pratique_actives").select("apprenant_id");
       (data || []).forEach((r: any) => r.apprenant_id && reserved.add(r.apprenant_id));
     }
 
