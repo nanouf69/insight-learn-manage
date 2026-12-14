@@ -500,10 +500,10 @@ export function PlanningCalendar({ onNavigateToApprenant }: { onNavigateToAppren
   const handlePrintWeek = (week: WeekInfo) => {
     const esc = (s: string) => (s || '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c] as string));
     const dayHtml = (day: DayInfo) => {
-      let rows = '';
-      if (day.expectedType === 'examen') {
+      // Une journée peut porter à la fois des examens et une formation pratique : les deux blocs sont imprimés.
+      const blocExamens = () => {
         const sorted = [...day.examCandidates].sort((a, b) => a.heure.localeCompare(b.heure));
-        rows = sorted.length
+        const rows = sorted.length
           ? sorted
               .map(
                 (c) =>
@@ -511,9 +511,11 @@ export function PlanningCalendar({ onNavigateToApprenant }: { onNavigateToAppren
               )
               .join('')
           : '<tr><td colspan="3" class="empty">Aucun candidat programmé</td></tr>';
-      } else {
+        return `<div class="dt">Examens pratiques</div><table>${rows}</table>`;
+      };
+      const blocFormation = () => {
         const sorted = [...day.reservedCandidates].sort((a, b) => (a.heure || '').localeCompare(b.heure || ''));
-        rows = sorted.length
+        const rows = sorted.length
           ? sorted
               .map(
                 (c) =>
@@ -521,12 +523,13 @@ export function PlanningCalendar({ onNavigateToApprenant }: { onNavigateToAppren
               )
               .join('')
           : '<tr><td colspan="3" class="empty">Aucune réservation</td></tr>';
-      }
-      const titre =
-        day.expectedType === 'examen'
-          ? 'Examens pratiques'
-          : `Formation pratique ${day.expectedType === 'vtc' ? 'VTC' : 'TAXI'}`;
-      return `<div class="day"><div class="dh">${esc(day.label)}</div><div class="dt">${titre}</div><table>${rows}</table></div>`;
+        return `<div class="dt">Formation pratique ${day.expectedType === 'vtc' ? 'VTC' : 'TAXI'}</div><table>${rows}</table>`;
+      };
+      const blocs = [
+        day.expectedType === 'examen' || day.examCandidates.length > 0 ? blocExamens() : '',
+        day.expectedType !== 'examen' ? blocFormation() : '',
+      ].join('');
+      return `<div class="day"><div class="dh">${esc(day.label)}</div>${blocs}</div>`;
     };
     const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Planning ${esc(week.label)}</title>
 <style>
