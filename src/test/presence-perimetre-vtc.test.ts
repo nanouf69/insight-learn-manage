@@ -3,12 +3,13 @@ import { calculerTauxPresenceHeures } from '@/components/crm/TauxPresenceSession
 import { tauxTotalPresence } from '@/lib/tauxTotalPresence';
 const theory=(track:string,h:number)=>({sessions:{id:'t',type_session:'theorique',nom:track,types_apprenant:[track.toUpperCase()],heures_total:h,date_debut:'2026-09-14',date_fin:'2026-09-18'}});
 describe('Le lot VTC ne transpose aucune durée TAXI/TA/VA',()=>{
-  it.each([['taxi',90],['ta',30],['va',30]] as const)('%s garde sa durée configurée sans supplément automatique', (track,h)=>{
+  it.each([['taxi',90],['ta',30],['va',30]] as const)('%s garde sa théorie configurée ; seule la consigne TAXI initial ajoute 6 h pratiques', (track,h)=>{
     const ins=[theory(track,h)];
     const val=[{id:'proof',date_presence:'2026-09-18',categorie:'theorie',heures:h}];
     const result=calculerTauxPresenceHeures([],ins,track,[],[],val,true);
-    expect(result.session.prevues).toBe(h);expect(result.pratique.prevues).toBe(0);
-    expect(tauxTotalPresence(result)?.prevues).toBe(h);expect(tauxTotalPresence(result)?.pct).toBe(100);
+    const pratique = track === 'taxi' ? 6 : 0;
+    expect(result.session.prevues).toBe(h);expect(result.pratique.prevues).toBe(pratique);
+    expect(tauxTotalPresence(result)?.prevues).toBe(h + pratique);expect(tauxTotalPresence(result)?.pct).toBe(h / (h + pratique) * 100);
   });
   it.each(['taxi','ta','va'])('%s garde la pratique explicitement configurée',track=>{
     const ins=[theory(track,30),{sessions:{id:'p',type_session:'pratique',heures_total:4,date_debut:'2026-09-21',date_fin:'2026-09-21'}}];

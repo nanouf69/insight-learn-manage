@@ -20,7 +20,7 @@ const d10 = (v: unknown) => String(v ?? "").slice(0, 10);
 const signatureValide = (e: any) =>
   e.masque !== true && e.absent !== true && /^data:image\/(png|jpe?g);base64,/i.test(String(e.signature_data_url ?? "")) && !estSignatureVideConnue(e.signature_data_url);
 
-export interface TauxHeures { faites: number; prevues: number; derniere?: string; datesEntrainement?: string[] }
+export interface TauxHeures { faites: number; prevues: number; derniere?: string; datesEntrainement?: string[]; supplementaires?: number }
 
 /** Lecture seule : heures signées dans les dates de chaque session / total d'heures de la session. */
 export function calculerTauxPresenceHeures(emargements: any[], inscriptions: any[], filiere?: string | null, reservations: any[] = [], configs: any[] = [], validations: ValidationPresence[] = [], vtcPresentiel = filiere === 'vtc', liens: LienCreneau[] = []) {
@@ -138,6 +138,15 @@ export function calculerTauxPresenceHeures(emargements: any[], inscriptions: any
   const formationInitiale = inscriptions.some(row => /theorique/i.test(row.sessions?.type_session ?? '') && !/continue|\bfc\b/i.test(`${row.sessions?.nom ?? ''} ${row.sessions?.type_session ?? ''}`) && !row.liste_attente && !row.emargements_exclus && !/annul/i.test(row.sessions?.statut ?? ''));
   res.pratique.prevues = pratiquePrevueVtc(res.session.prevues, res.pratique.prevues, appliquerLotVtc && formationInitiale);
   const signees = res.session.faites + res.pratique.faites - admin.minutesAdmin/60;
+  // Initial TAXI 90 h course: repeated practice enrollments do not expand the
+  // 6 h obligation. Keep all evidence and expose surplus separately, read-only.
+  if (String(filiere ?? '').toLowerCase() === 'taxi' && formationInitiale && res.session.prevues === 90) {
+    res.pratique.prevues = 6;
+    for (const part of [res.session, res.pratique]) {
+      part.supplementaires = Math.max(0, part.faites - part.prevues);
+      part.faites = Math.min(part.faites, part.prevues);
+    }
+  }
   if (appliquerLotVtc) {
     res.session.faites = Math.min(res.session.prevues,res.session.faites);
     res.pratique.faites = Math.min(res.pratique.prevues,res.pratique.faites);
@@ -159,8 +168,8 @@ export async function chargerTauxPresenceHeures(apprenantId: string, filiere?: s
   if (dossier.error || !dossier.data) throw dossier.error ?? new Error('Parcours de présence indisponible');
   const vtc = estVtcPresentiel(dossier.data);
   // Sans filière fournie, un dossier TA suit quand même sa règle (30 h + 6 h depuis le 01/09/2026).
-  const ta = !vtc && regleSuiviFormation(dossier.data).filiere === 'ta';
-  return calculerTauxPresenceHeures(em, ins, filiere ?? (vtc ? 'vtc' : ta ? 'ta' : null), reservations, configs, validations, vtc, liens);
+  const parcours = regleSuiviFormation(dossier.data).filiere;
+  return calculerTauxPresenceHeures(em, ins, filiere ?? (vtc ? 'vtc' : parcours), reservations, configs, validations, vtc, liens);
 }
 
 export function useTauxPresenceHeures(apprenantId: string | null | undefined, actif = true, filiere?: string | null) {
@@ -222,6 +231,7 @@ export function TauxPresenceSessionsCard({ apprenantId, filiere }: { apprenantId
             <div className="mt-1 text-xs text-muted-foreground">
               {erreur ? "Indisponible (lecture impossible)" : !t ? "Chargement…" : t.prevues > 0 ? `${fmt(t.faites)} prouvées / ${fmt(t.prevues)} de session` : "Aucune session inscrite"}
             </div>
+            {!!t?.supplementaires && <div className="mt-1 text-xs text-muted-foreground">{fmt(t.supplementaires)} supplémentaires justifiées, hors durée prévue ; signatures conservées.</div>}
             {t && !erreur && t.prevues > 0 && (
               <div className="mt-0.5 text-xs text-muted-foreground">
                 Dernière signature : <strong className="text-foreground">{t.derniere ? `${new Date(`${t.derniere}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", timeZone: "Europe/Paris" })} ${t.derniere.split("-").reverse().join("/")}` : "aucune"}</strong>

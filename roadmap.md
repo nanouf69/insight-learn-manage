@@ -408,3 +408,8 @@ Prérequis global des lots serveur à risque : export de la base fait par l'util
 - [x] RPC admin atomique, journal append-only, retrait exact de la session source et relecture ; toute réservation existante bloque tout le groupe sans écriture.
 - [x] 33 tests ciblés + 5 contrats PostgreSQL jetables PASS ; typecheck/build OK ; parcours simulé PC/mobile réussi, 0 report réel et aucune publication.
 - [x] Accord 17:11 UTC : libération historisée terminée dans lettre et cartes du Planning pratique ; originaux, inscriptions/signatures/fiches/EDOF intacts, destination ciblée, protection sauvegarde périmée et lecteurs actifs ; 11 SQL jetables + 45 React/voisins + 3 Deno PASS, PC/mobile fictifs PASS. 179 réservations actives, 0 libérée, 0 report réel ; aucune publication.
+
+## Présence TAXI initiale — 14/12/2026 17:54 UTC
+- [x] Corriger la cible pratique du parcours initial 90 h à 6 h, surplus séparé et signatures intactes.
+- [x] Aligner le total CRM à 96 h sans addition des heures e-learning ; autres programmes et EDOF inchangés.
+- [x] 68 tests PASS, vraie fiche Mourad contrôlée ordinateur/téléphone : théorie 90/90, pratique 6/6, total 96/96 ; compilation OK, aucune écriture de fiche ni publication.

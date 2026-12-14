@@ -60,7 +60,10 @@ export async function chargerApprenantTauxRealisation(apprenantId: string, appre
       if (apprenantError || !apprenantRow) throw apprenantError ?? new Error("Formation indisponible");
       const regle = regleSuiviFormation(apprenant);
       const vtcPresentiel = estVtcPresentiel(apprenant);
-      const presenceVtc = vtcPresentiel ? await chargerTauxPresenceHeures(apprenantId, 'vtc') : null;
+      const taxiInitial = String(apprenant.type_apprenant || apprenant.formation_choisie || '').trim().toLowerCase() === 'taxi';
+      const presenceSource = vtcPresentiel || taxiInitial ? await chargerTauxPresenceHeures(apprenantId, vtcPresentiel ? 'vtc' : 'taxi') : null;
+      const taxiPresentiel = taxiInitial && presenceSource?.session.prevues === 90;
+      const presenceVtc = vtcPresentiel || taxiPresentiel ? presenceSource : null;
       const totalVtc = tauxTotalPresence(presenceVtc);
       const signatures = regle.presentiel && regle.filiere
         ? await chargerRatioSignatures(apprenantId, regle.filiere).catch(() => ({ signees: 0, attendues: 0, taux: null, raison: "Signatures / planning indisponibles : lecture échouée" }))
@@ -147,9 +150,9 @@ export async function chargerApprenantTauxRealisation(apprenantId: string, appre
         reqTotal,
         pctElearning: pct(doneElearning, reqElearning),
         pctPresentiel: totalVtc?.pct ?? pct(donePresentiel, reqPresentiel),
-        pctTotal: vtcPresentiel ? totalVtc?.pct ?? 0 : (regle.presentiel ? signatures?.taux ?? 0 : pct(doneElearning + donePresentiel, reqTotal)),
-        signatures: vtcPresentiel ? { signees: signatures?.signees ?? 0, attendues: signatures?.attendues ?? 0, taux: totalVtc?.pct ?? null, raison: totalVtc ? `${totalVtc.faites.toLocaleString('fr-FR',{maximumFractionDigits:1})} h prouvées / ${totalVtc.prevues} h prévues` : 'Présence indisponible' } : signatures,
-        totalParSignatures: regle.presentiel || vtcPresentiel,
+        pctTotal: vtcPresentiel || taxiPresentiel ? totalVtc?.pct ?? 0 : (regle.presentiel ? signatures?.taux ?? 0 : pct(doneElearning + donePresentiel, reqTotal)),
+        signatures: vtcPresentiel || taxiPresentiel ? { signees: signatures?.signees ?? 0, attendues: signatures?.attendues ?? 0, taux: totalVtc?.pct ?? null, raison: totalVtc ? `${totalVtc.faites.toLocaleString('fr-FR',{maximumFractionDigits:1})} h prouvées / ${totalVtc.prevues} h prévues` : 'Présence indisponible' } : signatures,
+        totalParSignatures: regle.presentiel || vtcPresentiel || taxiPresentiel,
         premiereActiviteAt,
         derniereActiviteAt,
       };

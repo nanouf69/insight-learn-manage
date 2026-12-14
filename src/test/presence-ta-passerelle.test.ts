@@ -61,8 +61,8 @@ describe("passerelle TA : 30 h de théorie + 6 h de pratique", () => {
     expect(passerelleTaDansPerimetre([TA_SEPT], "ta")).toBe(true);
     expect(passerelleTaDansPerimetre([TA_SEPT], "taxi")).toBe(false);
     expect(passerelleTaDansPerimetre([{ ...TA_SEPT, emargements_exclus: true }], "ta")).toBe(false);
-    // TAXI et VTC : une journée pratique en double reste comptée comme avant.
-    expect(calc([], [TA, P1, P2], "taxi").pratique.prevues).toBe(12);
+    // TAXI initial 90 h : nouvelle consigne du 14/12, une obligation de 6 h.
+    expect(calc([], [TA, P1, P2], "taxi").pratique.prevues).toBe(6);
   });
 
   it("attestation : pratique en double comptée 6 h pour un TA depuis septembre, inchangée ailleurs", () => {
