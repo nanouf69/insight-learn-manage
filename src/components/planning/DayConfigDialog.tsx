@@ -63,6 +63,7 @@ export function DayConfigDialog({ open, onClose, date, initialType, initialSlots
           .select("id, nom, prenom, formation_choisie")
           .is("deleted_at", null)
           .order("nom")
+          .order("id")
           .range(from, from + PAGE - 1);
         if (error || !data || data.length === 0) break;
         all.push(...data);
@@ -241,7 +242,9 @@ export function DayConfigDialog({ open, onClose, date, initialType, initialSlots
                           const q = normalize(search);
                           if (!q) return 1;
                           const v = normalize(value);
-                          return q.split(/\s+/).every((t) => v.includes(t)) ? 1 : 0;
+                          // « BEN TOURKIA » doit aussi se trouver en tapant « bentourkia ».
+                          const colle = v.replace(/[\s'’-]+/g, "");
+                          return q.split(/\s+/).every((t) => v.includes(t) || colle.includes(t.replace(/['’-]+/g, ""))) ? 1 : 0;
                         }}
                       >
                         <CommandInput placeholder="Rechercher nom ou prénom…" />
