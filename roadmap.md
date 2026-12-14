@@ -407,4 +407,4 @@ Prérequis global des lots serveur à risque : export de la base fait par l'util
 - [x] Lettre CMA : action individuelle et sélection groupée, prochaine session officielle affichée, confirmation explicite, aucun e-mail, fiches et preuves conservées.
 - [x] RPC admin atomique, journal append-only, retrait exact de la session source et relecture ; toute réservation existante bloque tout le groupe sans écriture.
 - [x] 33 tests ciblés + 5 contrats PostgreSQL jetables PASS ; typecheck/build OK ; parcours simulé PC/mobile réussi, 0 report réel et aucune publication.
-- [ ] Déplacement depuis le calendrier d’un candidat ayant une réservation : attendre le choix du dirigeant sur la libération de la place ; aucune réservation supprimée ni masquée.
+- [ ] Choix confirmés le 14/12 à 17:06 UTC : déplacement individuel et groupé depuis la lettre CMA ET le planning. Calendrier avec réservation : seul le choix de libération de la place actuelle reste attendu ; historique et signatures à conserver, aucun e-mail ni publication.
