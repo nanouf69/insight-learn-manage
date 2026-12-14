@@ -83,15 +83,21 @@ export function assemblerCalculJalons(i: {
       const acts = activitesDuModule(v.moduleId, i.dateActivites).filter(a => !i.activitesDispensees?.includes(a.id) && !activiteHorsVolume(a, row as any));
       if (!acts.length) continue;
       const r = completionAvecActivites((row ?? { module_id: v.moduleId }) as any, { ...v }, acts, termines);
+      // Les séries communes sont distinctes des exercices 7020/7021 : ne jamais
+      // inventer un alias ou une réalisation. En live, la validation complète
+      // du module 7 par le serveur prime sur ce second compteur d'activités.
+      const communesConfirmees = i.preuvesHistoriquesLive && !i.gelId && !i.preuvesFigeesStrictes && v.moduleId === 7
+        && row?.status === "completed" && (row as any)?.preuve_serveur === true;
       volumes.volumes[Number(cle)] = { ...v, jeux: acts.reduce((s2, x) => s2 + x.unites, 0) };
       completionsBase = [...completionsBase.filter((c) => Number(c.module_id) !== v.moduleId), {
         ...r.completion,
+        ...(communesConfirmees ? { status: "completed", progress: 100 } : {}),
         completed_at: row?.completed_at ?? null,
         details: row?.details,
         preuve_serveur: (row as any)?.preuve_serveur,
         progress_preuve: (row as any)?.progress_preuve,
       } as CompletionCalc];
-      activites.push({ ...r.etat, methode: METHODE_ACTIVITES });
+      activites.push({ ...r.etat, ...(communesConfirmees ? { versionAnterieureValidee: false } : {}), methode: METHODE_ACTIVITES });
     }
   }
   if (i.preuvesFigeesStrictes) {

@@ -1,4 +1,6 @@
 # Roadmap — chantiers ouverts (13/11/2026)
+## Jalons Franck SAINT-FELIX — 14/12/2026
+- [x] Validation serveur du module 7 respectée en live, sans fausse équivalence entre quiz ; 45 tests PASS (preuves absentes/refusées, gel inchangé), fiche réelle à 100 % vérifiée à 1280/390 px, build OK ; aucune écriture élève ni publication.
 ## Résolution automatique du suivi pédagogique — 11/12/2026 17:11 UTC
 - [x] Une reprise « Refaire les fausses » à 80 % ou plus marque « Résolu automatiquement », sort la ligne des éléments à traiter sans « Vu, traité », et conserve l'historique écran/PDF ; erreur de typage corrigée, 20 tests ciblés + 16 contrats SQL jetables PASS, contrôle écran fictif 1280/390 px et PDF relu PASS, build OK ; sans publication ni modification des données réelles.
 ## Test de positionnement : commentaire automatique — 09/12/2026
