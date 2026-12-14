@@ -56,7 +56,7 @@ export function totalPdfSignaturesManquantes(rows: SignatureManquante[]) {
 }
 
 /** Feuille vierge à imprimer : une case vide par créneau passé non signé. Lecture seule, rien n'est enregistré. */
-export function generateSignaturesManquantesPdf(apprenant: { nom?: string; prenom?: string }, rows: SignatureManquante[]) {
+export function generateSignaturesManquantesPdf(apprenant: { nom?: string; prenom?: string }, rows: SignatureManquante[], formation?: { libelle: string | null; fichier: string | null } | null) {
   if (!rows.length) throw new Error('Aucune signature manquante');
   const lignes = lignesPdfSignaturesManquantes(rows);
   const total=totalPdfSignaturesManquantes(rows);
@@ -71,6 +71,7 @@ export function generateSignaturesManquantesPdf(apprenant: { nom?: string; preno
     try { doc.addImage(logoImage, 'PNG', m, 10, 38, 13); } catch { /* optional */ }
     doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(13, 37, 64);
     doc.text('Feuille d’émargement — signatures manquantes', m, 33);
+    if (formation?.libelle) { doc.setFontSize(8.5); doc.text(formation.libelle, m, 26.8); }
     doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(40, 40, 40);
     const nomLignes=doc.splitTextToSize(`Apprenant : ${name}`,w);
     doc.text(nomLignes, m, 41);
@@ -106,5 +107,5 @@ export function generateSignaturesManquantesPdf(apprenant: { nom?: string; preno
   }
   const pages = doc.getNumberOfPages();
   for(let p=1;p<=pages;p++){doc.setPage(p);doc.setFontSize(8);doc.text(totalTexte,m,284);doc.text(`${p}/${pages}`,196,290,{align:'right'});}
-  return { blob: doc.output('blob'), fileName: `signatures-manquantes-${name.replace(/\s+/g, '-') || 'apprenant'}.pdf`, pages, totalMinutes:total.minutes, creneaux:total.creneaux };
+  return { blob: doc.output('blob'), fileName: `signatures-manquantes-${name.replace(/\s+/g, '-') || 'apprenant'}${formation?.fichier ? `_${formation.fichier}` : ''}.pdf`, pages, totalMinutes:total.minutes, creneaux:total.creneaux };
 }
