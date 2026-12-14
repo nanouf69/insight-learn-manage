@@ -4,6 +4,7 @@ import JSZip from 'jszip';
 import { readFileSync } from 'node:fs';
 const mocks = vi.hoisted(() => ({ load: vi.fn(), pdf: vi.fn() }));
 vi.mock('../lib/signaturesRassemblees', () => ({ chargerSignaturesRassemblees: mocks.load }));
+vi.mock('../lib/signaturesParFormation', () => ({ chargerSeparationFormations: async () => null, repartirSignaturesParFormation: (rows: any[]) => [{ cle: 'unique', libelle: null, fichier: null, rows }] }));
 vi.mock('../lib/pdf/signatures-rassemblees', () => ({ generateSignaturesRassembleesPdf: mocks.pdf }));
 import { ajouterSignaturesPresentielAuZip, inclureSignaturesPresentiel } from '../lib/controleZipSignatures';
 const learner = { id: 'fictif', nom: 'FICTIF', prenom: 'Test', type_apprenant: 'vtc' };

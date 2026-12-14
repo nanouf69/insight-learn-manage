@@ -6,6 +6,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { chargerSignaturesRassemblees, formaterCompteSignaturesPdf } from '@/lib/signaturesRassemblees';
+import { chargerSeparationFormations, repartirSignaturesParFormation } from '@/lib/signaturesParFormation';
 import { generateSignaturesRassembleesPdf } from '@/lib/pdf/signatures-rassemblees';
 import { chargerSignaturesManquantes } from '@/lib/signaturesManquantes';
 import { generateSignaturesManquantesPdf } from '@/lib/pdf/signatures-manquantes-pdf';
@@ -49,25 +50,34 @@ function ExportPourCompte({ apprenant, userId, seulementPlanning, totalAttendu, 
     queryFn: async () => {
       const { data, error } = await supabase.from('user_roles').select('role').eq('user_id', userId).eq('role', 'admin').maybeSingle();
       if (error || !data) throw new Error('Lecture administrateur requise');
-      const rows = await chargerSignaturesRassemblees(apprenant.id, seulementPlanning);
+      const [rows, separation] = await Promise.all([chargerSignaturesRassemblees(apprenant.id, seulementPlanning), chargerSeparationFormations(apprenant.id)]);
       if (!rows.length) return null;
-      const pdf = generateSignaturesRassembleesPdf(apprenant, rows);
-      return { ...pdf, signatures: rows.length, rows };
+      // Deux formations sur le même dossier : un PDF par formation, jamais mélangés.
+      const groupes = repartirSignaturesParFormation(rows, separation).map(g => ({ ...g, ...(g.libelle ? generateSignaturesRassembleesPdf(apprenant, g.rows, g) : generateSignaturesRassembleesPdf(apprenant, g.rows)) }));
+      const separe = groupes.some(g => g.cle !== 'unique');
+      const actuelle = groupes.find(g => g.cle === 'actuelle');
+      return { groupes, separe, pages: groupes.reduce((n, g) => n + g.pages, 0), signatures: separe ? (actuelle?.rows.length ?? 0) : rows.length, rows };
     },
   });
-  const download = () => {
-    if (!query.data || query.isFetching) return;
-    const url = URL.createObjectURL(query.data.blob);
-    const a = document.createElement('a'); a.href = url; a.download = query.data.fileName;
+  const download = (index = 0) => {
+    const groupe = query.data?.groupes[index];
+    if (!groupe || query.isFetching) return;
+    const url = URL.createObjectURL(groupe.blob);
+    const a = document.createElement('a'); a.href = url; a.download = groupe.fileName;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000);
   };
   const compte = query.data && !query.isError ? formaterCompteSignaturesPdf(query.data.signatures, totalAttendu, totalIndisponible) : null;
   return <div className="flex flex-col items-start gap-1">
     <div className="flex flex-wrap items-center gap-2">
-    <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => query.data && !query.isError ? download() : requested ? void query.refetch() : setRequested(true)} className="gap-2 whitespace-normal h-auto min-h-9 text-left">
+    {query.data?.separe && !query.isError && !query.isFetching
+      ? query.data.groupes.map((g, i) => <Button key={g.cle} variant="outline" size="sm" onClick={() => download(i)} className="gap-2 whitespace-normal h-auto min-h-9 text-left">
+        <FileDown className="h-4 w-4 shrink-0" />
+        {`Télécharger — ${g.libelle} (${g.rows.length})`}
+      </Button>)
+      : <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => query.data && !query.isError ? download() : requested ? void query.refetch() : setRequested(true)} className="gap-2 whitespace-normal h-auto min-h-9 text-left">
       {query.isFetching ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <FileDown className="h-4 w-4 shrink-0" />}
       {query.isFetching ? 'Préparation des signatures…' : query.data && !query.isError ? `Télécharger — ${libelle}` : libelle}
-    </Button>
+    </Button>}
     <Button variant="outline" size="sm" className="gap-2 min-h-11" aria-label={`Voir — ${libelle}`} onClick={() => {
       setVoir(true);
       if (requested) void query.refetch();
@@ -86,7 +96,9 @@ function ExportPourCompte({ apprenant, userId, seulementPlanning, totalAttendu, 
           {query.isFetching ? <p role="status" className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Chargement des signatures…</p>
             : query.isError ? <div role="alert" className="space-y-2"><p className="text-destructive">Lecture des signatures indisponible.</p><Button variant="outline" onClick={() => void query.refetch()}>Réessayer</Button></div>
             : query.isSuccess && !query.data ? <p>Aucune signature enregistrée.</p>
-            : query.data?.rows.map((row, index) => <figure key={row.id} className="rounded-md border border-border p-3 space-y-2">
+            : query.data?.groupes.map(g => <section key={g.cle} className="space-y-3">
+              {g.libelle && <h3 className="text-base font-semibold border-b border-border pb-1">{g.libelle} — {g.rows.length} signature{g.rows.length > 1 ? 's' : ''}</h3>}
+              {g.rows.map((row, index) => <figure key={row.id} className="rounded-md border border-border p-3 space-y-2">
               <figcaption className="text-sm">
                 <p className="font-semibold"><span className="mr-2 inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-primary px-2 text-primary-foreground" aria-label={`Signature n° ${index + 1}`}>{index + 1}</span>{row.date.split('-').reverse().join('/')} — {row.creneau}</p>
                 <p>{row.activite} — {row.horaires}</p>
@@ -95,13 +107,14 @@ function ExportPourCompte({ apprenant, userId, seulementPlanning, totalAttendu, 
               </figcaption>
               <img src={row.signature} alt={`Signature du ${row.date} — ${row.creneau}`} className="h-24 w-full object-contain" />
             </figure>)}
+            </section>)}
         </div>
         {compte && <p data-testid="signatures-voir-total" className="border-t border-border pt-3 text-base font-semibold">Total : {compte.texte}</p>}
       </DialogContent>
     </Dialog>
     {query.isError && <p role="alert" className="text-xs text-destructive">Signatures indisponibles : aucun PDF incomplet n’a été produit.</p>}
     {requested && query.isSuccess && !query.data && <p className="text-xs text-muted-foreground">Aucune signature enregistrée.</p>}
-    {query.data && !query.isError && <p className="text-xs text-muted-foreground">PDF prêt — {query.data.pages} page(s), images disponibles de session et pratique.</p>}
+    {query.data && !query.isError && <p className="text-xs text-muted-foreground">{query.data.separe ? `Deux formations sur ce dossier : ${query.data.groupes.length} PDF séparés — ${query.data.pages} page(s) au total.` : `PDF prêt — ${query.data.pages} page(s), images disponibles de session et pratique.`}</p>}
     {compte && (
       <p
         data-testid="signatures-pdf-compte"
@@ -112,7 +125,7 @@ function ExportPourCompte({ apprenant, userId, seulementPlanning, totalAttendu, 
           : 'text-xs text-muted-foreground'
         }
       >
-        {compte.texte} — images présentes dans le PDF ; une date de signature sans image n’est pas reproduite.
+        {query.data?.separe ? 'Formation en cours : ' : ''}{compte.texte} — images présentes dans le PDF ; une date de signature sans image n’est pas reproduite.
       </p>
     )}
   </div>;

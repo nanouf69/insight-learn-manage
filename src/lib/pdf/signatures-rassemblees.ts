@@ -24,7 +24,7 @@ const datePresence = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) ? valu
 export const datePresenceAvecJour = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${cap(fmtJourSemaine.format(new Date(`${value}T12:00:00Z`)))} ${datePresence(value)}` : datePresence(value);
 
 /** Read-only export: original learner images only, never a shared/fallback signature. */
-export function generateSignaturesRassembleesPdf(apprenant: { nom?: string; prenom?: string }, rows: SignatureRassemblee[]) {
+export function generateSignaturesRassembleesPdf(apprenant: { nom?: string; prenom?: string }, rows: SignatureRassemblee[], formation?: { libelle: string | null; fichier: string | null } | null) {
   if (!rows.length) throw new Error('Aucune signature enregistrée à exporter');
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -83,6 +83,14 @@ export function generateSignaturesRassembleesPdf(apprenant: { nom?: string; pren
     doc.text(trainerLines, 110, identityY + 12, { lineHeightFactor: 1.12 });
 
     y = identityY + identityHeight + 6;
+    if (formation?.libelle) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9);
+      doc.setTextColor(...NAVY);
+      doc.text(doc.splitTextToSize(formation.libelle, width), margin, y);
+      doc.setFont('helvetica', 'normal');
+      y += 5;
+    }
     doc.setFontSize(7.2);
     doc.setTextColor(...MUTED);
     doc.text(`${rows.length} signature${rows.length > 1 ? 's' : ''} enregistrée${rows.length > 1 ? 's' : ''} · théorie et pratique · horodatage Europe/Paris`, margin, y);
@@ -176,5 +184,5 @@ export function generateSignaturesRassembleesPdf(apprenant: { nom?: string; pren
     doc.text('Signatures originales conservées', pageWidth - margin, pageHeight - 7, { align: 'right' });
   }
   doc.setProperties({ title: `Signatures d’émargement rassemblées — ${name}`, subject: 'Copies des signatures originales de l’apprenant' });
-  return { blob: doc.output('blob'), fileName: `signatures-emargement_${name.replace(/[^\p{L}\p{N}-]+/gu, '-')}.pdf`, pages };
+  return { blob: doc.output('blob'), fileName: `signatures-emargement_${name.replace(/[^\p{L}\p{N}-]+/gu, '-')}${formation?.fichier ? `_${formation.fichier}` : ''}.pdf`, pages };
 }

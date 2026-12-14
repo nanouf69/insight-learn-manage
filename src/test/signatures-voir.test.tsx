@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({ load: vi.fn(), role: vi.fn() }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'admin' }, loading: false }) }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: mocks.role }) }) }) }) } }));
 vi.mock('@/lib/signaturesRassemblees', () => ({ chargerSignaturesRassemblees: mocks.load, formaterCompteSignaturesPdf: () => null }));
+vi.mock('@/lib/signaturesParFormation', () => ({ chargerSeparationFormations: async () => null, repartirSignaturesParFormation: (rows: any[]) => [{ cle: 'unique', libelle: null, fichier: null, rows }] }));
 vi.mock('@/lib/pdf/signatures-rassemblees', () => ({ generateSignaturesRassembleesPdf: () => ({ blob: new Blob(), fileName: 'signatures.pdf', pages: 1 }) }));
 vi.mock('@/components/crm/apprenant-sections/EmargementPersonnaliseExport', () => ({ EmargementPersonnaliseExport: () => null }));
 const row = { id: 'signature-originale', date: '2026-11-12', creneau: 'Matin', horaires: '09:00 - 12:00', activite: 'Formation présentielle', signedAt: '2026-11-12T08:00:00Z', signature: 'data:image/png;base64,AAAA', absent: false };
