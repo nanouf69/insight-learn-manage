@@ -402,3 +402,9 @@ Prérequis global des lots serveur à risque : export de la base fait par l'util
 - [ ] Seuil d'échec (< 80 %) à confirmer par le dirigeant ; examens blancs non inclus (notes dépendantes des corrections QRC).
 - [ ] PDF statique « Questionnaire Projet Professionnel VTC » : contient RS5635, fichier source à fournir pour correction.
 - [ ] Contrôle sur une vraie fiche CRM avec session administrateur : NON PROUVÉ.
+
+## Déplacement pratique à la session suivante — 14/12/2026
+- [x] Lettre CMA : action individuelle et sélection groupée, prochaine session officielle affichée, confirmation explicite, aucun e-mail, fiches et preuves conservées.
+- [x] RPC admin atomique, journal append-only, retrait exact de la session source et relecture ; toute réservation existante bloque tout le groupe sans écriture.
+- [x] 33 tests ciblés + 5 contrats PostgreSQL jetables PASS ; typecheck/build OK ; parcours simulé PC/mobile réussi, 0 report réel et aucune publication.
+- [ ] Déplacement depuis le calendrier d’un candidat ayant une réservation : attendre le choix du dirigeant sur la libération de la place ; aucune réservation supprimée ni masquée.

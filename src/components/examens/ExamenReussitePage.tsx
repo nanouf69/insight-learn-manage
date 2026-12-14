@@ -40,6 +40,8 @@ import { creneauxFeuillePratique } from '@/lib/emargementPratiqueCreneaux';
 import { fetchPratiqueSignatures } from "@/lib/pratiqueEmargements";
 import { PRATIQUE_TYPES, THEORIQUE_TYPES } from "@/lib/sessionTypes";
 import { DecalerExamenButton } from "./DecalerExamenButton";
+import { DeplacerPratiqueButton } from "./DeplacerPratiqueButton";
+import { prochaineSessionApres } from "@/lib/decalageExamenTheorique";
 import { DecalesExamenTheorique } from "./DecalesExamenTheorique";
 import { usePratiqueCandidateNotes } from "@/hooks/usePratiqueCandidateNotes";
 import { PratiqueCandidateNote } from "./PratiqueCandidateNote";
@@ -1055,6 +1057,8 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
   const [extraCandidatsCMA, setExtraCandidatsCMA] = useState<string[]>([]);
   const [removedCandidatsCMA, setRemovedCandidatsCMA] = useState<string[]>([]);
   const [searchCMA, setSearchCMA] = useState("");
+  const [cmaDeplacementSelection, setCmaDeplacementSelection] = useState<Set<string>>(new Set());
+  const deplacementPratiqueEnCoursRef = useRef(false);
   const [extraCandidatsFormation, setExtraCandidatsFormation] = useState<string[]>([]);
   const [removedCandidatsFormation, setRemovedCandidatsFormation] = useState<string[]>([]);
   const [searchFormation, setSearchFormation] = useState("");
@@ -1106,6 +1110,7 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
     removedCMA?: string[];
   }) => {
     if (!selectedExamDate || !selectedDatePratique) return;
+    if (deplacementPratiqueEnCoursRef.current) throw new Error("Un report à la session suivante est en cours, réessayez après sa confirmation.");
     if (loadedPlanningKeyRef.current !== `${selectedExamDate}::${selectedDatePratique}`) {
       throw new Error("Planning en cours de chargement, réessayez.");
     }
@@ -1156,6 +1161,7 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
 
   const saveDayTimeSlotsNow = useCallback(async (nextDayTimeSlots: typeof dayTimeSlots) => {
     if (!selectedExamDate || !selectedDatePratique) return;
+    if (deplacementPratiqueEnCoursRef.current) return;
     if (loadedPlanningKeyRef.current !== `${selectedExamDate}::${selectedDatePratique}`) {
       toast.error("Planning en cours de chargement : choix non enregistré, réessayez.");
       return;
@@ -1387,6 +1393,29 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
     }
   };
 
+  const handleDeplacementPratiqueConfirme = async (ids: string[]) => {
+    const deplaces = new Set(ids);
+    setExtraCandidatsCMA(previous => previous.filter(id => !deplaces.has(id)));
+    setExtraCandidatsFormation(previous => previous.filter(id => !deplaces.has(id)));
+    setRemovedCandidatsCMA(previous => [...new Set([...previous, ...ids])]);
+    setRemovedCandidatsFormation(previous => [...new Set([...previous, ...ids])]);
+    setCmaDeplacementSelection(previous => new Set([...previous].filter(id => !deplaces.has(id))));
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['deplaces-session-pratique'] }),
+      queryClient.invalidateQueries({ queryKey: ['all-apprenants'] }),
+      queryClient.invalidateQueries({ queryKey: ['apprenants-examen'] }),
+      queryClient.invalidateQueries({ queryKey: ['cma-lettre-preuves'] }),
+    ]);
+  };
+
+  const toggleCmaDeplacement = (id: string, checked: boolean) => {
+    setCmaDeplacementSelection(previous => {
+      const next = new Set(previous);
+      if (checked) next.add(id); else next.delete(id);
+      return next;
+    });
+  };
+
   // Cancel a reservation
   const handleCancelReservation = async (apprenantId: string, apprenantNom: string) => {
     try {
@@ -1519,6 +1548,7 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
   const datesExamenTheorique = [...HISTORICAL_DATES_THEORIQUE, ...ALL_DATES_EXAMEN_REUSSITE];
   const datesChoisissables = datesExamenResultatsChoisissables();
   const datesExamenPratique = ALL_DATES_EXAMEN_PRATIQUE_NO_ACCENT;
+  const sessionExamenSuivante = prochaineSessionApres(selectedExamDate);
 
   const handleExamDateChange = (date: string) => {
     setShowAllExamDates(false);
@@ -1939,6 +1969,8 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
     return { removed: [...removed], removedCMA: [...removedCMA] };
   };
 
+  useEffect(() => { setCmaDeplacementSelection(new Set()); }, [selectedExamDate, selectedDatePratique]);
+
   // Charge uniquement la configuration exacte de la session et de la période choisies.
   // Une autre période enregistrée ne doit jamais remplacer le choix de l'utilisateur.
   useEffect(() => {
@@ -2007,11 +2039,13 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
   // Auto-save planning config to DB (debounced)
   useEffect(() => {
     const currentKey = `${selectedExamDate}::${selectedDatePratique}`;
+    if (deplacementPratiqueEnCoursRef.current) return;
     if (loadedPlanningKey !== currentKey || !selectedExamDate || !selectedDatePratique) return;
     // Pas de planning enregistré et pas de dates valides : on ne crée rien (aucune écriture).
     if (!planningRowExistsRef.current && !isValidPlanningBounds(planningStartDate, planningEndDate)) return;
     setPlanningSaveStatus('saving');
     const timer = setTimeout(async () => {
+      if (deplacementPratiqueEnCoursRef.current) return;
       const fields = {
         ...((planningBoundsEditedRef.current || !planningRowExistsRef.current ? planningBoundsPayload(planningStartDate, planningEndDate) : {}) as { planning_start_date: string; planning_end_date: string }),
         excluded_days: excludedDays,
@@ -3279,6 +3313,11 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
         const getCategorieCMA = categorieCma;
         const aFormerIds = new Set(tousAFormer.map(a => a.id));
         const aFormerHorsListeCMA = tousAFormer.filter(a => !candidatsAffichesCMA.some(r => r.candidat.id === a.id));
+        const candidatsPourDeplacementCMA = [...new Map([
+          ...candidatsAffichesCMA.map(({ candidat }) => candidat),
+          ...aFormerHorsListeCMA,
+        ].map(candidat => [candidat.id, candidat] as const)).values()];
+        const candidatsSelectionnesDeplacement = candidatsPourDeplacementCMA.filter(candidat => cmaDeplacementSelection.has(candidat.id));
         const reussisLettreSelection = candidatsLettreAvecFormation(reussisLettreBase, tousAFormer);
         // La lettre suit la liste affichée : les ajouts manuels y figurent aussi (sans doublon).
         const reussisLettre = [...reussisLettreSelection, ...candidatsAffichesCMA.map(r => r.candidat).filter(c => !reussisLettreSelection.some(x => x.id === c.id))] as typeof reussisLettreSelection;
@@ -3624,8 +3663,8 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                   placeholder="Date de début souhaitée"
                 />
               </div>
-              {/* Ajouter un candidat manuellement */}
-              <div className="mb-4">
+              {/* Ajouter un candidat manuellement ou déplacer une sélection */}
+              <div className="mb-4 flex flex-wrap items-center gap-2">
                 <Popover>
                   <PopoverTrigger asChild>
                     <Button size="sm" variant="outline" className="gap-1.5 text-xs">
@@ -3674,6 +3713,15 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                     )}
                   </PopoverContent>
                 </Popover>
+                <DeplacerPratiqueButton
+                  groupe
+                  candidats={candidatsSelectionnesDeplacement}
+                  sourceExamen={selectedExamDate}
+                  sourcePeriode={selectedDatePratique}
+                  cibleExamen={sessionExamenSuivante?.date ?? null}
+                  onBusyChange={busy => { deplacementPratiqueEnCoursRef.current = busy; }}
+                  onConfirmed={handleDeplacementPratiqueConfirme}
+                />
               </div>
               <div className="space-y-4">
                 {(['TAXI', 'VTC', 'Filière à vérifier'] as const).map(categorie => {
@@ -3686,22 +3734,54 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                       <div className="divide-y">
                         {lignes.map(({ candidat: a, statut }, index) => (
                           <div key={a.id} className="flex items-start justify-between gap-2 py-2 text-sm">
+                            <Checkbox
+                              className="mt-1"
+                              checked={cmaDeplacementSelection.has(a.id)}
+                              onCheckedChange={checked => toggleCmaDeplacement(a.id, checked === true)}
+                              aria-label={`Sélectionner ${a.nom} ${a.prenom} pour la session suivante`}
+                            />
                             <div className="min-w-0 flex-1">
                               <span className={`break-words font-medium ${aFormerIds.has(a.id) ? 'font-bold text-destructive' : ''}`}><span className="mr-2 inline-block min-w-6 tabular-nums">{index + 1}.</span><a href={`/?section=crm&apprenant=${encodeURIComponent(String(a.id))}`} target="_blank" rel="noopener noreferrer" className="hover:underline" title="Ouvrir la fiche CRM" aria-label={`Ouvrir la fiche CRM de ${a.nom} ${a.prenom}`}>{a.nom} {a.prenom}</a></span>
                               <p className="break-words text-xs text-muted-foreground">{aFormerIds.has(a.id) ? 'À former — épreuve pratique · ' : ''}{statut}</p>
                               <PratiqueCandidateNote candidateId={a.id} candidateName={`${a.nom} ${a.prenom}`} notes={candidateNotes} />
                             </div>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-destructive" aria-label={`Retirer ${a.nom} ${a.prenom} de la liste CMA`} title="Retirer ce candidat de la liste CMA" onClick={() => {
-                              if (!window.confirm(`Retirer ${a.nom} ${a.prenom} de la liste CMA ?`)) return;
-                              handleRemoveFromCMAList(a);
-                            }}><X className="h-4 w-4" /></Button>
+                            <div className="flex shrink-0 items-center gap-1">
+                              <DeplacerPratiqueButton
+                                candidats={[a]}
+                                sourceExamen={selectedExamDate}
+                                sourcePeriode={selectedDatePratique}
+                                cibleExamen={sessionExamenSuivante?.date ?? null}
+                                onBusyChange={busy => { deplacementPratiqueEnCoursRef.current = busy; }}
+                                onConfirmed={handleDeplacementPratiqueConfirme}
+                              />
+                              <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-destructive" aria-label={`Retirer ${a.nom} ${a.prenom} de la liste CMA`} title="Retirer ce candidat de la liste CMA" onClick={() => {
+                                if (!window.confirm(`Retirer ${a.nom} ${a.prenom} de la liste CMA ?`)) return;
+                                handleRemoveFromCMAList(a);
+                              }}><X className="h-4 w-4" /></Button>
+                            </div>
                           </div>
                         ))}
                         {lignesAFormer.map((a, index) => (
-                          <div key={`af-${a.id}`} className="py-2 text-sm">
-                            <span className="break-words font-bold text-destructive"><span className="mr-2 inline-block min-w-6 tabular-nums">{lignes.length + index + 1}.</span><a href={`/?section=crm&apprenant=${encodeURIComponent(String(a.id))}`} target="_blank" rel="noopener noreferrer" className="hover:underline" title="Ouvrir la fiche CRM" aria-label={`Ouvrir la fiche CRM de ${a.nom} ${a.prenom}`}>{a.nom} {a.prenom}</a></span>
-                            <p className="text-xs text-destructive">À former — épreuve pratique</p>
-                            <PratiqueCandidateNote candidateId={a.id} candidateName={`${a.nom} ${a.prenom}`} notes={candidateNotes} />
+                          <div key={`af-${a.id}`} className="flex items-start justify-between gap-2 py-2 text-sm">
+                            <Checkbox
+                              className="mt-1"
+                              checked={cmaDeplacementSelection.has(a.id)}
+                              onCheckedChange={checked => toggleCmaDeplacement(a.id, checked === true)}
+                              aria-label={`Sélectionner ${a.nom} ${a.prenom} pour la session suivante`}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <span className="break-words font-bold text-destructive"><span className="mr-2 inline-block min-w-6 tabular-nums">{lignes.length + index + 1}.</span><a href={`/?section=crm&apprenant=${encodeURIComponent(String(a.id))}`} target="_blank" rel="noopener noreferrer" className="hover:underline" title="Ouvrir la fiche CRM" aria-label={`Ouvrir la fiche CRM de ${a.nom} ${a.prenom}`}>{a.nom} {a.prenom}</a></span>
+                              <p className="text-xs text-destructive">À former — épreuve pratique</p>
+                              <PratiqueCandidateNote candidateId={a.id} candidateName={`${a.nom} ${a.prenom}`} notes={candidateNotes} />
+                            </div>
+                            <DeplacerPratiqueButton
+                              candidats={[a]}
+                              sourceExamen={selectedExamDate}
+                              sourcePeriode={selectedDatePratique}
+                              cibleExamen={sessionExamenSuivante?.date ?? null}
+                              onBusyChange={busy => { deplacementPratiqueEnCoursRef.current = busy; }}
+                              onConfirmed={handleDeplacementPratiqueConfirme}
+                            />
                           </div>
                         ))}
                         {lignes.length + lignesAFormer.length === 0 && <p className="py-2 text-sm text-muted-foreground">Aucun candidat</p>}

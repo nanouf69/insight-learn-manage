@@ -2570,6 +2570,20 @@
       "when": 1797010541778,
       "tag": "0366_positionnement_rattrapage_sauvegarde",
       "breakpoints": true
+    },
+    {
+      "idx": 367,
+      "version": "7",
+      "when": 1797266370144,
+      "tag": "0367_deplacement_pratique_session_suivante",
+      "breakpoints": true
+    },
+    {
+      "idx": 368,
+      "version": "7",
+      "when": 1797266390658,
+      "tag": "0368_deplacement_pratique_index_lecture_admin",
+      "breakpoints": true
     }
   ]
 }

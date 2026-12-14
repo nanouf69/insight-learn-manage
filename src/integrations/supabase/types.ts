@@ -8189,6 +8189,48 @@ export type Database = {
           },
         ]
       }
+      pratique_deplacements: {
+        Row: {
+          apprenant_id: string
+          auteur: string | null
+          cible_examen: string
+          created_at: string
+          id: string
+          operation_id: string
+          source_examen: string
+          source_periode: string
+        }
+        ComputedFields: never
+        Insert: {
+          apprenant_id: string
+          auteur?: string | null
+          cible_examen: string
+          created_at?: string
+          id?: string
+          operation_id: string
+          source_examen: string
+          source_periode: string
+        }
+        Update: {
+          apprenant_id?: string
+          auteur?: string | null
+          cible_examen?: string
+          created_at?: string
+          id?: string
+          operation_id?: string
+          source_examen?: string
+          source_periode?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pratique_deplacements_apprenant_id_fkey"
+            columns: ["apprenant_id"]
+            isOneToOne: false
+            referencedRelation: "apprenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       prerequis_signatures_verifiees: {
         Row: {
           apprenant_id: string
@@ -13180,6 +13222,16 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      deplacer_candidats_pratique: {
+        Args: {
+          p_apprenant_ids: string[]
+          p_cible_examen: string
+          p_operation_id: string
+          p_source_examen: string
+          p_source_periode: string
+        }
+        Returns: Json
       }
       dmetaphone: { Args: { "": string }; Returns: string }
       dmetaphone_alt: { Args: { "": string }; Returns: string }
