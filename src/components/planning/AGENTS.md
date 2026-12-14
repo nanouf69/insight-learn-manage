@@ -9,3 +9,5 @@
 - CMA convocation meeting time/place is an admin append-only annotation keyed by planning line ID (`cma_planning_rendez_vous`, latest revision wins, read via `cmaRendezVous.ts`), shown beside the jury slot on the same candidate line; never a second line/event, never written to the fiche or imported line, never read by mail/SMS code, and a failed read is announced instead of shown as "no meeting". Why: the jury slot and the convocation time are two distinct facts about one exam.
 
 - Operational calendar and synchronization read reservations_pratique_actives; session-enrollment fallback excludes reported source days, while historical signature/hour readers retain originals. Why: kept enrollments must not reoccupy a released booking or erase historical proof.
+
+- « Configurer » a day (`DayConfigDialog`) writes only the diff computed by `dayConfigPlan.ts` from slots preloaded with fiche IDs: additions, changed hours and explicit removals; it never purges a session's enrollments or deletes a practice session, and a day with both a practice session and exam candidates shows both blocks. Why: adding one learner hid or dropped the day's other candidates.

@@ -10,11 +10,12 @@ import { toast } from "sonner";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { PRATIQUE_TYPES } from "@/lib/sessionTypes";
+import { planEnregistrementJour, type SlotJour } from "./dayConfigPlan";
 
 export type DayType = "formation_vtc" | "formation_taxi" | "examen_vtc" | "examen_taxi";
 
 type Apprenant = { id: string; nom: string; prenom: string; formation_choisie: string | null };
-type Slot = { apprenant_id: string; nom: string; prenom: string; heure: string };
+type Slot = SlotJour;
 
 interface Props {
   open: boolean;
@@ -98,54 +99,48 @@ export function DayConfigDialog({ open, onClose, date, initialType, initialSlots
   const handleSave = async () => {
     setSaving(true);
     try {
-      // Filtrer les slots valides
+      // Seuls les ajouts, changements d'heure et retraits explicites sont écrits :
+      // les autres candidats du jour restent tels quels.
+      const { aEcrire, aRetirer } = planEnregistrementJour(initialSlots, slots);
       const validSlots = slots.filter((s) => s.apprenant_id && s.heure);
 
       if (isExamen) {
-        // Pour un examen : mettre à jour date_examen_pratique + heure_examen_pratique sur chaque apprenant
-        for (const s of validSlots) {
+        // Pour un examen : date + heure sur la fiche des candidats ajoutés ou modifiés uniquement
+        for (const s of aEcrire) {
           const formationLabel = isTaxi ? "TAXI" : "VTC";
           const updates: any = {
             date_examen_pratique: dateKey,
             heure_examen_pratique: s.heure,
           };
-          // Si formation_choisie ne contient pas le bon type, on aligne (optionnel mais utile pour la couleur)
           const app = allApprenants.find((a) => a.id === s.apprenant_id);
           if (app && !(app.formation_choisie || "").toUpperCase().includes(formationLabel)) {
             updates.formation_choisie = formationLabel;
           }
-          await supabase.from("apprenants").update(updates).eq("id", s.apprenant_id);
+          const { error } = await supabase.from("apprenants").update(updates).eq("id", s.apprenant_id);
+          if (error) throw error;
         }
-        // Supprimer toute session pratique existante ce jour-là (car c'est un jour examen)
-        await supabase
-          .from("sessions")
-          .delete()
-          .in("type_session", PRATIQUE_TYPES)
-          .eq("date_debut", dateKey);
-        toast.success(`✅ ${validSlots.length} candidat(s) inscrit(s) à l'examen ${isTaxi ? "TAXI" : "VTC"}`);
+        if (aRetirer.length > 0) {
+          toast.info("Les candidats retirés de la fenêtre restent inscrits : modifiez leur date d'examen depuis leur fiche.");
+        }
+        toast.success(`✅ ${aEcrire.length} candidat(s) ajouté(s) ou modifié(s) à l'examen ${isTaxi ? "TAXI" : "VTC"}`);
       } else {
         // Formation pratique : créer/maj une session
         const sessionType = isTaxi ? "TAXI" : "VTC";
         const sessionTypeValue = isTaxi ? "pratique_taxi" : "pratique_vtc";
         const sessionNom = `Formation pratique ${sessionType} - ${date.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })}`;
 
-        // Chercher session existante ce jour-là
-        const { data: existing } = await supabase
+        const { data: existing, error: lectureErr } = await supabase
           .from("sessions")
-          .select("id")
+          .select("id, type_session")
           .in("type_session", PRATIQUE_TYPES)
           .eq("date_debut", dateKey)
-          .maybeSingle();
+          .order("created_at");
+        if (lectureErr) throw lectureErr;
 
-        let sessionId = existing?.id;
-        if (sessionId) {
-          await supabase
-            .from("sessions")
-            .update({ nom: sessionNom, type_session: sessionTypeValue })
-            .eq("id", sessionId);
-          // Purger les liens existants
-          await supabase.from("session_apprenants").delete().eq("session_id", sessionId);
-        } else {
+        // Session du même type en priorité ; sinon la session pratique déjà ouverte ce jour-là (jamais de doublon).
+        let sessionId = (existing?.find((e: any) => e.type_session === sessionTypeValue) ?? existing?.[0])?.id;
+        if (!sessionId) {
+          if (aEcrire.length === 0) { onSaved(); onClose(); return; }
           const { data: created, error } = await supabase
             .from("sessions")
             .insert({
@@ -161,15 +156,30 @@ export function DayConfigDialog({ open, onClose, date, initialType, initialSlots
           sessionId = created.id;
         }
 
-        // Insérer les nouveaux liens avec horaires
-        if (validSlots.length > 0) {
-          const rows = validSlots.map((s) => ({
+        if (aRetirer.length > 0) {
+          const { error } = await supabase.from("session_apprenants").delete().eq("session_id", sessionId).in("apprenant_id", aRetirer);
+          if (error) throw error;
+        }
+        if (aEcrire.length > 0) {
+          const ids = aEcrire.map((s) => s.apprenant_id);
+          const { data: liens, error: liensErr } = await supabase
+            .from("session_apprenants").select("apprenant_id").eq("session_id", sessionId).in("apprenant_id", ids);
+          if (liensErr) throw liensErr;
+          const dejaLies = new Set((liens || []).map((l: any) => l.apprenant_id));
+          for (const s of aEcrire.filter((x) => dejaLies.has(x.apprenant_id))) {
+            const { error } = await supabase.from("session_apprenants")
+              .update({ heure_debut_personnalisee: s.heure } as any).eq("session_id", sessionId).eq("apprenant_id", s.apprenant_id);
+            if (error) throw error;
+          }
+          const rows = aEcrire.filter((x) => !dejaLies.has(x.apprenant_id)).map((s) => ({
             session_id: sessionId!,
             apprenant_id: s.apprenant_id,
             heure_debut_personnalisee: s.heure,
           }));
-          const { error: linkErr } = await supabase.from("session_apprenants").insert(rows as any);
-          if (linkErr) throw linkErr;
+          if (rows.length > 0) {
+            const { error: linkErr } = await supabase.from("session_apprenants").insert(rows as any);
+            if (linkErr) throw linkErr;
+          }
         }
         toast.success(`✅ Session ${sessionType} enregistrée (${validSlots.length} apprenant(s))`);
       }

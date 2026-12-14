@@ -698,7 +698,7 @@ td.tel { white-space: nowrap; font-variant-numeric: tabular-nums; }
                   {day.label}
                 </div>
                 <div className="flex flex-col gap-1 flex-1">
-                  {day.expectedType === 'examen' ? (
+                  {(day.expectedType === 'examen' || day.examCandidates.length > 0) && (
                     <>
                       <span className="text-xs font-bold text-destructive">📋 Examens pratiques</span>
                       {day.examCandidates.length > 0 ? (
@@ -743,7 +743,8 @@ td.tel { white-space: nowrap; font-variant-numeric: tabular-nums; }
                         <span className="text-xs text-muted-foreground italic mt-1">Aucun candidat programmé</span>
                       )}
                     </>
-                  ) : (
+                  )}
+                  {day.expectedType !== 'examen' && (
                     <>
                       <span className={`text-xs font-bold ${day.expectedType === 'vtc' ? 'text-primary' : 'text-amber-600'}`}>
                         Formation pratique {day.expectedType === 'vtc' ? 'VTC' : 'TAXI'}
@@ -906,10 +907,10 @@ td.tel { white-space: nowrap; font-variant-numeric: tabular-nums; }
             configDay.expectedType === 'examen'
               ? configDay.examCandidates.filter(c => !c.attente).map(c => {
                   const parts = c.name.split(' ');
-                  return { apprenant_id: '', nom: parts.slice(1).join(' '), prenom: parts[0], heure: c.heure };
+                  return { apprenant_id: c.apprenantId ?? '', nom: parts.slice(1).join(' '), prenom: parts[0], heure: c.heure };
                 })
               : configDay.reservedCandidates.map(c => ({
-                  apprenant_id: '',
+                  apprenant_id: c.apprenantId ?? '',
                   nom: c.nom,
                   prenom: c.prenom,
                   heure: (c.heure || '08:30').slice(0, 5),
