@@ -11,7 +11,7 @@ import "@/index.css";
 const params = new URLSearchParams(location.search);
 const id = 8;
 const owner = "22222222-2222-4222-8222-222222222222";
-const learner = "11111111-1111-4111-8111-111111111111";
+const learner = params.get("learner") ?? "11111111-1111-4111-8111-111111111111";
 const token = `fixture.${btoa(JSON.stringify({ sub: owner, exp: 4102444800 }))}.fixture`;
 const proposed = ajouterLyonVtc(fixture);
 const exercises = proposed.exercices;

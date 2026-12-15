@@ -5,6 +5,8 @@ import { ajouterLyonVtc, COURS_LYON_VTC_ID, PDF_LYON_VTC, estPdfLyonVtc } from '
 import { fusionnerQuizLyon, retirerAjoutsQuizLyon } from '@/lib/pratiqueVtcLyonFusion';
 import { lireVersionQuizLyon, type VersionQuizLyon } from '@/lib/pratiqueVtcLyonVersion';
 import { reponsesQuizLyonCompletes } from '@/lib/pratiqueVtcLyonAchevement';
+import { complementsLyonVisibles } from '@/lib/pratiqueVtcLyonComplements';
+import { QuizLyonComplements } from './QuizLyonComplements';
 import { FRAIS_EXAMEN_CMA_INFORMATION, FRAIS_EXAMEN_CMA_PASSERELLE_INFORMATION } from "@/lib/fraisExamenCma";
 import { Bilan505Desactive, couperBilan505, remettreBilan505, useBilan505Active, type RevueItem } from '@/lib/bilan505Remise';
 import { Bilan505RevuePanel } from './Bilan505RevuePanel';
@@ -10934,6 +10936,7 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
             {CORRIGES_TROIS_SURFACES_ACTIFS && MODULES_BILAN_SNAPSHOT.has(module.id) && etatSnapshotsEleve.statut === "pret" && apprenantId && (
               <div className="m-4"><RevisionCopieCorrigee owner={apprenantId} copies={Object.values(etatSnapshotsEleve.parExo).map(p => ({ type: "bilan_snapshot" as const, id: p.snapshotId }))} /></div>
             )}
+            {complementsLyonVisibles({ moduleId: Number(module.id), version: versionLyon, apprenantId }) && <QuizLyonComplements />}
             <LearnerPreview secureMode />
           </ActivitesModuleContext.Provider>
         )}
