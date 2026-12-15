@@ -558,91 +558,93 @@ export default function ApprenantDetailPage({ apprenantId, onBack }: ApprenantDe
   return (
     <div className="space-y-6 animate-fade-in">
       <SignaturesPlanningResume apprenant={apprenant} />
-      {/* Header */}
-      <div className="flex flex-wrap items-center gap-4">
-        <Button variant="ghost" size="icon" onClick={onBack}>
-          <ArrowLeft className="w-5 h-5" />
-        </Button>
-        <div className="flex items-center gap-4 flex-1 min-w-0">
-          <Avatar className="w-16 h-16">
-            <AvatarImage 
-              src={photoDoc?.url || getAvatarUrl(apprenant.prenom, apprenant.nom, apprenant.civilite)} 
-              className="object-cover"
-            />
-            <AvatarFallback className="text-lg">{initials}</AvatarFallback>
-          </Avatar>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold text-foreground select-text break-words min-w-0">
-              {apprenant.civilite} {apprenant.prenom} {apprenant.nom}
-            </h1>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="shrink-0"
-              aria-label="Copier le nom de famille"
-              title="Copier le nom de famille"
-              disabled={!apprenant.nom?.trim()}
-              onClick={async () => {
-                const nomFamille = apprenant.nom?.trim() ?? "";
-                try {
-                  await navigator.clipboard.writeText(nomFamille);
-                  toast.success("Nom de famille copié");
-                } catch {
-                  toast.error("Copie impossible : sélectionnez le nom pour le copier.");
-                }
-              }}
-            >
-              <Copy className="w-4 h-4" />
-            </Button>
-            </div>
-            <div className="flex items-center gap-2 mt-1 flex-wrap">
-              <Badge variant="secondary">
-                {typeLabels[apprenant.type_apprenant || ''] || apprenant.type_apprenant || '-'}
-              </Badge>
-              <Badge variant="outline" className="font-semibold">
-                Formation : {modeFormationAffichage(apprenant).libelle}
-              </Badge>
-              <Badge variant="outline">
-                {financementLabels[apprenant.mode_financement || ''] || apprenant.mode_financement || '-'}
-              </Badge>
-              <AlerteRetractationBadge apprenantId={apprenant.id} modeFinancement={apprenant.mode_financement} />
-              {formatsCours.map((f) => (
-                <Badge key={f} variant="outline" className="gap-1">
-                  {f === "Cours du soir" ? <Moon className="w-3 h-3" /> : <Sun className="w-3 h-3" />}
-                  {f}
+      {/* Header : les actions passent sous l'identité pour ne jamais écraser le nom. */}
+      <div className="space-y-4">
+        <div className="flex items-start gap-4">
+          <Button variant="ghost" size="icon" onClick={onBack}>
+            <ArrowLeft className="w-5 h-5" />
+          </Button>
+          <div className="flex items-start gap-4 flex-1 min-w-0">
+            <Avatar className="w-16 h-16 shrink-0">
+              <AvatarImage
+                src={photoDoc?.url || getAvatarUrl(apprenant.prenom, apprenant.nom, apprenant.civilite)}
+                className="object-cover"
+              />
+              <AvatarFallback className="text-lg">{initials}</AvatarFallback>
+            </Avatar>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-start gap-1 min-w-0">
+                <h1 className="text-2xl font-bold text-foreground select-text break-words min-w-0 leading-tight">
+                  {apprenant.civilite} {apprenant.prenom} {apprenant.nom}
+                </h1>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="shrink-0"
+                  aria-label="Copier le nom de famille"
+                  title="Copier le nom de famille"
+                  disabled={!apprenant.nom?.trim()}
+                  onClick={async () => {
+                    const nomFamille = apprenant.nom?.trim() ?? "";
+                    try {
+                      await navigator.clipboard.writeText(nomFamille);
+                      toast.success("Nom de famille copié");
+                    } catch {
+                      toast.error("Copie impossible : sélectionnez le nom pour le copier.");
+                    }
+                  }}
+                >
+                  <Copy className="w-4 h-4" />
+                </Button>
+              </div>
+              <div className="flex items-center gap-2 mt-1 flex-wrap">
+                <Badge variant="secondary">
+                  {typeLabels[apprenant.type_apprenant || ''] || apprenant.type_apprenant || '-'}
                 </Badge>
-              ))}
-              {([
-                ["Théorie", (apprenant as any).resultat_examen],
-                ["Pratique", (apprenant as any).resultat_examen_pratique],
-              ] as const).map(([label, r]) => {
-                const v = String(r || "").toLowerCase();
-                const txt = v === "oui" ? "réussie" : v === "non" ? "non réussie" : v === "absent" ? "absent" : v === "deplace" ? "déplacé" : "en attente";
-                if (label === "Théorie") return (
-                  <Button
-                    key={label}
-                    size="sm"
-                    variant={v === "non" ? "destructive" : v === "oui" ? "default" : "outline"}
-                    className="h-auto rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                    title="Voir l’admissibilité dans Examens et Réussite"
-                    onClick={() => navigate(`/?section=examens&candidat_resultat=${encodeURIComponent(apprenant.id)}`)}
-                  >{label} : {txt}</Button>
-                );
-                return (
-                  <Badge
-                    key={label}
-                    variant={v === "non" ? "destructive" : v === "oui" ? "default" : "outline"}
-                    className="gap-1"
-                  >
-                    {label} : {txt}
+                <Badge variant="outline" className="font-semibold">
+                  Formation : {modeFormationAffichage(apprenant).libelle}
+                </Badge>
+                <Badge variant="outline">
+                  {financementLabels[apprenant.mode_financement || ''] || apprenant.mode_financement || '-'}
+                </Badge>
+                <AlerteRetractationBadge apprenantId={apprenant.id} modeFinancement={apprenant.mode_financement} />
+                {formatsCours.map((f) => (
+                  <Badge key={f} variant="outline" className="gap-1">
+                    {f === "Cours du soir" ? <Moon className="w-3 h-3" /> : <Sun className="w-3 h-3" />}
+                    {f}
                   </Badge>
-                );
-              })}
-              <ChoixPratiqueBadges apprenantId={apprenant.id} dateExamen={apprenant.date_examen_theorique} resultatTheorique={apprenant.resultat_examen} />
-              <Button variant="outline" size="sm" onClick={openAccessTab}>
-                <Calendar className="h-4 w-4 mr-2 shrink-0" />Ajouter un mois d’accès
-              </Button>
+                ))}
+                {([
+                  ["Théorie", (apprenant as any).resultat_examen],
+                  ["Pratique", (apprenant as any).resultat_examen_pratique],
+                ] as const).map(([label, r]) => {
+                  const v = String(r || "").toLowerCase();
+                  const txt = v === "oui" ? "réussie" : v === "non" ? "non réussie" : v === "absent" ? "absent" : v === "deplace" ? "déplacé" : "en attente";
+                  if (label === "Théorie") return (
+                    <Button
+                      key={label}
+                      size="sm"
+                      variant={v === "non" ? "destructive" : v === "oui" ? "default" : "outline"}
+                      className="h-auto rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                      title="Voir l’admissibilité dans Examens et Réussite"
+                      onClick={() => navigate(`/?section=examens&candidat_resultat=${encodeURIComponent(apprenant.id)}`)}
+                    >{label} : {txt}</Button>
+                  );
+                  return (
+                    <Badge
+                      key={label}
+                      variant={v === "non" ? "destructive" : v === "oui" ? "default" : "outline"}
+                      className="gap-1"
+                    >
+                      {label} : {txt}
+                    </Badge>
+                  );
+                })}
+                <ChoixPratiqueBadges apprenantId={apprenant.id} dateExamen={apprenant.date_examen_theorique} resultatTheorique={apprenant.resultat_examen} />
+                <Button variant="outline" size="sm" onClick={openAccessTab}>
+                  <Calendar className="h-4 w-4 mr-2 shrink-0" />Ajouter un mois d’accès
+                </Button>
+              </div>
             </div>
           </div>
         </div>
