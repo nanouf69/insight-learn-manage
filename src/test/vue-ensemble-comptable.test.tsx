@@ -30,6 +30,10 @@ describe("Vue d'ensemble comptable (données fictives)", () => {
       ],
       traces: [{ id: "s1", facture_id: "d", numero: "F4", client_nom: "Client fictif", type_financement: "particulier", montant_ttc: 700,
         date_emission: "2026-02-04", deleted_at: "2026-12-16T10:00:00Z", deleted_by_email: null, motif: "Doublon fictif", snapshot: corbeille("supprimer") }],
+      importsCdc: [[
+        { dossier: "391000000001", numero: "202601001", type: "FACTURE", montantReglement: 300, statut: "Versé", dateReglement: "2026-02-05" },
+        { dossier: "391000000002", numero: "202601002", type: "FACTURE", montantReglement: 274.75, statut: "Versé", dateReglement: null },
+      ]],
       revisions: [{ id: "v1", created_at: "2026-12-16T18:00:00Z", av_numero: "C2026032959", ap_numero: "F1", av_ht: 1499, ap_ht: 1499, av_ttc: 1499, ap_ttc: 1499, av_tva: 20, ap_tva: 0, ap_client: "Caisse des Dépôts" }],
     });
     afficher();
@@ -37,8 +41,13 @@ describe("Vue d'ensemble comptable (données fictives)", () => {
     const texte = (document.body.textContent ?? "").replace(/[\u00a0\u202f]/g, " ");
     expect(texte).toContain("1 739,00 €"); // total TTC 2026 : brouillon et corbeille exclus
     expect(texte).toContain("03/2026 → 03/2026");
-    expect(texte).toContain("1 240,00 €"); // encaissé : 1 000 CPF + 240 hors CPF, transfert interne écarté
-    expect(texte).toContain("499,00 €"); // écart facturé − encaissé
+    expect(texte).toContain("1 540,00 €"); // encaissé : 300 relevé CDC + 1 000 banque (mars non couvert) + 240 hors CPF, transfert interne écarté
+    expect(texte).toContain("199,00 €"); // écart facturé − encaissé
+    const sources = (screen.getByTestId("sources-cpf-2026").textContent ?? "").replace(/[\u00a0\u202f]/g, " ");
+    expect(sources).toContain("02/2026 : relevé Caisse des Dépôts — 300,00 €");
+    expect(sources).toContain("03/2026 : banque — 1 000,00 €");
+    expect(texte).toContain("importer l'export Factures/règlements EDOF de l'année");
+    expect(screen.getByTestId("cdc-sans-date").textContent).toContain("1 ligne « Versé »");
     expect(texte).toContain("non disponible");
     expect(texte).toContain("Rapprochement du 16/12/2026");
     expect(texte).toContain("Taux TVA : 20 % → 0 %");

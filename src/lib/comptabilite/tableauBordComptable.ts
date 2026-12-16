@@ -78,10 +78,15 @@ export function estVirementInterne(libelle: string | null | undefined): boolean 
 }
 
 export type NatureCpf = "virement" | "remboursement_verse" | "remboursement_recu";
+/** Libellé bancaire CPF : contient « CPF » ou « Caisse des Dépôts » (casse et accents ignorés). */
+export function estLibelleCpf(libelle: string | null | undefined): boolean {
+  const l = sansAccents(libelle);
+  return /\bcpf\b/.test(l) || l.includes("caisse des depots");
+}
 /** Mouvement bancaire CPF : virement reçu (+), paiement au fonds CPF (−), remboursement reçu du fonds (signe de la banque). */
 export function natureMouvementCpf(t: TransactionTableau): NatureCpf | null {
   const l = sansAccents(t.libelle);
-  if (!/\bcpf\b/.test(l) || estVirementInterne(l)) return null;
+  if (!estLibelleCpf(l) || estVirementInterne(l)) return null;
   const m = centimes(t.montant);
   if (m === 0) return null;
   if (m < 0) return "remboursement_verse";
@@ -92,11 +97,12 @@ const jours = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) 
 const numerosLibelle = (l: string | null) => ((l ?? "").match(/\d{9,}/g) ?? []).sort().join("+");
 
 /**
- * Doublons écartés : même banque et même référence (import répété) ; ou même virement vu dans deux banques
- * (même montant, mêmes numéros de dossier dans le libellé, dates à 5 jours au plus).
+ * Doublons écartés : même date, même montant et même libellé (import répété) ; même banque et même référence ;
+ * ou même virement vu dans deux banques (même montant, mêmes numéros de dossier dans le libellé, dates à 5 jours au plus).
  */
 export function dedoublonnerTransactions<T extends TransactionTableau>(transactions: T[]): T[] {
   const refs = new Set<string>();
+  const identiques = new Set<string>();
   const vus: { banque: string; cle: string; date: string }[] = [];
   const gardees: T[] = [];
   for (const t of [...transactions].sort((a, b) => (a.date_operation ?? "").localeCompare(b.date_operation ?? ""))) {
@@ -106,6 +112,11 @@ export function dedoublonnerTransactions<T extends TransactionTableau>(transacti
       const k = `${banque}|${ref}`;
       if (refs.has(k)) continue;
       refs.add(k);
+    }
+    if (t.date_operation && sansAccents(t.libelle)) {
+      const k = `${t.date_operation.slice(0, 10)}|${centimes(t.montant)}|${sansAccents(t.libelle)}`;
+      if (identiques.has(k)) continue;
+      identiques.add(k);
     }
     const nums = numerosLibelle(t.libelle);
     if (nums && t.date_operation) {
@@ -118,15 +129,67 @@ export function dedoublonnerTransactions<T extends TransactionTableau>(transacti
   return gardees;
 }
 
+/* ---------- Relevés de la Caisse des Dépôts (cpf_exports) ---------- */
+
+/** Ligne d'un relevé de la Caisse des Dépôts, telle que lue par lireReglementsCpf. */
+export interface LigneReleveCdc {
+  dossier: string; numero: string; type: string; montantReglement: number; statut: string; dateReglement: string | null;
+}
+export interface ReglementsCdc {
+  /** Lignes FACTURE et AVANCE « Versé » datées, dédoublonnées entre imports. */
+  lignes: { dossier: string; numero: string; montant: number; dateReglement: string }[];
+  /** Lignes « Versé » sans date de règlement : jamais comptées, signalées à part. */
+  sansDate: { nb: number; montant: number };
+  doublonsEntreImports: number;
+}
+const cleNumero = (s: string) => s.normalize("NFKC").trim().toUpperCase().replace(/\s+/g, "");
+
+/**
+ * Règlements versés par la Caisse des Dépôts : lignes FACTURE et AVANCE au statut « Versé ».
+ * Une même ligne (dossier + n° de facture + montant) présente dans plusieurs imports n'est comptée qu'une fois ;
+ * les répétitions à l'intérieur d'un même import sont conservées.
+ */
+export function reglementsCdcVerses(imports: LigneReleveCdc[][]): ReglementsCdc {
+  const retenues = new Map<string, LigneReleveCdc[]>();
+  let lues = 0;
+  for (const lignesImport of imports) {
+    const parCle = new Map<string, LigneReleveCdc[]>();
+    for (const l of lignesImport) {
+      const type = l.type.trim().toUpperCase();
+      if ((type !== "FACTURE" && type !== "AVANCE") || sansAccents(l.statut) !== "verse") continue;
+      lues += 1;
+      const cle = `${cleNumero(l.dossier)}|${cleNumero(l.numero)}|${centimes(l.montantReglement)}`;
+      parCle.set(cle, [...(parCle.get(cle) ?? []), l]);
+    }
+    for (const [cle, groupe] of parCle) if (groupe.length > (retenues.get(cle)?.length ?? 0)) retenues.set(cle, groupe);
+  }
+  const r: ReglementsCdc = { lignes: [], sansDate: { nb: 0, montant: 0 }, doublonsEntreImports: 0 };
+  let gardees = 0;
+  for (const groupe of retenues.values()) for (const l of groupe) {
+    gardees += 1;
+    const montant = centimes(l.montantReglement);
+    if (l.dateReglement) r.lignes.push({ dossier: cleNumero(l.dossier), numero: cleNumero(l.numero), montant, dateReglement: l.dateReglement });
+    else { r.sansDate.nb += 1; r.sansDate.montant += montant; }
+  }
+  r.doublonsEntreImports = lues - gardees;
+  return r;
+}
+
+export type SourceCpf = "cdc" | "banque";
 export interface LigneEncaisse {
   annee: number;
   /** Mois « AAAA-MM » réellement présents dans les relevés bancaires. */
   moisCouverts: string[];
-  /** null = aucun relevé bancaire pour l'année : non disponible. */
+  /** null = aucune source (ni relevé de la Caisse des Dépôts, ni relevé bancaire) pour l'année. */
   cpf: number | null;
+  /** Règlements du relevé de la Caisse des Dépôts, à leur date de règlement. */
+  cpfCdc: number;
+  /** Virements CPF de la banque, seulement pour les mois qu'aucun relevé de la Caisse des Dépôts ne couvre. */
   cpfVirements: number;
   cpfRemboursementsVerses: number;
   cpfRemboursementsRecus: number;
+  /** Source utilisée mois par mois pour l'encaissé CPF. */
+  sourcesParMois: { mois: string; source: SourceCpf; montant: number }[];
   horsCpf: number;
   total: number | null;
   factureTtc: number;
@@ -135,19 +198,26 @@ export interface LigneEncaisse {
 }
 export interface SyntheseEncaisse {
   lignes: LigneEncaisse[];
-  /** Période réellement couverte par les relevés, ex. { debut: "2025-12", fin: "2026-11" }. */
+  /** Période réellement couverte par les relevés bancaires, ex. { debut: "2025-12", fin: "2026-11" }. */
   periode: { debut: string; fin: string } | null;
   /** Mois couverts banque par banque : un compte sans relevé sur un mois n'y montre aucun virement. */
   couvertureParBanque: { banque: string; debut: string; fin: string; nbMois: number }[];
-  /** Mois couverts par au moins un relevé mais sans aucun virement CPF : encaissé CPF probablement incomplet. */
+  /** Mois sans relevé de la Caisse des Dépôts, couverts par un relevé bancaire mais sans aucun virement CPF. */
   moisSansVirementCpf: string[];
   internesEcartes: { nb: number; montant: number };
   doublonsEcartes: number;
+  cdc: {
+    nbLignes: number; sansDate: { nb: number; montant: number }; doublonsEntreImports: number;
+    /** Première et dernière date de règlement lues dans les relevés de la Caisse des Dépôts. */
+    premierReglement: string | null; dernierReglement: string | null;
+  };
+  /** Virements bancaires CPF non comptés car leur mois (ou leur dossier au même montant) est déjà couvert par un relevé de la Caisse des Dépôts. */
+  banqueDejaCouverte: { nb: number; montant: number };
 }
 
 export function caEncaisseParAnnee(
   transactions: TransactionTableau[], paiements: PaiementTableau[], factures: FactureTableau[],
-  traces: TraceCorbeilleFacture[], anneeCourante: number,
+  traces: TraceCorbeilleFacture[], anneeCourante: number, importsCdc: LigneReleveCdc[][] = [],
 ): SyntheseEncaisse {
   const uniques = dedoublonnerTransactions(transactions);
   const mois = [...new Set(transactions.map(t => (t.date_operation ?? "").slice(0, 7)).filter(m => /^\d{4}-\d{2}$/.test(m)))].sort();
@@ -155,11 +225,25 @@ export function caEncaisseParAnnee(
   const corbeille = new Set(suppressionsActives(traces).map(t => t.facture_id));
   const parId = new Map(factures.map(f => [f.id, f]));
   const lignes = new Map<number, LigneEncaisse>(facture.map(f => [f.annee, {
-    annee: f.annee, moisCouverts: mois.filter(m => m.startsWith(`${f.annee}-`)), cpf: null, cpfVirements: 0,
-    cpfRemboursementsVerses: 0, cpfRemboursementsRecus: 0, horsCpf: 0, total: null, factureTtc: f.total.ttc, ecart: null,
+    annee: f.annee, moisCouverts: mois.filter(m => m.startsWith(`${f.annee}-`)), cpf: null, cpfCdc: 0, cpfVirements: 0,
+    cpfRemboursementsVerses: 0, cpfRemboursementsRecus: 0, sourcesParMois: [], horsCpf: 0, total: null, factureTtc: f.total.ttc, ecart: null,
   }]));
+
+  const cdc = reglementsCdcVerses(importsCdc);
+  const cdcParMois = new Map<string, number>();
+  const cdcDossierMontant = new Set<string>();
+  for (const r of cdc.lignes) {
+    const m = r.dateReglement.slice(0, 7);
+    cdcParMois.set(m, (cdcParMois.get(m) ?? 0) + r.montant);
+    cdcDossierMontant.add(`${r.dossier}|${r.montant}`);
+    const l = lignes.get(annee(r.dateReglement) ?? -1);
+    if (l) l.cpfCdc += r.montant;
+  }
+  const datesCdc = cdc.lignes.map(r => r.dateReglement).sort();
+
   const internesEcartes = { nb: 0, montant: 0 };
-  const moisCpf = new Set<string>();
+  const banqueDejaCouverte = { nb: 0, montant: 0 };
+  const banqueParMois = new Map<string, number>();
   const parBanque = new Map<string, Set<string>>();
   for (const t of transactions) {
     const m = (t.date_operation ?? "").slice(0, 7);
@@ -173,9 +257,13 @@ export function caEncaisseParAnnee(
     const nature = natureMouvementCpf(t);
     const l = lignes.get(annee(t.date_operation) ?? -1);
     if (!nature || !l) continue;
-    if (nature === "virement") { l.cpfVirements += m; moisCpf.add((t.date_operation ?? "").slice(0, 7)); }
-    else if (nature === "remboursement_verse") l.cpfRemboursementsVerses += m;
-    else l.cpfRemboursementsRecus += m;
+    if (nature === "remboursement_verse") { l.cpfRemboursementsVerses += m; continue; }
+    if (nature === "remboursement_recu") { l.cpfRemboursementsRecus += m; continue; }
+    const moisOp = (t.date_operation ?? "").slice(0, 7);
+    const dejaAuReleve = ((t.libelle ?? "").match(/\d{9,}/g) ?? []).some(n => cdcDossierMontant.has(`${n}|${m}`));
+    if (cdcParMois.has(moisOp) || dejaAuReleve) { banqueDejaCouverte.nb += 1; banqueDejaCouverte.montant += m; continue; }
+    l.cpfVirements += m;
+    banqueParMois.set(moisOp, (banqueParMois.get(moisOp) ?? 0) + m);
   }
   for (const p of paiements) {
     const f = p.facture_id ? parId.get(p.facture_id) : undefined;
@@ -184,8 +272,13 @@ export function caEncaisseParAnnee(
     l.horsCpf += centimes(p.montant);
   }
   for (const l of lignes.values()) {
-    if (!l.moisCouverts.length) continue;
-    l.cpf = l.cpfVirements + l.cpfRemboursementsVerses + l.cpfRemboursementsRecus;
+    const prefixe = `${l.annee}-`;
+    const moisAnnee = [...new Set([...cdcParMois.keys(), ...l.moisCouverts].filter(m => m.startsWith(prefixe)))].sort();
+    l.sourcesParMois = moisAnnee.map(m => cdcParMois.has(m)
+      ? { mois: m, source: "cdc" as const, montant: cdcParMois.get(m)! }
+      : { mois: m, source: "banque" as const, montant: banqueParMois.get(m) ?? 0 });
+    if (!moisAnnee.length) continue;
+    l.cpf = l.cpfCdc + l.cpfVirements + l.cpfRemboursementsVerses + l.cpfRemboursementsRecus;
     l.total = l.cpf + l.horsCpf;
     l.ecart = l.factureTtc - l.total;
   }
@@ -196,9 +289,14 @@ export function caEncaisseParAnnee(
       const tri = [...ms].sort();
       return { banque, debut: tri[0], fin: tri[tri.length - 1], nbMois: tri.length };
     }).sort((a, b) => a.debut.localeCompare(b.debut) || a.banque.localeCompare(b.banque)),
-    moisSansVirementCpf: mois.filter(m => !moisCpf.has(m)),
+    moisSansVirementCpf: mois.filter(m => !cdcParMois.has(m) && !banqueParMois.has(m)),
     internesEcartes,
     doublonsEcartes: transactions.length - uniques.length,
+    cdc: {
+      nbLignes: cdc.lignes.length, sansDate: cdc.sansDate, doublonsEntreImports: cdc.doublonsEntreImports,
+      premierReglement: datesCdc[0] ?? null, dernierReglement: datesCdc[datesCdc.length - 1] ?? null,
+    },
+    banqueDejaCouverte,
   };
 }
 

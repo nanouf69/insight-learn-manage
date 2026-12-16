@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   caEncaisseParAnnee, caFactureParAnnee, changementsRevision, dedoublonnerTransactions, estFactureCpf,
-  estVirementInterne, filtrerJournal, journalCorrections, numeroAncienCrm, totauxCorbeille, type FactureTableau, type TraceTableau,
+  estVirementInterne, filtrerJournal, reglementsCdcVerses, type LigneReleveCdc, journalCorrections, numeroAncienCrm, totauxCorbeille, type FactureTableau, type TraceTableau,
 } from "@/lib/comptabilite/tableauBordComptable";
 
 const f = (id: string, o: Partial<FactureTableau> = {}): FactureTableau => ({
@@ -103,6 +103,68 @@ describe("CA encaissé par année", () => {
     expect(s.couvertureParBanque).toEqual([{ banque: "Revolut Pro", debut: "2025-12", fin: "2026-11", nbMois: 2 }]);
     const trou = caEncaisseParAnnee([tx("CPF 391690277221 202605001", 200, "2026-01-10", "BNP Paribas"), tx("Loyer", -900, "2026-03-02")], [], [], [], 2026);
     expect(trou.moisSansVirementCpf).toEqual(["2026-03"]);
+  });
+});
+
+describe("CPF encaissé : relevé de la Caisse des Dépôts d'abord, banque en complément", () => {
+  const tx = (libelle: string, montant: number, date: string, banque = "BNP Paribas", reference: string | null = null) =>
+    ({ libelle, montant, date_operation: date, banque, reference });
+  const cdc = (dossier: string, numero: string, montantReglement: number, dateReglement: string | null, o: Partial<LigneReleveCdc> = {}): LigneReleveCdc =>
+    ({ dossier, numero, type: "FACTURE", montantReglement, statut: "Versé", dateReglement, ...o });
+
+  it("ne retient que FACTURE et AVANCE « Versé », dédoublonnées entre imports", () => {
+    const import1 = [
+      cdc("391000000001", "202601001", 1000, "2026-02-05"),
+      cdc("391000000002", "acompte-391000000002", 274.75, "2026-02-05", { type: "AVANCE" }),
+      cdc("391000000003", "202601003", 500, "2026-02-06", { statut: "En attente" }),
+      cdc("391000000004", "202601004", -200, "2026-02-06", { type: "AVOIR" }),
+      cdc("391000000005", "202601005", 274.75, null),
+    ];
+    const import2 = [cdc("391000000001", " 202601001 ", 1000, "2026-02-05"), cdc("391000000006", "202602006", 300, "2026-03-10")];
+    const r = reglementsCdcVerses([import1, import2]);
+    expect(r.lignes.map(l => l.montant).sort((a, b) => a - b)).toEqual([27475, 30000, 100000]);
+    expect(r.sansDate).toEqual({ nb: 1, montant: 27475 });
+    expect(r.doublonsEntreImports).toBe(1);
+    // Deux lignes identiques dans le même import restent deux règlements.
+    expect(reglementsCdcVerses([[cdc("1", "A", 10, "2026-02-01"), cdc("1", "A", 10, "2026-02-01")]]).lignes).toHaveLength(2);
+  });
+
+  it("compte le relevé à la date de règlement et la banque seulement pour les mois non couverts, sans doublon", () => {
+    const s = caEncaisseParAnnee([
+      // Janvier : aucun relevé de la Caisse des Dépôts → banque, la ligne importée deux fois comptée une fois.
+      tx("VIREMENT – VIR SEPA RECU /FRM CPF /EID 1 /RNF CPF 381357730629 202512410", 1500, "2026-01-02"),
+      tx("VIREMENT – VIR SEPA RECU /FRM CPF /EID 1 /RNF CPF 381357730629 202512410", 1500, "2026-01-02"),
+      tx("VIR CAISSE DES DÉPÔTS ET CONSIGNATIONS 401357513413", 700, "2026-01-07"),
+      // Février : couvert par le relevé → les virements bancaires ne sont pas recomptés.
+      tx("VIREMENT – VIR SEPA RECU /FRM CPF /EID 2 /RNF CPF 391000000001 202601001", 1000, "2026-02-06"),
+      tx("CPF 999000000009 202601099", 444, "2026-02-20", "Revolut Pro", "r1"),
+      // Mars : pas de règlement au relevé, mais ce dossier au même montant y figure déjà (réglé fin février).
+      tx("CPF 391000000002 acompte-391000000002", 274.75, "2026-03-01", "Revolut Pro", "r2"),
+      // Remboursement reçu du fonds : toujours compté en plus, même dans un mois couvert.
+      tx("Refund from Drs Fonds Cpf", 1499, "2026-02-15", "Revolut Pro", "r3"),
+      tx("PAYMENT FROM SERVICES PRO CPF", 5000, "2026-01-10"),
+    ], [], [], [], 2026, [[
+      cdc("391000000001", "202601001", 1000, "2026-02-05"),
+      cdc("391000000002", "acompte-391000000002", 274.75, "2026-02-27", { type: "AVANCE" }),
+    ]]);
+    const l = ligne(s.lignes, 2026);
+    expect([l.cpfCdc, l.cpfVirements, l.cpfRemboursementsRecus, l.cpf]).toEqual([127475, 220000, 149900, 497375]);
+    expect(l.sourcesParMois).toEqual([
+      { mois: "2026-01", source: "banque", montant: 220000 },
+      { mois: "2026-02", source: "cdc", montant: 127475 },
+      { mois: "2026-03", source: "banque", montant: 0 },
+    ]);
+    expect(s.banqueDejaCouverte).toEqual({ nb: 3, montant: 171875 });
+    expect(s.doublonsEcartes).toBe(1);
+    expect(s.moisSansVirementCpf).toEqual(["2026-03"]);
+    expect(s.cdc).toMatchObject({ nbLignes: 2, premierReglement: "2026-02-05", dernierReglement: "2026-02-27" });
+  });
+
+  it("une année couverte par le seul relevé de la Caisse des Dépôts est disponible ; sans aucune source elle ne l'est pas", () => {
+    const s = caEncaisseParAnnee([], [], [], [], 2026, [[cdc("391000000001", "202501001", 800, "2025-06-10")]]);
+    expect(ligne(s.lignes, 2025).cpf).toBe(80000);
+    expect(ligne(s.lignes, 2025).sourcesParMois).toEqual([{ mois: "2025-06", source: "cdc", montant: 80000 }]);
+    expect([ligne(s.lignes, 2024).cpf, ligne(s.lignes, 2024).sourcesParMois]).toEqual([null, []]);
   });
 });
 

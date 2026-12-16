@@ -17,6 +17,7 @@ import {
 
 const euros = (c: number) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(c / 100);
 const mois = (m: string) => `${m.slice(5, 7)}/${m.slice(0, 4)}`;
+const jour = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 const dateHeure = (iso: string) =>
   new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 const PAS_JOURNAL = 100;
@@ -54,10 +55,10 @@ export default function VueEnsembleComptable() {
   const calc = useMemo(() => {
     if (!q.data) return null;
     const anneeCourante = Number(new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", year: "numeric" }).format(new Date()));
-    const { factures, paiements, transactions, traces, revisions } = q.data;
+    const { factures, paiements, transactions, traces, revisions, importsCdc } = q.data;
     return {
       facture: caFactureParAnnee(factures, traces, anneeCourante).reverse(),
-      encaisse: caEncaisseParAnnee(transactions, paiements, factures, traces, anneeCourante),
+      encaisse: caEncaisseParAnnee(transactions, paiements, factures, traces, anneeCourante, importsCdc ?? []),
       journal: journalCorrections(traces, revisions),
       corbeille: totauxCorbeille(traces),
     };
@@ -85,7 +86,7 @@ export default function VueEnsembleComptable() {
     }),
     { cpf: { ht: 0, ttc: 0, nb: 0 }, horsCpf: { ht: 0, ttc: 0, nb: 0 }, total: { ht: 0, ttc: 0, nb: 0 } },
   );
-  const { periode, internesEcartes, doublonsEcartes, couvertureParBanque, moisSansVirementCpf } = calc.encaisse;
+  const { periode, internesEcartes, doublonsEcartes, couvertureParBanque, moisSansVirementCpf, cdc, banqueDejaCouverte } = calc.encaisse;
 
   return (
     <div className="space-y-6" data-testid="vue-ensemble-comptable">
@@ -145,12 +146,16 @@ export default function VueEnsembleComptable() {
         <CardHeader>
           <CardTitle className="text-lg">Chiffre d'affaires encaissé par année</CardTitle>
           <CardDescription>
-            {periode
-              ? <>Relevés bancaires réellement couverts : <strong className="text-foreground">{mois(periode.debut)} → {mois(periode.fin)}</strong>. </>
-              : <>Aucun relevé bancaire enregistré. </>}
-            CPF = virements bancaires dont le libellé contient « CPF » (paiements au fonds CPF déduits). Hors CPF = paiements enregistrés sur les
-            factures hors CPF non mises à la corbeille. Virements internes écartés : {internesEcartes.nb} ({euros(internesEcartes.montant)}) ;
-            lignes bancaires en double écartées : {doublonsEcartes}.
+            CPF = règlements « Versé » (factures et avances) des relevés de la Caisse des Dépôts importés, à leur date de règlement
+            {cdc.premierReglement && cdc.dernierReglement
+              ? <> (<strong className="text-foreground">{jour(cdc.premierReglement)} → {jour(cdc.dernierReglement)}</strong>, {cdc.nbLignes} règlements)</>
+              : <> (aucun relevé importé)</>}
+            , complétés par les virements bancaires « CPF » ou « Caisse des Dépôts » uniquement pour les mois qu'aucun relevé ne couvre
+            {periode ? <> (relevés bancaires : {mois(periode.debut)} → {mois(periode.fin)})</> : <> (aucun relevé bancaire enregistré)</>}.
+            Hors CPF = paiements enregistrés sur les factures hors CPF non mises à la corbeille. Virements internes écartés : {internesEcartes.nb} (
+            {euros(internesEcartes.montant)}) ; lignes bancaires en double écartées : {doublonsEcartes}
+            {cdc.doublonsEntreImports > 0 && <> ; règlements présents dans plusieurs relevés comptés une seule fois : {cdc.doublonsEntreImports}</>}
+            {banqueDejaCouverte.nb > 0 && <> ; virements bancaires déjà couverts par un relevé de la Caisse des Dépôts, non recomptés : {banqueDejaCouverte.nb} ({euros(banqueDejaCouverte.montant)})</>}.
           </CardDescription>
         </CardHeader>
         <CardContent className="overflow-x-auto space-y-3">
@@ -161,15 +166,20 @@ export default function VueEnsembleComptable() {
           )}
           {moisSansVirementCpf.length > 0 && (
             <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm" data-testid="alerte-mois-sans-cpf">
-              <span className="font-semibold">À vérifier :</span> aucun virement CPF trouvé dans les relevés pour {moisSansVirementCpf.map(mois).join(", ")}.
-              Si le CPF a payé ces mois-là sur un compte dont le relevé n'est pas importé, l'encaissé CPF et l'écart sont incomplets.
+              <span className="font-semibold">À vérifier :</span> aucun relevé de la Caisse des Dépôts ni virement CPF en banque pour {moisSansVirementCpf.map(mois).join(", ")}.
+              Si le CPF a payé ces mois-là, importez l'export Factures/règlements EDOF correspondant : l'encaissé CPF et l'écart sont incomplets.
             </div>
+          )}
+          {cdc.sansDate.nb > 0 && (
+            <p className="text-sm text-muted-foreground" data-testid="cdc-sans-date">
+              {cdc.sansDate.nb} ligne{cdc.sansDate.nb > 1 ? "s" : ""} « Versé » du relevé de la Caisse des Dépôts sans date de règlement ({euros(cdc.sansDate.montant)}) : non comptée{cdc.sansDate.nb > 1 ? "s" : ""}.
+            </p>
           )}
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Année</TableHead>
-                <TableHead>Relevés</TableHead>
+                <TableHead>Relevés bancaires</TableHead>
                 <TableHead className="text-right">CPF encaissé</TableHead>
                 <TableHead className="text-right">Hors CPF encaissé</TableHead>
                 <TableHead className="text-right">Total encaissé</TableHead>
@@ -188,16 +198,24 @@ export default function VueEnsembleComptable() {
                         : <Badge variant={n === 12 ? "default" : "secondary"}>{n === 12 ? "12 mois" : `Partiel : ${mois(l.moisCouverts[0])} → ${mois(l.moisCouverts[n - 1])}`}</Badge>}
                     </TableCell>
                     <TableCell className="text-right tabular-nums whitespace-nowrap">
-                      {l.cpf === null ? ND : (
+                      {l.cpf === null ? (
+                        <span className="text-muted-foreground italic whitespace-normal">importer l'export Factures/règlements EDOF de l'année</span>
+                      ) : (
                         <div>
                           {euros(l.cpf)}
-                          {(l.cpfRemboursementsVerses !== 0 || l.cpfRemboursementsRecus !== 0) && (
-                            <div className="text-xs text-muted-foreground">
-                              virements {euros(l.cpfVirements)}
-                              {l.cpfRemboursementsVerses !== 0 && <> · payé au fonds CPF {euros(l.cpfRemboursementsVerses)}</>}
-                              {l.cpfRemboursementsRecus !== 0 && <> · remboursement reçu du fonds CPF {euros(l.cpfRemboursementsRecus)}</>}
-                            </div>
-                          )}
+                          <div className="text-xs text-muted-foreground">
+                            {l.cpfCdc !== 0 && <>relevé Caisse des Dépôts {euros(l.cpfCdc)}</>}
+                            {l.cpfVirements !== 0 && <>{l.cpfCdc !== 0 && " · "}banque {euros(l.cpfVirements)}</>}
+                            {l.cpfRemboursementsVerses !== 0 && <> · payé au fonds CPF {euros(l.cpfRemboursementsVerses)}</>}
+                            {l.cpfRemboursementsRecus !== 0 && <> · remboursement reçu du fonds CPF {euros(l.cpfRemboursementsRecus)}</>}
+                          </div>
+                          <ul className="mt-1 text-xs text-muted-foreground" data-testid={`sources-cpf-${l.annee}`}>
+                            {l.sourcesParMois.map(sm => (
+                              <li key={sm.mois}>
+                                {mois(sm.mois)} : {sm.source === "cdc" ? "relevé Caisse des Dépôts" : "banque"} — {euros(sm.montant)}
+                              </li>
+                            ))}
+                          </ul>
                         </div>
                       )}
                     </TableCell>
@@ -205,7 +223,7 @@ export default function VueEnsembleComptable() {
                     <TableCell className="text-right tabular-nums whitespace-nowrap font-semibold">{l.total === null ? ND : euros(l.total)}</TableCell>
                     <TableCell className="text-right tabular-nums whitespace-nowrap">{euros(l.factureTtc)}</TableCell>
                     <TableCell className="text-right tabular-nums whitespace-nowrap font-semibold">
-                      {l.ecart === null ? ND : <>{euros(l.ecart)}{n < 12 && <div className="text-xs font-normal text-muted-foreground">relevés partiels</div>}</>}
+                      {l.ecart === null ? ND : <>{euros(l.ecart)}{l.sourcesParMois.length < 12 && <div className="text-xs font-normal text-muted-foreground">sources partielles ({l.sourcesParMois.length} mois sur 12)</div>}</>}
                     </TableCell>
                   </TableRow>
                 );
