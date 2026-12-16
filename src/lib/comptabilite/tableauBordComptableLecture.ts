@@ -1,6 +1,7 @@
 /** Lectures seules du tableau de bord comptable : pages complètes, toute erreur de lecture est remontée. */
 import { supabase } from "@/integrations/supabase/client";
 import { lireReglementsCpf } from "./controleCpf";
+import type { ApprenantNom, DossierEleve, FactureAttente, RattachementNom, ReleveCdc } from "./cpfEnAttentePaiement";
 import type { LigneReleveCdc, FactureTableau, PaiementTableau, RevisionTableau, TraceTableau, TransactionTableau } from "./tableauBordComptable";
 
 const PAGE = 1000;
@@ -17,25 +18,32 @@ async function toutLire<T>(table: string, colonnes: string, tri: string): Promis
 }
 
 export interface DonneesTableauBord {
-  factures: FactureTableau[]; paiements: PaiementTableau[]; transactions: TransactionTableau[];
+  factures: FactureAttente[]; paiements: PaiementTableau[]; transactions: TransactionTableau[];
   traces: TraceTableau[]; revisions: RevisionTableau[];
   /** Relevés de la Caisse des Dépôts (cpf_exports), un tableau de lignes par import ; un relevé illisible fait échouer la lecture. */
   importsCdc: LigneReleveCdc[][];
+  /** Mêmes relevés avec leur date d'import, pour « CPF en attente de paiement ». */
+  relevesCdc: ReleveCdc[];
+  apprenants: ApprenantNom[]; rattachements: RattachementNom[]; dossiersCpf: DossierEleve[];
 }
 
 export async function lireTableauBordComptable(): Promise<DonneesTableauBord> {
-  const [factures, paiements, transactions, traces, revisions, exportsCdc] = await Promise.all([
-    toutLire<FactureTableau>("factures", "id,numero,date_emission,client_nom,type_financement,statut,montant_ht,montant_ttc", "id"),
+  const [factures, paiements, transactions, traces, revisions, exportsCdc, apprenants, rattachements, dossiersCpf] = await Promise.all([
+    toutLire<FactureAttente>("factures", "id,numero,date_emission,date_echeance,apprenant_id,client_nom,type_financement,statut,montant_ht,montant_ttc", "id"),
     toutLire<PaiementTableau>("facture_paiements", "id,facture_id,date_paiement,montant", "id"),
     toutLire<TransactionTableau>("transactions_bancaires", "id,date_operation,libelle,montant,banque,reference", "id"),
     toutLire<TraceTableau>("factures_supprimees", "id,facture_id,numero,client_nom,type_financement,montant_ttc,date_emission,deleted_at,deleted_by_email,motif,snapshot", "id"),
     toutLire<RevisionTableau>("facture_revisions",
       "id,created_at,av_numero:avant->>numero,ap_numero:apres->>numero,av_ht:avant->>montant_ht,ap_ht:apres->>montant_ht,av_ttc:avant->>montant_ttc,ap_ttc:apres->>montant_ttc,av_tva:avant->>tva_taux,ap_tva:apres->>tva_taux,ap_client:apres->>client_nom", "id"),
-    toutLire<{ id: string; nom_fichier: string | null; csv_original: string }>("cpf_exports", "id,nom_fichier,csv_original", "id"),
+    toutLire<{ id: string; nom_fichier: string | null; csv_original: string; created_at: string | null }>("cpf_exports", "id,nom_fichier,csv_original,created_at", "id"),
+    toutLire<ApprenantNom>("apprenants", "id,nom,prenom", "id"),
+    toutLire<RattachementNom & { id: string }>("facture_apprenants_rattachements", "id,facture_id,apprenant_id,nom_apprenant", "id"),
+    toutLire<DossierEleve & { id: string }>("cpf_dossiers_eleves", "id,numero_dossier,nom,prenom", "id"),
   ]);
-  const importsCdc = exportsCdc.map(e => {
-    try { return lireReglementsCpf(e.csv_original); }
+  const relevesCdc: ReleveCdc[] = exportsCdc.map(e => {
+    try { return { created_at: e.created_at, lignes: lireReglementsCpf(e.csv_original) }; }
     catch (err) { throw new Error(`Relevé Caisse des Dépôts illisible (${e.nom_fichier ?? e.id}) : ${(err as Error).message}`); }
   });
-  return { factures, paiements, transactions, traces, revisions, importsCdc };
+  const importsCdc = relevesCdc.map(r => r.lignes);
+  return { factures, paiements, transactions, traces, revisions, importsCdc, relevesCdc, apprenants, rattachements, dossiersCpf };
 }

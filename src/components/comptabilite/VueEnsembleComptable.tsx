@@ -9,6 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import CpfEnAttentePaiement from "./CpfEnAttentePaiement";
+import { cpfEnAttentePaiement } from "@/lib/comptabilite/cpfEnAttentePaiement";
 import { lireTableauBordComptable } from "@/lib/comptabilite/tableauBordComptableLecture";
 import {
   caEncaisseParAnnee, caFactureParAnnee, filtrerJournal, journalCorrections, totauxCorbeille,
@@ -55,10 +57,11 @@ export default function VueEnsembleComptable() {
   const calc = useMemo(() => {
     if (!q.data) return null;
     const anneeCourante = Number(new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", year: "numeric" }).format(new Date()));
-    const { factures, paiements, transactions, traces, revisions, importsCdc } = q.data;
+    const { factures, paiements, transactions, traces, revisions, importsCdc, relevesCdc, apprenants, rattachements, dossiersCpf } = q.data;
     return {
       facture: caFactureParAnnee(factures, traces, anneeCourante).reverse(),
       encaisse: caEncaisseParAnnee(transactions, paiements, factures, traces, anneeCourante, importsCdc ?? []),
+      attente: cpfEnAttentePaiement({ factures, traces, releves: relevesCdc ?? [], apprenants, rattachements, dossiers: dossiersCpf }),
       journal: journalCorrections(traces, revisions),
       corbeille: totauxCorbeille(traces),
     };
@@ -232,6 +235,8 @@ export default function VueEnsembleComptable() {
           </Table>
         </CardContent>
       </Card>
+
+      <CpfEnAttentePaiement s={calc.attente} />
 
       <Card>
         <CardHeader>

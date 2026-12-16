@@ -18,7 +18,7 @@ describe("Vue d'ensemble comptable (données fictives)", () => {
   it("affiche facturé, encaissé, écart et journal, sans cartes « En attente » / « En retard »", async () => {
     lire.mockResolvedValue({
       factures: [
-        { id: "a", numero: "F1", date_emission: "2026-02-01", client_nom: "Caisse des Dépôts", type_financement: "professionnel", statut: "en_attente", montant_ht: 1499, montant_ttc: 1499 },
+        { id: "a", numero: "F1", date_emission: "2026-02-01", client_nom: "Caisse des Dépôts", type_financement: "professionnel", statut: "en_attente", montant_ht: 1499, montant_ttc: 1499, apprenant_id: "ap1" },
         { id: "b", numero: "F2", date_emission: "2026-02-02", client_nom: "Client fictif", type_financement: "particulier", statut: "payee", montant_ht: 200, montant_ttc: 240 },
         { id: "c", numero: "BR-1", date_emission: "2026-02-03", client_nom: "Client fictif", type_financement: "particulier", statut: "brouillon", montant_ht: 900, montant_ttc: 900 },
         { id: "d", numero: "F4", date_emission: "2026-02-04", client_nom: "Client fictif", type_financement: "particulier", statut: "en_attente", montant_ht: 700, montant_ttc: 700 },
@@ -30,6 +30,10 @@ describe("Vue d'ensemble comptable (données fictives)", () => {
       ],
       traces: [{ id: "s1", facture_id: "d", numero: "F4", client_nom: "Client fictif", type_financement: "particulier", montant_ttc: 700,
         date_emission: "2026-02-04", deleted_at: "2026-12-16T10:00:00Z", deleted_by_email: null, motif: "Doublon fictif", snapshot: corbeille("supprimer") }],
+      relevesCdc: [{ created_at: "2026-03-01T10:00:00Z", lignes: [
+        { dossier: "391000000001", numero: "F1", type: "FACTURE", date: "2026-02-01", montantReglement: 1499, statut: "En attente", dateReglement: "2026-03-20" },
+      ] }],
+      apprenants: [{ id: "ap1", nom: "FICTIF", prenom: "Élève" }], rattachements: [], dossiersCpf: [],
       importsCdc: [[
         { dossier: "391000000001", numero: "202601001", type: "FACTURE", montantReglement: 300, statut: "Versé", dateReglement: "2026-02-05" },
         { dossier: "391000000002", numero: "202601002", type: "FACTURE", montantReglement: 274.75, statut: "Versé", dateReglement: null },
@@ -54,6 +58,10 @@ describe("Vue d'ensemble comptable (données fictives)", () => {
     expect(texte).toContain("Doublon fictif");
     expect(texte).toContain("233 factures CPF sur 236");
     expect(screen.getAllByText("PDF non généré (ancien CRM)")).toHaveLength(1);
+    const attente = within(screen.getByTestId("cpf-en-attente"));
+    expect(attente.getByText("FICTIF Élève")).toBeInTheDocument();
+    expect(attente.getByText("20/03/2026")).toBeInTheDocument();
+    expect((screen.getByTestId("total-general-attente").textContent ?? "").replace(/[\u00a0\u202f]/g, " ")).toContain("1 499,00 €");
     expect(screen.queryByText("En attente")).toBeNull();
     expect(screen.queryByText("En retard")).toBeNull();
     expect(within(screen.getByTestId("vue-ensemble-comptable")).getAllByText("2022").length).toBeGreaterThan(0);
