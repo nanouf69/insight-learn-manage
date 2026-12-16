@@ -1,0 +1,315 @@
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
+import { RefreshCw } from "lucide-react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { lireTableauBordComptable } from "@/lib/comptabilite/tableauBordComptableLecture";
+import {
+  caEncaisseParAnnee, caFactureParAnnee, filtrerJournal, journalCorrections, totauxCorbeille,
+  type Cumul, type TypeJournal,
+} from "@/lib/comptabilite/tableauBordComptable";
+
+const euros = (c: number) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(c / 100);
+const mois = (m: string) => `${m.slice(5, 7)}/${m.slice(0, 4)}`;
+const dateHeure = (iso: string) =>
+  new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+const PAS_JOURNAL = 100;
+const LIBELLE_TYPE: Record<TypeJournal, string> = { corbeille: "Mise à la corbeille", remise: "Remise", modification: "Modification" };
+const ND = <span className="text-muted-foreground italic">non disponible</span>;
+
+function CellulesCumul({ c, gras }: { c: Cumul; gras?: boolean }) {
+  const cls = `text-right tabular-nums whitespace-nowrap ${gras ? "font-semibold" : ""}`;
+  return (
+    <>
+      <TableCell className={cls}>{euros(c.ht)}</TableCell>
+      <TableCell className={cls}>{euros(c.ttc)}</TableCell>
+      <TableCell className={`${cls} text-muted-foreground`}>{c.nb}</TableCell>
+    </>
+  );
+}
+
+export default function VueEnsembleComptable() {
+  const [params, setParams] = useSearchParams();
+  const [limite, setLimite] = useState(PAS_JOURNAL);
+  const q = useQuery({ queryKey: ["tableau-bord-comptable"], queryFn: lireTableauBordComptable, staleTime: 0, refetchOnWindowFocus: true });
+
+  const du = params.get("jdu") ?? "";
+  const au = params.get("jau") ?? "";
+  const type = (params.get("jtype") ?? "tous") as TypeJournal | "tous";
+  const regler = (cle: string, valeur: string) => {
+    setLimite(PAS_JOURNAL);
+    setParams(prev => {
+      const p = new URLSearchParams(prev);
+      if (valeur && valeur !== "tous") p.set(cle, valeur); else p.delete(cle);
+      return p;
+    }, { replace: true });
+  };
+
+  const calc = useMemo(() => {
+    if (!q.data) return null;
+    const anneeCourante = Number(new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", year: "numeric" }).format(new Date()));
+    const { factures, paiements, transactions, traces, revisions } = q.data;
+    return {
+      facture: caFactureParAnnee(factures, traces, anneeCourante).reverse(),
+      encaisse: caEncaisseParAnnee(transactions, paiements, factures, traces, anneeCourante),
+      journal: journalCorrections(traces, revisions),
+      corbeille: totauxCorbeille(traces),
+    };
+  }, [q.data]);
+
+  const journalFiltre = useMemo(() => (calc ? filtrerJournal(calc.journal, { du, au, type }) : []), [calc, du, au, type]);
+
+  if (q.isLoading) return <Card><CardContent className="py-10 text-center text-muted-foreground">Calcul du tableau de bord…</CardContent></Card>;
+  if (q.isError || !calc) {
+    return (
+      <Card>
+        <CardContent className="py-8 text-center space-y-3">
+          <p className="text-destructive font-medium">Tableau de bord indisponible — erreur de lecture. Aucun chiffre n'est affiché pour ne pas montrer de total faux.</p>
+          <Button variant="outline" size="sm" onClick={() => q.refetch()}>Réessayer</Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const totalFacture = calc.facture.reduce(
+    (t, l) => ({
+      cpf: { ht: t.cpf.ht + l.cpf.ht, ttc: t.cpf.ttc + l.cpf.ttc, nb: t.cpf.nb + l.cpf.nb },
+      horsCpf: { ht: t.horsCpf.ht + l.horsCpf.ht, ttc: t.horsCpf.ttc + l.horsCpf.ttc, nb: t.horsCpf.nb + l.horsCpf.nb },
+      total: { ht: t.total.ht + l.total.ht, ttc: t.total.ttc + l.total.ttc, nb: t.total.nb + l.total.nb },
+    }),
+    { cpf: { ht: 0, ttc: 0, nb: 0 }, horsCpf: { ht: 0, ttc: 0, nb: 0 }, total: { ht: 0, ttc: 0, nb: 0 } },
+  );
+  const { periode, internesEcartes, doublonsEcartes, couvertureParBanque, moisSansVirementCpf } = calc.encaisse;
+
+  return (
+    <div className="space-y-6" data-testid="vue-ensemble-comptable">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-muted-foreground">
+          Calculé en direct depuis la base, en lecture seule{q.dataUpdatedAt ? ` — dernière lecture le ${dateHeure(new Date(q.dataUpdatedAt).toISOString())}` : ""}.
+        </p>
+        <Button variant="outline" size="sm" className="gap-2" onClick={() => q.refetch()} disabled={q.isFetching}>
+          <RefreshCw className={`h-4 w-4 ${q.isFetching ? "animate-spin" : ""}`} /> Actualiser
+        </Button>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Chiffre d'affaires facturé par année</CardTitle>
+          <CardDescription>
+            Par date d'émission. Brouillons, factures annulées et factures à la corbeille exclus ; les avoirs sont déduits.
+            CPF = client « Caisse des Dépôts » ou financement CPF.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead rowSpan={2}>Année</TableHead>
+                <TableHead colSpan={3} className="text-center border-l">CPF</TableHead>
+                <TableHead colSpan={3} className="text-center border-l">Hors CPF</TableHead>
+                <TableHead colSpan={3} className="text-center border-l">Total</TableHead>
+              </TableRow>
+              <TableRow>
+                {[0, 1, 2].flatMap(i => [
+                  <TableHead key={`ht${i}`} className="text-right border-l">HT</TableHead>,
+                  <TableHead key={`ttc${i}`} className="text-right">TTC</TableHead>,
+                  <TableHead key={`nb${i}`} className="text-right">Factures</TableHead>,
+                ])}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {calc.facture.map(l => (
+                <TableRow key={l.annee}>
+                  <TableCell className="font-semibold">{l.annee}</TableCell>
+                  <CellulesCumul c={l.cpf} /><CellulesCumul c={l.horsCpf} /><CellulesCumul c={l.total} gras />
+                </TableRow>
+              ))}
+            </TableBody>
+            <TableFooter>
+              <TableRow>
+                <TableCell className="font-semibold">Total</TableCell>
+                <CellulesCumul c={totalFacture.cpf} gras /><CellulesCumul c={totalFacture.horsCpf} gras /><CellulesCumul c={totalFacture.total} gras />
+              </TableRow>
+            </TableFooter>
+          </Table>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Chiffre d'affaires encaissé par année</CardTitle>
+          <CardDescription>
+            {periode
+              ? <>Relevés bancaires réellement couverts : <strong className="text-foreground">{mois(periode.debut)} → {mois(periode.fin)}</strong>. </>
+              : <>Aucun relevé bancaire enregistré. </>}
+            CPF = virements bancaires dont le libellé contient « CPF » (paiements au fonds CPF déduits). Hors CPF = paiements enregistrés sur les
+            factures hors CPF non mises à la corbeille. Virements internes écartés : {internesEcartes.nb} ({euros(internesEcartes.montant)}) ;
+            lignes bancaires en double écartées : {doublonsEcartes}.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="overflow-x-auto space-y-3">
+          {couvertureParBanque.length > 0 && (
+            <p className="text-sm text-muted-foreground">
+              Relevés par banque : {couvertureParBanque.map(b => `${b.banque} ${mois(b.debut)} → ${mois(b.fin)}${b.nbMois > 1 ? ` (${b.nbMois} mois)` : ""}`).join(" · ")}.
+            </p>
+          )}
+          {moisSansVirementCpf.length > 0 && (
+            <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm" data-testid="alerte-mois-sans-cpf">
+              <span className="font-semibold">À vérifier :</span> aucun virement CPF trouvé dans les relevés pour {moisSansVirementCpf.map(mois).join(", ")}.
+              Si le CPF a payé ces mois-là sur un compte dont le relevé n'est pas importé, l'encaissé CPF et l'écart sont incomplets.
+            </div>
+          )}
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Année</TableHead>
+                <TableHead>Relevés</TableHead>
+                <TableHead className="text-right">CPF encaissé</TableHead>
+                <TableHead className="text-right">Hors CPF encaissé</TableHead>
+                <TableHead className="text-right">Total encaissé</TableHead>
+                <TableHead className="text-right">Facturé TTC</TableHead>
+                <TableHead className="text-right">Écart facturé − encaissé</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {[...calc.encaisse.lignes].reverse().map(l => {
+                const n = l.moisCouverts.length;
+                return (
+                  <TableRow key={l.annee}>
+                    <TableCell className="font-semibold">{l.annee}</TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {n === 0 ? <Badge variant="outline">Aucun relevé</Badge>
+                        : <Badge variant={n === 12 ? "default" : "secondary"}>{n === 12 ? "12 mois" : `Partiel : ${mois(l.moisCouverts[0])} → ${mois(l.moisCouverts[n - 1])}`}</Badge>}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums whitespace-nowrap">
+                      {l.cpf === null ? ND : (
+                        <div>
+                          {euros(l.cpf)}
+                          {(l.cpfRemboursementsVerses !== 0 || l.cpfRemboursementsRecus !== 0) && (
+                            <div className="text-xs text-muted-foreground">
+                              virements {euros(l.cpfVirements)}
+                              {l.cpfRemboursementsVerses !== 0 && <> · payé au fonds CPF {euros(l.cpfRemboursementsVerses)}</>}
+                              {l.cpfRemboursementsRecus !== 0 && <> · remboursement reçu du fonds CPF {euros(l.cpfRemboursementsRecus)}</>}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums whitespace-nowrap">{euros(l.horsCpf)}</TableCell>
+                    <TableCell className="text-right tabular-nums whitespace-nowrap font-semibold">{l.total === null ? ND : euros(l.total)}</TableCell>
+                    <TableCell className="text-right tabular-nums whitespace-nowrap">{euros(l.factureTtc)}</TableCell>
+                    <TableCell className="text-right tabular-nums whitespace-nowrap font-semibold">
+                      {l.ecart === null ? ND : <>{euros(l.ecart)}{n < 12 && <div className="text-xs font-normal text-muted-foreground">relevés partiels</div>}</>}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Journal des corrections</CardTitle>
+          <CardDescription>Mises à la corbeille, remises et modifications de factures, lues en direct.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="rounded-lg border-l-4 border-primary bg-muted/50 p-4 text-sm leading-relaxed" data-testid="encadre-rapprochement">
+            <p className="font-semibold mb-1">Rapprochement du 16/12/2026</p>
+            <p>
+              Rapprochement de l'export EDOF, de l'ancien CRM et du relevé CPF de la Caisse des Dépôts (factures 01→11/2026). Les 336 factures du
+              relevé CDC sont présentes avec le même n° et le même montant. 53 factures de juin–juillet ont été renumérotées au n° connu de la CDC
+              et rattachées à leur apprenant (fiche MATAJ créée). Facture BELLAKEHAL 20260930016 recréée. Montants alignés sur EDOF (LETEMPLE,
+              CHARBONNIER, BERNARDOT, TOUVENT). Doublons et factures inconnues de la CDC mis à la corbeille (réversible). Taux de TVA passé de 20 %
+              à 0 % sur 1 873 factures de formation émises sans TVA (aucun montant changé). Les locations et prestations hors formation restent à 20 %.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {([["Corbeille — CPF", calc.corbeille.cpf], ["Corbeille — Hors CPF", calc.corbeille.horsCpf], ["Corbeille — Total", calc.corbeille.total]] as const).map(([titre, t]) => (
+              <div key={titre} className="rounded-lg border p-3">
+                <p className="text-sm text-muted-foreground">{titre}</p>
+                <p className="text-xl font-bold tabular-nums">{euros(t.ttc)}</p>
+                <p className="text-xs text-muted-foreground">{t.nb} facture{t.nb > 1 ? "s" : ""} actuellement à la corbeille (TTC)</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="space-y-1">
+              <Label htmlFor="journal-du">Du</Label>
+              <Input id="journal-du" type="date" value={du} onChange={e => regler("jdu", e.target.value)} className="w-44" />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="journal-au">Au</Label>
+              <Input id="journal-au" type="date" value={au} onChange={e => regler("jau", e.target.value)} className="w-44" />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="journal-type">Type</Label>
+              <Select value={type} onValueChange={v => regler("jtype", v)}>
+                <SelectTrigger id="journal-type" className="w-56"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="tous">Tous les types</SelectItem>
+                  <SelectItem value="corbeille">Mise à la corbeille</SelectItem>
+                  <SelectItem value="remise">Remise</SelectItem>
+                  <SelectItem value="modification">Modification</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <p className="text-sm text-muted-foreground pb-2">{journalFiltre.length} entrée{journalFiltre.length > 1 ? "s" : ""}</p>
+          </div>
+
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead>N°</TableHead>
+                  <TableHead>Client</TableHead>
+                  <TableHead className="text-right">Montant TTC</TableHead>
+                  <TableHead>Motif / champs modifiés</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {journalFiltre.length === 0 && (
+                  <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-8">Aucune correction sur cette sélection</TableCell></TableRow>
+                )}
+                {journalFiltre.slice(0, limite).map(e => (
+                  <TableRow key={e.id}>
+                    <TableCell className="whitespace-nowrap">{dateHeure(e.date)}</TableCell>
+                    <TableCell><Badge variant={e.type === "corbeille" ? "destructive" : e.type === "remise" ? "default" : "secondary"}>{LIBELLE_TYPE[e.type]}</Badge></TableCell>
+                    <TableCell className="font-medium whitespace-nowrap">{e.numero}</TableCell>
+                    <TableCell className="max-w-[240px] truncate" title={e.client}>
+                      {e.client}{e.cpf !== null && <span className="ml-2 text-xs text-muted-foreground">{e.cpf ? "CPF" : "Hors CPF"}</span>}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums whitespace-nowrap">{e.montant === null ? "—" : euros(e.montant)}</TableCell>
+                    <TableCell className="text-sm">
+                      {e.type !== "modification" ? (e.motif || <span className="text-muted-foreground">Sans motif</span>)
+                        : e.changements.length === 0 ? <span className="text-muted-foreground">Autre modification (n°, montants et TVA inchangés)</span>
+                        : e.changements.map(c => <div key={c.champ}><span className="font-medium">{c.champ}</span> : {c.avant} → {c.apres}</div>)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          {journalFiltre.length > limite && (
+            <div className="text-center">
+              <Button variant="outline" size="sm" onClick={() => setLimite(l => l + PAS_JOURNAL * 5)}>
+                Afficher plus ({journalFiltre.length - limite} restantes)
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

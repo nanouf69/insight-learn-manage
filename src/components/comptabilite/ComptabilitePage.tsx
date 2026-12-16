@@ -9,6 +9,7 @@ import { ControleExportCpf } from "./ControleExportCpf";
 import { PaiementsPersonnelsTab } from "./PaiementsPersonnelsTab";
 import { ImportDossiersFacturationTab } from "./ImportDossiersFacturationTab";
 import { validerBrouillonImporte, lireProchainNumeroFacture, numerosPrevisionnels } from "@/lib/comptabilite/numeroFacture";
+import VueEnsembleComptable from "./VueEnsembleComptable";
 import { useQuery } from "@tanstack/react-query";
 import { identifierFacturesCpfAbsentes, type ArchiveCpf } from "@/lib/comptabilite/controleCpf";
 
@@ -1320,14 +1321,6 @@ export function ComptabilitePage() {
     return () => cancelAnimationFrame(frame);
   }, [loading, activeTab, factureCibleId, filteredFactures]);
 
-  const totalCA = useMemo(() => factures.reduce((s, f) => (f.statut !== "annulee" && f.statut !== "brouillon") ? s + Number(f.montant_ttc) : s, 0), [factures]);
-  const totalPaye = useMemo(() => factures.filter(f => f.statut === "payee").reduce((s, f) => s + Number(f.montant_ttc), 0), [factures]);
-  const totalEnAttente = useMemo(() => factures.filter(f => f.statut === "en_attente").reduce((s, f) => s + Number(f.montant_ttc), 0), [factures]);
-  const totalEnRetard = useMemo(() => {
-    const today = new Date().toISOString().split("T")[0];
-    return factures.filter(f => f.statut === "en_attente" && f.date_echeance && f.date_echeance < today).reduce((s, f) => s + Number(f.montant_ttc), 0);
-  }, [factures]);
-
   const parFinancement = useMemo(() => {
     const map: Record<string, { count: number; total: number }> = {};
     factures.forEach((f) => {
@@ -1462,60 +1455,7 @@ export function ComptabilitePage() {
 
         {/* === VUE D'ENSEMBLE === */}
         <TabsContent value="overview" className="space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <Card>
-              <CardContent className="pt-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-muted-foreground">Chiffre d'affaires</p>
-                    <p className="text-2xl font-bold">{formatMontant(totalCA)}</p>
-                  </div>
-                  <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center">
-                    <Euro className="h-6 w-6 text-primary" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="pt-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-muted-foreground">Encaissé</p>
-                    <p className="text-2xl font-bold text-emerald-600">{formatMontant(totalPaye)}</p>
-                  </div>
-                  <div className="h-12 w-12 rounded-full bg-emerald-100 flex items-center justify-center">
-                    <TrendingUp className="h-6 w-6 text-emerald-600" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="pt-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-muted-foreground">En attente</p>
-                    <p className="text-2xl font-bold text-amber-600">{formatMontant(totalEnAttente)}</p>
-                  </div>
-                  <div className="h-12 w-12 rounded-full bg-amber-100 flex items-center justify-center">
-                    <Clock className="h-6 w-6 text-amber-600" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="pt-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-muted-foreground">En retard</p>
-                    <p className="text-2xl font-bold text-destructive">{formatMontant(totalEnRetard)}</p>
-                  </div>
-                  <div className="h-12 w-12 rounded-full bg-destructive/10 flex items-center justify-center">
-                    <AlertTriangle className="h-6 w-6 text-destructive" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
+          <VueEnsembleComptable />
 
           <Card>
             <CardHeader>
