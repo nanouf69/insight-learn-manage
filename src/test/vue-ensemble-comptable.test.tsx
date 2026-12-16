@@ -30,7 +30,7 @@ describe("Vue d'ensemble comptable (données fictives)", () => {
       ],
       traces: [{ id: "s1", facture_id: "d", numero: "F4", client_nom: "Client fictif", type_financement: "particulier", montant_ttc: 700,
         date_emission: "2026-02-04", deleted_at: "2026-12-16T10:00:00Z", deleted_by_email: null, motif: "Doublon fictif", snapshot: corbeille("supprimer") }],
-      revisions: [{ id: "v1", created_at: "2026-12-16T18:00:00Z", av_numero: "F1", ap_numero: "F1", av_ht: 1499, ap_ht: 1499, av_ttc: 1499, ap_ttc: 1499, av_tva: 20, ap_tva: 0, ap_client: "Caisse des Dépôts" }],
+      revisions: [{ id: "v1", created_at: "2026-12-16T18:00:00Z", av_numero: "C2026032959", ap_numero: "F1", av_ht: 1499, ap_ht: 1499, av_ttc: 1499, ap_ttc: 1499, av_tva: 20, ap_tva: 0, ap_client: "Caisse des Dépôts" }],
     });
     afficher();
     expect(await screen.findByText("Chiffre d'affaires facturé par année")).toBeInTheDocument();
@@ -43,6 +43,8 @@ describe("Vue d'ensemble comptable (données fictives)", () => {
     expect(texte).toContain("Rapprochement du 16/12/2026");
     expect(texte).toContain("Taux TVA : 20 % → 0 %");
     expect(texte).toContain("Doublon fictif");
+    expect(texte).toContain("233 factures CPF sur 236");
+    expect(screen.getAllByText("PDF non généré (ancien CRM)")).toHaveLength(1);
     expect(screen.queryByText("En attente")).toBeNull();
     expect(screen.queryByText("En retard")).toBeNull();
     expect(within(screen.getByTestId("vue-ensemble-comptable")).getAllByText("2022").length).toBeGreaterThan(0);

@@ -209,6 +209,13 @@ export interface ChangementRevision { champ: string; avant: string; apres: strin
 export interface EntreeJournal {
   id: string; type: TypeJournal; date: string; numero: string; client: string;
   montant: number | null; motif: string; cpf: boolean | null; changements: ChangementRevision[];
+  /** Facture de l'ancien CRM dont le PDF n'a jamais été généré (repérée par son numéro C… ou IMP…). */
+  pdfNonGenere: boolean;
+}
+
+/** Numéro de l'ancien CRM : commence par « C » suivi d'un chiffre, ou par « IMP ». Aucun état de génération n'est enregistré en base. */
+export function numeroAncienCrm(...numeros: (string | null | undefined)[]): boolean {
+  return numeros.some(n => /^(C\d|IMP)/i.test((n ?? "").trim()));
 }
 export interface RevisionTableau {
   id: string; created_at: string;
@@ -245,12 +252,13 @@ export function journalCorrections(traces: TraceTableau[], revisions: RevisionTa
     return [{
       id: `c-${t.id}`, type: e.action === "remettre" ? "remise" as const : "corbeille" as const, date: t.deleted_at,
       numero: t.numero ?? "—", client: t.client_nom ?? "—", montant: t.montant_ttc === null ? null : centimes(t.montant_ttc),
-      motif: t.motif ?? "", cpf: estFactureCpf(t), changements: [],
+      motif: t.motif ?? "", cpf: estFactureCpf(t), changements: [], pdfNonGenere: numeroAncienCrm(t.numero),
     }];
   });
   const modifs: EntreeJournal[] = revisions.map(r => ({
     id: `r-${r.id}`, type: "modification", date: r.created_at, numero: r.ap_numero ?? r.av_numero ?? "—",
     client: r.ap_client ?? "—", montant: null, motif: "", cpf: null, changements: changementsRevision(r),
+    pdfNonGenere: numeroAncienCrm(r.av_numero, r.ap_numero),
   }));
   return [...corbeille, ...modifs].sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   caEncaisseParAnnee, caFactureParAnnee, changementsRevision, dedoublonnerTransactions, estFactureCpf,
-  estVirementInterne, filtrerJournal, journalCorrections, totauxCorbeille, type FactureTableau, type TraceTableau,
+  estVirementInterne, filtrerJournal, journalCorrections, numeroAncienCrm, totauxCorbeille, type FactureTableau, type TraceTableau,
 } from "@/lib/comptabilite/tableauBordComptable";
 
 const f = (id: string, o: Partial<FactureTableau> = {}): FactureTableau => ({
@@ -125,6 +125,9 @@ describe("Journal des corrections", () => {
     const j = journalCorrections(traces, [rev]);
     expect(j.map(e => e.type)).toEqual(["modification", "remise", "corbeille", "corbeille"]);
     expect(filtrerJournal(j, { type: "corbeille" })).toHaveLength(2);
+    expect(j.find(e => e.type === "modification")!.pdfNonGenere).toBe(true); // C2026053077
+    expect(j.find(e => e.id === "c-s1")!.pdfNonGenere).toBe(false);
+    expect([numeroAncienCrm("IMP00254"), numeroAncienCrm("202605246", "C2026032959"), numeroAncienCrm("20260930016"), numeroAncienCrm("CLIENT-1")]).toEqual([true, true, false, false]);
     expect(filtrerJournal(j, { du: "2026-12-12", au: "2026-12-13" }).map(e => e.id)).toEqual(["c-r2", "c-s2"]);
     expect(totauxCorbeille(traces)).toEqual({ cpf: { nb: 1, ttc: 149900 }, horsCpf: { nb: 0, ttc: 0 }, total: { nb: 1, ttc: 149900 } });
   });

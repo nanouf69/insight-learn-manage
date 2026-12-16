@@ -230,6 +230,12 @@ export default function VueEnsembleComptable() {
               CHARBONNIER, BERNARDOT, TOUVENT). Doublons et factures inconnues de la CDC mis à la corbeille (réversible). Taux de TVA passé de 20 %
               à 0 % sur 1 873 factures de formation émises sans TVA (aucun montant changé). Les locations et prestations hors formation restent à 20 %.
             </p>
+            <p className="mt-2">
+              Factures de l'ancien CRM : la plupart ont été enregistrées sans que leur PDF soit jamais généré (« Non généré »). En 2026, c'est le
+              cas de 233 factures CPF sur 236 et de 9 factures hors CPF sur 19. Pour le CPF, ce n'est pas bloquant : la facture officielle est
+              déposée sur EDOF et la Caisse des Dépôts les a payées. Pour le hors CPF, les 8 factures de formation continue d'avril 2026
+              (C2026032959 à C2026032970) et l'avoir LUKUDISA IMP00254 n'ont probablement jamais été envoyés.
+            </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -286,7 +292,10 @@ export default function VueEnsembleComptable() {
                   <TableRow key={e.id}>
                     <TableCell className="whitespace-nowrap">{dateHeure(e.date)}</TableCell>
                     <TableCell><Badge variant={e.type === "corbeille" ? "destructive" : e.type === "remise" ? "default" : "secondary"}>{LIBELLE_TYPE[e.type]}</Badge></TableCell>
-                    <TableCell className="font-medium whitespace-nowrap">{e.numero}</TableCell>
+                    <TableCell className="font-medium whitespace-nowrap">
+                      {e.numero}
+                      {e.pdfNonGenere && <div><Badge variant="outline" className="mt-1 font-normal">PDF non généré (ancien CRM)</Badge></div>}
+                    </TableCell>
                     <TableCell className="max-w-[240px] truncate" title={e.client}>
                       {e.client}{e.cpf !== null && <span className="ml-2 text-xs text-muted-foreground">{e.cpf ? "CPF" : "Hors CPF"}</span>}
                     </TableCell>
