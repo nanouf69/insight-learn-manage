@@ -57,6 +57,11 @@ describe("Vue d'ensemble comptable (données fictives)", () => {
     expect(texte).toContain("Taux TVA : 20 % → 0 %");
     expect(texte).toContain("Doublon fictif");
     expect(texte).toContain("233 factures CPF sur 236");
+    expect(screen.getByText("Détail Hors CPF")).toBeInTheDocument();
+    expect(screen.getByTestId("total-categorie-particulier").textContent).toContain("Facturé : 240,00");
+    expect(screen.getByTestId("detail-hors-cpf-2026").textContent).toContain("F2");
+    expect(screen.getByTestId("detail-hors-cpf-2026").textContent).toContain("Client fictif");
+    expect(screen.getByLabelText("Filtrer par catégorie")).toBeInTheDocument();
     expect(screen.getAllByText("PDF non généré (ancien CRM)")).toHaveLength(1);
     const attente = within(screen.getByTestId("cpf-en-attente"));
     expect(attente.getByText("FICTIF Élève")).toBeInTheDocument();

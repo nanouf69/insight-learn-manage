@@ -10,11 +10,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import CpfEnAttentePaiement from "./CpfEnAttentePaiement";
+import DetailHorsCpf from "./DetailHorsCpf";
 import { cpfEnAttentePaiement } from "@/lib/comptabilite/cpfEnAttentePaiement";
+import { detailHorsCpfParAnnee } from "@/lib/comptabilite/detailHorsCpf";
+import { CATEGORIES_HORS_CPF, LIBELLES_HORS_CPF } from "@/lib/comptabilite/financeursHorsCpf";
 import { lireTableauBordComptable } from "@/lib/comptabilite/tableauBordComptableLecture";
 import {
   caEncaisseParAnnee, caFactureParAnnee, filtrerJournal, journalCorrections, totauxCorbeille,
-  type Cumul, type TypeJournal,
+  type Cumul, type CumulsHorsCpf, type TypeJournal,
 } from "@/lib/comptabilite/tableauBordComptable";
 
 const euros = (c: number) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(c / 100);
@@ -58,9 +61,11 @@ export default function VueEnsembleComptable() {
     if (!q.data) return null;
     const anneeCourante = Number(new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", year: "numeric" }).format(new Date()));
     const { factures, paiements, transactions, traces, revisions, importsCdc, relevesCdc, apprenants, rattachements, dossiersCpf } = q.data;
+    const contexteFinanceurs = { apprenants, rattachements };
     return {
-      facture: caFactureParAnnee(factures, traces, anneeCourante).reverse(),
-      encaisse: caEncaisseParAnnee(transactions, paiements, factures, traces, anneeCourante, importsCdc ?? []),
+      facture: caFactureParAnnee(factures, traces, anneeCourante, contexteFinanceurs).reverse(),
+      encaisse: caEncaisseParAnnee(transactions, paiements, factures, traces, anneeCourante, importsCdc ?? [], contexteFinanceurs),
+      detailHorsCpf: detailHorsCpfParAnnee({ factures, paiements, traces, anneeCourante, contexte: contexteFinanceurs }),
       attente: cpfEnAttentePaiement({ factures, traces, releves: relevesCdc ?? [], apprenants, rattachements, dossiers: dossiersCpf }),
       journal: journalCorrections(traces, revisions),
       corbeille: totauxCorbeille(traces),
@@ -82,12 +87,24 @@ export default function VueEnsembleComptable() {
   }
 
   const totalFacture = calc.facture.reduce(
-    (t, l) => ({
-      cpf: { ht: t.cpf.ht + l.cpf.ht, ttc: t.cpf.ttc + l.cpf.ttc, nb: t.cpf.nb + l.cpf.nb },
-      horsCpf: { ht: t.horsCpf.ht + l.horsCpf.ht, ttc: t.horsCpf.ttc + l.horsCpf.ttc, nb: t.horsCpf.nb + l.horsCpf.nb },
-      total: { ht: t.total.ht + l.total.ht, ttc: t.total.ttc + l.total.ttc, nb: t.total.nb + l.total.nb },
-    }),
-    { cpf: { ht: 0, ttc: 0, nb: 0 }, horsCpf: { ht: 0, ttc: 0, nb: 0 }, total: { ht: 0, ttc: 0, nb: 0 } },
+    (t, l) => {
+      for (const c of CATEGORIES_HORS_CPF) {
+        t.horsCpfCategories[c].ht += l.horsCpfCategories[c].ht;
+        t.horsCpfCategories[c].ttc += l.horsCpfCategories[c].ttc;
+        t.horsCpfCategories[c].nb += l.horsCpfCategories[c].nb;
+      }
+      return {
+        cpf: { ht: t.cpf.ht + l.cpf.ht, ttc: t.cpf.ttc + l.cpf.ttc, nb: t.cpf.nb + l.cpf.nb },
+        horsCpf: { ht: t.horsCpf.ht + l.horsCpf.ht, ttc: t.horsCpf.ttc + l.horsCpf.ttc, nb: t.horsCpf.nb + l.horsCpf.nb },
+        horsCpfCategories: t.horsCpfCategories,
+        total: { ht: t.total.ht + l.total.ht, ttc: t.total.ttc + l.total.ttc, nb: t.total.nb + l.total.nb },
+      };
+    },
+    {
+      cpf: { ht: 0, ttc: 0, nb: 0 }, horsCpf: { ht: 0, ttc: 0, nb: 0 },
+      horsCpfCategories: Object.fromEntries(CATEGORIES_HORS_CPF.map(c => [c, { ht: 0, ttc: 0, nb: 0 }])) as CumulsHorsCpf,
+      total: { ht: 0, ttc: 0, nb: 0 },
+    },
   );
   const { periode, internesEcartes, doublonsEcartes, couvertureParBanque, moisSansVirementCpf, cdc, banqueDejaCouverte } = calc.encaisse;
 
@@ -116,11 +133,12 @@ export default function VueEnsembleComptable() {
               <TableRow>
                 <TableHead rowSpan={2}>Année</TableHead>
                 <TableHead colSpan={3} className="text-center border-l">CPF</TableHead>
-                <TableHead colSpan={3} className="text-center border-l">Hors CPF</TableHead>
-                <TableHead colSpan={3} className="text-center border-l">Total</TableHead>
+                {CATEGORIES_HORS_CPF.map(c => <TableHead key={c} colSpan={3} className="text-center border-l">{LIBELLES_HORS_CPF[c]}</TableHead>)}
+                <TableHead colSpan={3} className="text-center border-l">Total Hors CPF</TableHead>
+                <TableHead colSpan={3} className="text-center border-l">Total général</TableHead>
               </TableRow>
               <TableRow>
-                {[0, 1, 2].flatMap(i => [
+                {Array.from({ length: 8 }, (_, i) => i).flatMap(i => [
                   <TableHead key={`ht${i}`} className="text-right border-l">HT</TableHead>,
                   <TableHead key={`ttc${i}`} className="text-right">TTC</TableHead>,
                   <TableHead key={`nb${i}`} className="text-right">Factures</TableHead>,
@@ -131,14 +149,18 @@ export default function VueEnsembleComptable() {
               {calc.facture.map(l => (
                 <TableRow key={l.annee}>
                   <TableCell className="font-semibold">{l.annee}</TableCell>
-                  <CellulesCumul c={l.cpf} /><CellulesCumul c={l.horsCpf} /><CellulesCumul c={l.total} gras />
+                  <CellulesCumul c={l.cpf} />
+                  {CATEGORIES_HORS_CPF.map(c => <CellulesCumul key={c} c={l.horsCpfCategories[c]} />)}
+                  <CellulesCumul c={l.horsCpf} gras /><CellulesCumul c={l.total} gras />
                 </TableRow>
               ))}
             </TableBody>
             <TableFooter>
               <TableRow>
                 <TableCell className="font-semibold">Total</TableCell>
-                <CellulesCumul c={totalFacture.cpf} gras /><CellulesCumul c={totalFacture.horsCpf} gras /><CellulesCumul c={totalFacture.total} gras />
+                <CellulesCumul c={totalFacture.cpf} gras />
+                {CATEGORIES_HORS_CPF.map(c => <CellulesCumul key={c} c={totalFacture.horsCpfCategories[c]} gras />)}
+                <CellulesCumul c={totalFacture.horsCpf} gras /><CellulesCumul c={totalFacture.total} gras />
               </TableRow>
             </TableFooter>
           </Table>
@@ -184,7 +206,8 @@ export default function VueEnsembleComptable() {
                 <TableHead>Année</TableHead>
                 <TableHead>Relevés bancaires</TableHead>
                 <TableHead className="text-right">CPF encaissé</TableHead>
-                <TableHead className="text-right">Hors CPF encaissé</TableHead>
+                {CATEGORIES_HORS_CPF.map(c => <TableHead key={c} className="text-right">{LIBELLES_HORS_CPF[c]}</TableHead>)}
+                <TableHead className="text-right">Total Hors CPF</TableHead>
                 <TableHead className="text-right">Total encaissé</TableHead>
                 <TableHead className="text-right">Facturé TTC</TableHead>
                 <TableHead className="text-right">Écart facturé − encaissé</TableHead>
@@ -222,7 +245,10 @@ export default function VueEnsembleComptable() {
                         </div>
                       )}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums whitespace-nowrap">{euros(l.horsCpf)}</TableCell>
+                    {CATEGORIES_HORS_CPF.map(c => (
+                      <TableCell key={c} className="text-right tabular-nums whitespace-nowrap">{euros(l.horsCpfCategories[c])}</TableCell>
+                    ))}
+                    <TableCell className="text-right tabular-nums whitespace-nowrap font-semibold">{euros(l.horsCpf)}</TableCell>
                     <TableCell className="text-right tabular-nums whitespace-nowrap font-semibold">{l.total === null ? ND : euros(l.total)}</TableCell>
                     <TableCell className="text-right tabular-nums whitespace-nowrap">{euros(l.factureTtc)}</TableCell>
                     <TableCell className="text-right tabular-nums whitespace-nowrap font-semibold">
@@ -235,6 +261,8 @@ export default function VueEnsembleComptable() {
           </Table>
         </CardContent>
       </Card>
+
+      <DetailHorsCpf details={calc.detailHorsCpf} />
 
       <CpfEnAttentePaiement s={calc.attente} />
 

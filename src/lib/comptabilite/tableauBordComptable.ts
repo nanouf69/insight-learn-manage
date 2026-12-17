@@ -3,6 +3,7 @@
  * Lecture seule : aucune fonction d'ici n'écrit ni n'envoie quoi que ce soit.
  */
 import { evenementCorbeille, suppressionsActives, type TraceCorbeilleFacture } from "./corbeilleFactures";
+import { CATEGORIES_HORS_CPF, classificateurHorsCpf, type CategorieHorsCpf, type ContexteFinanceurs } from "./financeursHorsCpf";
 
 export const PREMIERE_ANNEE_TABLEAU = 2022;
 
@@ -11,6 +12,8 @@ export interface FactureTableau {
   numero?: string | null;
   date_emission: string | null;
   client_nom: string | null;
+  client_siret?: string | null;
+  apprenant_id?: string | null;
   type_financement: string | null;
   statut: string | null;
   montant_ht: number | string | null;
@@ -50,19 +53,31 @@ export function facturesRetenues<T extends FactureTableau>(factures: T[], traces
 }
 
 export interface Cumul { ht: number; ttc: number; nb: number }
-export interface LigneFacture { annee: number; cpf: Cumul; horsCpf: Cumul; total: Cumul }
+export type CumulsHorsCpf = Record<CategorieHorsCpf, Cumul>;
+export interface LigneFacture { annee: number; cpf: Cumul; horsCpf: Cumul; horsCpfCategories: CumulsHorsCpf; total: Cumul }
 const vide = (): Cumul => ({ ht: 0, ttc: 0, nb: 0 });
+const categoriesVides = (): CumulsHorsCpf => Object.fromEntries(CATEGORIES_HORS_CPF.map(c => [c, vide()])) as CumulsHorsCpf;
+const montantsVides = (): Record<CategorieHorsCpf, number> => Object.fromEntries(CATEGORIES_HORS_CPF.map(c => [c, 0])) as Record<CategorieHorsCpf, number>;
 const anneesTableau = (anneeCourante: number) =>
   Array.from({ length: Math.max(0, anneeCourante - PREMIERE_ANNEE_TABLEAU + 1) }, (_, i) => PREMIERE_ANNEE_TABLEAU + i);
+const ajouterCumul = (c: Cumul, f: FactureTableau) => {
+  c.ht += centimes(f.montant_ht); c.ttc += centimes(f.montant_ttc); c.nb += 1;
+};
 
-export function caFactureParAnnee(factures: FactureTableau[], traces: TraceCorbeilleFacture[], anneeCourante: number): LigneFacture[] {
-  const lignes = new Map<number, LigneFacture>(anneesTableau(anneeCourante).map(a => [a, { annee: a, cpf: vide(), horsCpf: vide(), total: vide() }]));
+export function caFactureParAnnee(
+  factures: FactureTableau[], traces: TraceCorbeilleFacture[], anneeCourante: number, contexte: ContexteFinanceurs = {},
+): LigneFacture[] {
+  const lignes = new Map<number, LigneFacture>(anneesTableau(anneeCourante).map(a => [a, {
+    annee: a, cpf: vide(), horsCpf: vide(), horsCpfCategories: categoriesVides(), total: vide(),
+  }]));
+  const classer = classificateurHorsCpf(contexte);
   for (const f of facturesRetenues(factures, traces)) {
     const l = lignes.get(annee(f.date_emission) ?? -1);
     if (!l) continue;
-    for (const c of [estFactureCpf(f) ? l.cpf : l.horsCpf, l.total]) {
-      c.ht += centimes(f.montant_ht); c.ttc += centimes(f.montant_ttc); c.nb += 1;
-    }
+    const cpf = estFactureCpf(f);
+    ajouterCumul(cpf ? l.cpf : l.horsCpf, f);
+    if (!cpf) ajouterCumul(l.horsCpfCategories[classer(f)], f);
+    ajouterCumul(l.total, f);
   }
   return [...lignes.values()];
 }
@@ -191,6 +206,7 @@ export interface LigneEncaisse {
   /** Source utilisée mois par mois pour l'encaissé CPF. */
   sourcesParMois: { mois: string; source: SourceCpf; montant: number }[];
   horsCpf: number;
+  horsCpfCategories: Record<CategorieHorsCpf, number>;
   total: number | null;
   factureTtc: number;
   /** Facturé TTC − encaissé ; null si l'encaissé n'est pas disponible. */
@@ -217,16 +233,18 @@ export interface SyntheseEncaisse {
 
 export function caEncaisseParAnnee(
   transactions: TransactionTableau[], paiements: PaiementTableau[], factures: FactureTableau[],
-  traces: TraceCorbeilleFacture[], anneeCourante: number, importsCdc: LigneReleveCdc[][] = [],
+  traces: TraceCorbeilleFacture[], anneeCourante: number, importsCdc: LigneReleveCdc[][] = [], contexte: ContexteFinanceurs = {},
 ): SyntheseEncaisse {
   const uniques = dedoublonnerTransactions(transactions);
   const mois = [...new Set(transactions.map(t => (t.date_operation ?? "").slice(0, 7)).filter(m => /^\d{4}-\d{2}$/.test(m)))].sort();
-  const facture = caFactureParAnnee(factures, traces, anneeCourante);
+  const facture = caFactureParAnnee(factures, traces, anneeCourante, contexte);
+  const classer = classificateurHorsCpf(contexte);
   const corbeille = new Set(suppressionsActives(traces).map(t => t.facture_id));
   const parId = new Map(factures.map(f => [f.id, f]));
   const lignes = new Map<number, LigneEncaisse>(facture.map(f => [f.annee, {
     annee: f.annee, moisCouverts: mois.filter(m => m.startsWith(`${f.annee}-`)), cpf: null, cpfCdc: 0, cpfVirements: 0,
-    cpfRemboursementsVerses: 0, cpfRemboursementsRecus: 0, sourcesParMois: [], horsCpf: 0, total: null, factureTtc: f.total.ttc, ecart: null,
+    cpfRemboursementsVerses: 0, cpfRemboursementsRecus: 0, sourcesParMois: [], horsCpf: 0, horsCpfCategories: montantsVides(),
+    total: null, factureTtc: f.total.ttc, ecart: null,
   }]));
 
   const cdc = reglementsCdcVerses(importsCdc);
@@ -269,7 +287,9 @@ export function caEncaisseParAnnee(
     const f = p.facture_id ? parId.get(p.facture_id) : undefined;
     const l = lignes.get(annee(p.date_paiement) ?? -1);
     if (!f || !l || estFactureCpf(f) || corbeille.has(f.id)) continue;
-    l.horsCpf += centimes(p.montant);
+    const montant = centimes(p.montant);
+    l.horsCpf += montant;
+    l.horsCpfCategories[classer(f)] += montant;
   }
   for (const l of lignes.values()) {
     const prefixe = `${l.annee}-`;
