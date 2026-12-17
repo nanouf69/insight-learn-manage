@@ -22,6 +22,7 @@ export interface FactureTableau {
 export interface PaiementTableau { facture_id: string | null; date_paiement: string | null; montant: number | string | null }
 export interface TransactionTableau {
   id?: string;
+  justificatif_id?: string | null;
   date_operation: string | null;
   libelle: string | null;
   montant: number | string | null;

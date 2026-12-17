@@ -71,7 +71,7 @@ export default function PanneauComposition({ ouverture, onFermer }: { ouverture:
                   <TableHeader>
                     <TableRow>
                       <TableHead>N° de facture</TableHead><TableHead>Date</TableHead><TableHead>Client</TableHead><TableHead>Apprenant</TableHead>
-                      <TableHead className="text-right">Montant</TableHead><TableHead>Statut</TableHead>
+                      <TableHead className="text-right">Montant</TableHead><TableHead>Réception sur le compte bancaire</TableHead>
                       {avecReglement && <TableHead>Règlement</TableHead>}
                     </TableRow>
                   </TableHeader>
@@ -92,7 +92,12 @@ export default function PanneauComposition({ ouverture, onFermer }: { ouverture:
                         <TableCell>{l.client}</TableCell>
                         <TableCell>{l.apprenant}</TableCell>
                         <TableCell className="text-right tabular-nums whitespace-nowrap">{euros(l.montant)}</TableCell>
-                        <TableCell className="text-sm">{l.statut}</TableCell>
+                        <TableCell className="text-sm min-w-[12rem]">
+                          {l.datesBanque == null ? <span className="text-muted-foreground">Date bancaire non vérifiée</span>
+                            : l.datesBanque.length ? l.datesBanque.map(d => <div key={d}><time dateTime={d}>{jour(d)}</time></div>)
+                            : <span className="text-muted-foreground">Réception bancaire non retrouvée</span>}
+                          {!l.statut.startsWith("CRM :") && <div className="text-xs text-muted-foreground mt-1">{l.statut}</div>}
+                        </TableCell>
                         {avecReglement && <TableCell className="text-sm text-muted-foreground min-w-[14rem]">{l.reglement ?? "—"}</TableCell>}
                       </TableRow>
                     ))}
@@ -100,6 +105,7 @@ export default function PanneauComposition({ ouverture, onFermer }: { ouverture:
                 </Table>
               )}
             </div>
+            <p className="mt-2 text-xs text-muted-foreground">La date bancaire provient des crédits rapprochés de cette facture. Une date annoncée par la Caisse des Dépôts n'est pas une réception sur le compte. Une réception non retrouvée ne signifie pas que la facture est impayée.</p>
             {c.lignes.length > limite && (
               <div className="mt-3 flex justify-center gap-2">
                 <Button variant="outline" size="sm" onClick={() => setLimite(l => l + PAS * 5)}>Afficher plus ({c.lignes.length - limite} restantes)</Button>

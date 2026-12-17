@@ -56,6 +56,7 @@ const donnees = () => ({
     date_emission: "2026-04-05", deleted_at: "2026-12-16T10:00:00Z", deleted_by_email: null, motif: "Doublon fictif", snapshot: corbeille("supprimer") }],
   revisions: [],
   apprenants: [{ id: "ap1", nom: "FICTIF", prenom: "Élève" }, { id: "ap2", nom: "TEST", prenom: "Autre" }],
+  justificatifs: [],
   rattachements: [], dossiersCpf: [{ numero_dossier: "391000000077", nom: "AVANCE", prenom: "Titulaire" }],
   relevesCdc: [{ created_at: "2026-12-01T10:00:00Z", lignes: [
     { dossier: "391000000001", numero: "202602001", type: "FACTURE", date: "2026-02-01", montantReglement: 1499, statut: "Versé", dateReglement: "2026-02-18" },
@@ -187,6 +188,9 @@ describe("Vue d'ensemble : clic sur un montant", () => {
     let panneau = await ouvrir("Voir les factures — CA facturé 2026 — CPF TTC");
     expect(propre(within(panneau).getByTestId("panneau-resume").textContent)).toContain("4 factures — total 3 922,75 €");
     const lien = within(panneau).getByRole("link", { name: /202602001/ });
+    expect(within(panneau).getByRole("columnheader", { name: "Réception sur le compte bancaire" })).toBeInTheDocument();
+    expect(panneau.textContent).not.toContain("CRM :");
+    expect(within(panneau).getByText("20/02/2026")).toBeInTheDocument();
     expect(lien.getAttribute("href")).toBe("/?section=comptabilite&onglet=factures&facture=c1");
     fireEvent.click(within(panneau).getByRole("button", { name: /Copier la liste des n°/ }));
     expect(copier).toHaveBeenCalledWith("202602001\n202602002\n202611009\n202612001");

@@ -7,13 +7,14 @@ import type { LigneReleveCdc, FactureTableau, PaiementTableau, RevisionTableau, 
 const PAGE = 1000;
 async function toutLire<T>(table: string, colonnes: string, tri: string): Promise<T[]> {
   const lignes: T[] = [];
-  for (let debut = 0; ; debut += PAGE) {
+  for (let debut = 0; ;) {
     let q = (supabase.from(table as any) as any).select(colonnes).order(tri, { ascending: true });
     if (tri !== "id") q = q.order("id", { ascending: true });
     const { data, error } = await q.range(debut, debut + PAGE - 1);
     if (error) throw new Error(`Lecture ${table} : ${error.message}`);
     lignes.push(...((data ?? []) as T[]));
-    if (!data || data.length < PAGE) return lignes;
+    if (!data || data.length === 0) return lignes;
+    debut += data.length;
   }
 }
 
@@ -25,13 +26,14 @@ export interface DonneesTableauBord {
   /** Mêmes relevés avec leur date d'import, pour « CPF en attente de paiement ». */
   relevesCdc: ReleveCdc[];
   apprenants: ApprenantNom[]; rattachements: RattachementNom[]; dossiersCpf: DossierEleve[];
+  justificatifs: { id: string; facture_id: string | null }[];
 }
 
 export async function lireTableauBordComptable(): Promise<DonneesTableauBord> {
-  const [factures, paiements, transactions, traces, revisions, exportsCdc, apprenants, rattachements, dossiersCpf] = await Promise.all([
+  const [factures, paiements, transactions, traces, revisions, exportsCdc, apprenants, rattachements, dossiersCpf, justificatifs] = await Promise.all([
     toutLire<FactureAttente>("factures", "id,numero,date_emission,date_echeance,apprenant_id,client_nom,client_siret,type_financement,statut,montant_ht,montant_ttc", "id"),
     toutLire<PaiementTableau>("facture_paiements", "id,facture_id,date_paiement,montant", "id"),
-    toutLire<TransactionTableau>("transactions_bancaires", "id,date_operation,libelle,montant,banque,reference", "id"),
+    toutLire<TransactionTableau>("transactions_bancaires", "id,date_operation,libelle,montant,banque,reference,justificatif_id", "id"),
     toutLire<TraceTableau>("factures_supprimees", "id,facture_id,numero,client_nom,type_financement,montant_ttc,date_emission,deleted_at,deleted_by_email,motif,snapshot", "id"),
     toutLire<RevisionTableau>("facture_revisions",
       "id,created_at,av_numero:avant->>numero,ap_numero:apres->>numero,av_ht:avant->>montant_ht,ap_ht:apres->>montant_ht,av_ttc:avant->>montant_ttc,ap_ttc:apres->>montant_ttc,av_tva:avant->>tva_taux,ap_tva:apres->>tva_taux,ap_client:apres->>client_nom", "id"),
@@ -39,11 +41,12 @@ export async function lireTableauBordComptable(): Promise<DonneesTableauBord> {
     toutLire<ApprenantNom>("apprenants", "id,nom,prenom", "id"),
     toutLire<RattachementNom & { id: string }>("facture_apprenants_rattachements", "id,facture_id,apprenant_id,nom_apprenant", "id"),
     toutLire<DossierEleve & { id: string }>("cpf_dossiers_eleves", "id,numero_dossier,nom,prenom", "id"),
+    toutLire<{ id: string; facture_id: string | null }>("justificatifs", "id,facture_id", "id"),
   ]);
   const relevesCdc: ReleveCdc[] = exportsCdc.map(e => {
     try { return { created_at: e.created_at, lignes: lireReglementsCpf(e.csv_original) }; }
     catch (err) { throw new Error(`Relevé Caisse des Dépôts illisible (${e.nom_fichier ?? e.id}) : ${(err as Error).message}`); }
   });
   const importsCdc = relevesCdc.map(r => r.lignes);
-  return { factures, paiements, transactions, traces, revisions, importsCdc, relevesCdc, apprenants, rattachements, dossiersCpf };
+  return { factures, paiements, transactions, traces, revisions, importsCdc, relevesCdc, apprenants, rattachements, dossiersCpf, justificatifs };
 }
