@@ -7248,6 +7248,162 @@ export type Database = {
           },
         ]
       }
+      justificatif_capture_journal: {
+        Row: {
+          acteur: string | null
+          action: string
+          capture_id: string
+          created_at: string
+          details: NonNullable<Json>
+          id: number
+        }
+        ComputedFields: never
+        Insert: {
+          acteur?: string | null
+          action: string
+          capture_id: string
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: never
+        }
+        Update: {
+          acteur?: string | null
+          action?: string
+          capture_id?: string
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: never
+        }
+        Relationships: [
+          {
+            foreignKeyName: "justificatif_capture_journal_capture_id_fkey"
+            columns: ["capture_id"]
+            isOneToOne: false
+            referencedRelation: "justificatif_captures"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      justificatif_captures: {
+        Row: {
+          analyse_debut: string | null
+          analyse_erreur: string | null
+          analyse_fin: string | null
+          analyse_modele: string | null
+          analyse_statut: string
+          analyse_tentatives: number
+          banque: string | null
+          categorie: string | null
+          categorie_suggeree: string | null
+          champs_corriges: string[]
+          created_at: string
+          cree_par: string
+          date_piece: string | null
+          derniere_association: Json | null
+          devise: string | null
+          fournisseur: string | null
+          id: string
+          justificatif_id: string | null
+          lisibilite: string | null
+          mime: string
+          montant_ht: number | null
+          montant_ttc: number | null
+          nom_fichier: string
+          ocr_brut: Json | null
+          ocr_path: string | null
+          operation_id: string
+          sens: string
+          sha256: string
+          storage_path: string
+          taille: number
+          transactions_ecartees: string[]
+          tva_a_verifier: boolean
+          tva_lignes: NonNullable<Json>
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          analyse_debut?: string | null
+          analyse_erreur?: string | null
+          analyse_fin?: string | null
+          analyse_modele?: string | null
+          analyse_statut?: string
+          analyse_tentatives?: number
+          banque?: string | null
+          categorie?: string | null
+          categorie_suggeree?: string | null
+          champs_corriges?: string[]
+          created_at?: string
+          cree_par: string
+          date_piece?: string | null
+          derniere_association?: Json | null
+          devise?: string | null
+          fournisseur?: string | null
+          id?: string
+          justificatif_id?: string | null
+          lisibilite?: string | null
+          mime: string
+          montant_ht?: number | null
+          montant_ttc?: number | null
+          nom_fichier: string
+          ocr_brut?: Json | null
+          ocr_path?: string | null
+          operation_id: string
+          sens?: string
+          sha256: string
+          storage_path: string
+          taille: number
+          transactions_ecartees?: string[]
+          tva_a_verifier?: boolean
+          tva_lignes?: NonNullable<Json>
+          updated_at?: string
+        }
+        Update: {
+          analyse_debut?: string | null
+          analyse_erreur?: string | null
+          analyse_fin?: string | null
+          analyse_modele?: string | null
+          analyse_statut?: string
+          analyse_tentatives?: number
+          banque?: string | null
+          categorie?: string | null
+          categorie_suggeree?: string | null
+          champs_corriges?: string[]
+          created_at?: string
+          cree_par?: string
+          date_piece?: string | null
+          derniere_association?: Json | null
+          devise?: string | null
+          fournisseur?: string | null
+          id?: string
+          justificatif_id?: string | null
+          lisibilite?: string | null
+          mime?: string
+          montant_ht?: number | null
+          montant_ttc?: number | null
+          nom_fichier?: string
+          ocr_brut?: Json | null
+          ocr_path?: string | null
+          operation_id?: string
+          sens?: string
+          sha256?: string
+          storage_path?: string
+          taille?: number
+          transactions_ecartees?: string[]
+          tva_a_verifier?: boolean
+          tva_lignes?: NonNullable<Json>
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "justificatif_captures_justificatif_id_fkey"
+            columns: ["justificatif_id"]
+            isOneToOne: false
+            referencedRelation: "justificatifs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       justificatifs: {
         Row: {
           categorie: string | null
@@ -12760,6 +12916,120 @@ export type Database = {
           p_origin?: string
           p_question_id: string
         }
+        Returns: Json
+      }
+      capture_justificatif_annuler_association: {
+        Args: { p_capture_id: string }
+        Returns: Json
+      }
+      capture_justificatif_associer: {
+        Args: { p_capture_id: string; p_transaction_id: string }
+        Returns: Json
+      }
+      capture_justificatif_associer_interne: {
+        Args: { p_capture_id: string; p_mode: string; p_transaction_id: string }
+        Returns: Json
+      }
+      capture_justificatif_candidats: {
+        Args: { p_capture_id: string }
+        Returns: {
+          banque: string
+          date_operation: string
+          ecart_jours: number
+          forte: boolean
+          fournisseur_client: string
+          fournisseur_concorde: boolean
+          libelle: string
+          montant: number
+          statut: string
+          transaction_id: string
+        }[]
+      }
+      capture_justificatif_candidats_interne: {
+        Args: { p_capture_id: string }
+        Returns: {
+          banque: string
+          date_operation: string
+          ecart_jours: number
+          forte: boolean
+          fournisseur_client: string
+          fournisseur_concorde: boolean
+          libelle: string
+          montant: number
+          statut: string
+          transaction_id: string
+        }[]
+      }
+      capture_justificatif_corriger: {
+        Args: { p_capture_id: string; p_champs: Json }
+        Returns: Json
+      }
+      capture_justificatif_creer: {
+        Args: {
+          p_banque?: string
+          p_mime: string
+          p_nom_fichier: string
+          p_ocr_path: string
+          p_operation_id: string
+          p_sha256: string
+          p_storage_path: string
+          p_taille: number
+          p_url: string
+        }
+        Returns: Json
+      }
+      capture_justificatif_enregistrer_analyse: {
+        Args: {
+          p_capture_id: string
+          p_erreur?: string
+          p_modele: string
+          p_resultat: Json
+        }
+        Returns: Json
+      }
+      capture_justificatif_exiger_admin: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      capture_justificatif_fournisseur_concorde: {
+        Args: { p_fournisseur: string; p_libelle: string }
+        Returns: boolean
+      }
+      capture_justificatif_journaliser: {
+        Args: { p_action: string; p_capture_id: string; p_details: Json }
+        Returns: undefined
+      }
+      capture_justificatif_nombre: {
+        Args: { p: Json; p_cle: string }
+        Returns: number
+      }
+      capture_justificatif_normaliser: { Args: { p: string }; Returns: string }
+      capture_justificatif_rapprocher_auto: {
+        Args: { p_capture_id: string }
+        Returns: Json
+      }
+      capture_justificatif_rapprocher_interne: {
+        Args: { p_capture_id: string }
+        Returns: Json
+      }
+      capture_justificatif_reporter_fiche: {
+        Args: { p_capture_id: string }
+        Returns: undefined
+      }
+      capture_justificatif_reserver_analyse: {
+        Args: { p_capture_id: string; p_forcer?: boolean }
+        Returns: Json
+      }
+      capture_justificatif_transaction_liee: {
+        Args: { p_justificatif_id: string }
+        Returns: string
+      }
+      capture_justificatifs_liste: {
+        Args: { p_avant?: string; p_limite?: number }
+        Returns: Json
+      }
+      capture_justificatifs_relancer: {
+        Args: Record<PropertyKey, never>
         Returns: Json
       }
       check_apprenant_session: {

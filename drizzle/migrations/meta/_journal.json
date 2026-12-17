@@ -2598,6 +2598,13 @@
       "when": 1797268832540,
       "tag": "0370_deplacement_pratique_refus_sauvegarde_perimee",
       "breakpoints": true
+    },
+    {
+      "idx": 371,
+      "version": "7",
+      "when": 1797523045782,
+      "tag": "0371_capture_justificatifs_mobile",
+      "breakpoints": true
     }
   ]
 }
