@@ -1364,6 +1364,14 @@ export default function ApprenantDetailPage({ apprenantId, onBack }: ApprenantDe
                       <p className="text-sm text-muted-foreground">Date de fin</p>
                       <p className="text-2xl font-bold text-destructive break-words">{formatDateFROrRaw(apprenant.date_fin_formation) || '-'}</p>
                     </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground">Date d’examen théorique</p>
+                      <p className="font-semibold break-words">{formatDateFROrRaw(apprenant.date_examen_theorique) || 'Non renseignée'}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground">Date d’examen pratique</p>
+                      <p className="font-semibold break-words">{formatDateFROrRaw(apprenant.date_examen_pratique) || 'Non renseignée'}</p>
+                    </div>
                     {apprenantSessions && apprenantSessions.length > 0 && (
                       <div className="pt-2 border-t">
                         <p className="text-sm text-muted-foreground mb-2">Session(s) rattachée(s)</p>
