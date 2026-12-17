@@ -26,6 +26,7 @@ export interface LigneComposition {
   reglement: string | null;
   /** Dates réelles de crédits bancaires, sans déduire un paiement intégral. null = lecture non disponible. */
   datesBanque?: string[] | null;
+  datesEncaisse?: { date: string; source: "Relevé CDC — versé" | "Paiement enregistré" }[];
 }
 export interface Composition {
   titre: string;
@@ -92,6 +93,21 @@ export function avecDatesReceptionBanque(
 export interface SourcesComposition {
   factures: FactureTableau[]; traces: TraceCorbeilleFacture[]; contexte?: ContexteFinanceurs; anneeCourante: number;
 }
+
+/** Reprend exactement les liens et mouvements du CA encaissé, toutes années de règlement confondues.
+ * Les dates CDC/paiement restent distinctes d'une réception bancaire. Aucune somme ni statut n'est changé. */
+export function avecDatesCaEncaisse(c: Composition, p: SourcesComposition, s: SyntheseEncaisse): Composition {
+  const parId = new Map<string, NonNullable<LigneComposition["datesEncaisse"]>>();
+  for (const annee of new Set(s.mouvements.map(m => m.annee))) {
+    for (const l of compositionEncaisse(p, s, annee, "total", "Dates du CA encaissé").lignes) {
+      if (!l.factureId) continue;
+      const dates = parId.get(l.factureId) ?? [];
+      for (const d of l.datesEncaisse ?? []) if (!dates.some(x => x.date === d.date && x.source === d.source)) dates.push(d);
+      parId.set(l.factureId, dates);
+    }
+  }
+  return { ...c, lignes: c.lignes.map(l => ({ ...l, datesEncaisse: l.factureId ? (parId.get(l.factureId) ?? []).sort((a, b) => a.date.localeCompare(b.date) || a.source.localeCompare(b.source)) : l.datesEncaisse ?? [] })) };
+}
 const triLignes = (a: LigneComposition, b: LigneComposition) =>
   (a.date ?? "").localeCompare(b.date ?? "") || a.numero.localeCompare(b.numero) || a.cle.localeCompare(b.cle);
 const dansColonne = (colonne: ColonneMontant, c: "cpf" | CategorieHorsCpf) =>
@@ -150,6 +166,8 @@ export function compositionEncaisse(
       apprenant: f ? nomsApprenantsFacture(f, contexte).join(" · ") || "—" : "—",
       montant: m.montant, statut, reglement,
       datesBanque: ["banque", "remboursement_recu"].includes(m.origine) ? [m.date] : [],
+      datesEncaisse: m.origine === "cdc" ? [{ date: m.date, source: "Relevé CDC — versé" }]
+        : m.origine === "paiement" ? [{ date: m.date, source: "Paiement enregistré" }] : [],
     };
   };
   const lignes = synthese.mouvements
