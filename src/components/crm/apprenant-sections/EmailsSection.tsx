@@ -18,6 +18,7 @@ import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { supabase } from "@/integrations/supabase/client";
 import { MODELES_EMAIL_CPF } from "@/lib/modelesEmailCpf";
+import { MODELES_EMAIL_ENTRAINEMENT } from "@/lib/modelesEmailEntrainement";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -208,13 +209,6 @@ L'équipe Ftransport
     },
   },
   {
-    id: 'entrainement-pratique-non-effectue',
-    label: '🚗 Entraînement pratique non effectué',
-    icon: '🚗',
-    getSubject: (a) => `Entraînement pratique non effectué - ${a.prenom} ${a.nom}`,
-    getBody: (a) => `Bonjour ${a.prenom},<br><br>À ce jour, vous n’avez pas effectué votre entraînement pratique.<br><br>Vous aurez la possibilité de le réaliser <strong>dans deux mois</strong>.<br><br><strong>Merci de nous recontacter le mois prochain</strong> afin de vous inscrire à une prochaine session et de vérifier les dates disponibles.<br><br>Vous pouvez nous appeler au <strong>04 28 29 60 91</strong> ou répondre directement à cet e-mail à <strong>contact@ftransport.fr</strong>.<br><br>Cordialement,<br><strong>L'équipe FTRANSPORT</strong>`,
-  },
-  {
     id: 'echec-theorique',
     label: '❌ Échec examen théorique',
     icon: '❌',
@@ -367,8 +361,9 @@ export function EmailsSection({ apprenant }: EmailsSectionProps) {
   const allTemplates = [
     ...EMAIL_TEMPLATES,
     ...MODELES_EMAIL_CPF,
+    ...MODELES_EMAIL_ENTRAINEMENT,
     ...dbTemplates
-      .filter(t => !EMAIL_TEMPLATES.some(et => et.id === t.id) && !MODELES_EMAIL_CPF.some(et => et.id === t.id))
+      .filter(t => !EMAIL_TEMPLATES.some(et => et.id === t.id) && !MODELES_EMAIL_CPF.some(et => et.id === t.id) && !MODELES_EMAIL_ENTRAINEMENT.some(et => et.id === t.id))
       .map(t => ({
         id: t.id,
         label: `${t.icon} ${t.label}`,
