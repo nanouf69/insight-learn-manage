@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Calendar } from "@/components/ui/calendar";
 import { supabase } from "@/integrations/supabase/client";
 import { filterAndSortApprenants } from "@/lib/apprenantSearch";
@@ -178,7 +178,7 @@ export function ComptabilitePage() {
   const [controleCpfOpen, setControleCpfOpen] = useState(false);
   const [archivesCpfListe, setArchivesCpfListe] = useState<ArchiveCpf[] | null>(null);
   const [erreurLectureCpfListe, setErreurLectureCpfListe] = useState(false);
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const factureCibleId = searchParams.get("facture");
   const factureCibleRef = useRef<HTMLTableRowElement>(null);
   const [factures, setFactures] = useState<Facture[]>([]);
@@ -203,6 +203,7 @@ export function ComptabilitePage() {
     setFilterDoublons(false);
   }, [factureCibleId]);
   const [draftPreview, setDraftPreview] = useState<Facture | null>(null);
+  const [factureLecture, setFactureLecture] = useState<Facture | null>(null);
   const [validatingDraft, setValidatingDraft] = useState(false);
   const [editingFacture, setEditingFacture] = useState<Facture | null>(null);
   const [deletingTarget, setDeletingTarget] = useState<Facture | null>(null);
@@ -692,7 +693,7 @@ export function ComptabilitePage() {
     }
   };
 
-  const generateDraftHTML = (d: any): string => {
+  const generateDraftHTML = (d: any, final = false): string => {
     const fmtDate = (s?: string) => {
       if (!s) return "";
       try { return new Date(s).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" }); } catch { return s; }
@@ -722,7 +723,7 @@ export function ComptabilitePage() {
     const clientHTML = lignesDestinataireBrouillon(d).map(echapper).join('<br>') || "(client non défini)";
 
     return `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Facture ${d?.numeroInterne || ""}</title><style>body{font-family:Arial,sans-serif;font-size:12px;margin:20px;color:#111}.header{display:flex;justify-content:space-between;margin-bottom:30px}.logo{font-size:24px;font-weight:bold;color:#2563eb}.title{text-align:right}.title h1{font-size:18px;margin:0}.info-row{display:flex;justify-content:space-between;margin-bottom:20px}.info-box{width:48%}table{width:100%;border-collapse:collapse;margin:20px 0}th{background:#f3f4f6;padding:10px;border:1px solid #ddd;text-align:left}.totals{text-align:right;margin-top:20px}.bank-info{margin-top:30px;padding:15px;background:#f9fafb;border:1px solid #e5e7eb}.conditions{margin-top:20px;padding:15px;background:#fefce8;border:1px solid #fde68a;font-size:11px;line-height:1.5}.conditions h4{margin:0 0 8px 0;font-size:12px;color:#92400e}.footer{margin-top:30px;font-size:10px;color:#666;text-align:center;border-top:1px solid #ddd;padding-top:15px}.draft-banner{background:#fde68a;color:#92400e;padding:8px 12px;text-align:center;font-weight:bold;margin-bottom:12px;border-radius:4px}</style></head><body>
-      <div class="draft-banner">⚠ BROUILLON — Facture non validée</div>
+      ${final ? "" : '<div class="draft-banner">⚠ BROUILLON — Facture non validée</div>'}
       <div class="header"><div><div class="logo">🚌 FTRANSPORT</div><div>Spécialiste Formations Transport</div></div><div class="title"><h1>FACTURE ${d?.duplicata ? "DUPLICATA " : ""}N°${d?.numero || ""}</h1><p>Numéro : ${d?.numeroInterne || ""}</p><p>Date de facturation : ${fmtDate(d?.date)}</p><p>Date d'échéance : ${fmtDate(d?.dateEcheance)}</p></div></div>
       <div class="info-row"><div class="info-box"><strong>Émetteur :</strong><br>FTRANSPORT<br>86 route de genas<br>69003 Lyon<br>SIRET : 82346156100016<br>Tél.: 0428296091<br>Email: contact@ftransport.fr</div><div class="info-box"><strong>Adressée à :</strong><br>${clientHTML}${d?.refConvention ? `<br>Réf à rappeler : ${d.refConvention}` : ""}</div></div>
       <h3>Désignation</h3>
@@ -1267,11 +1268,35 @@ export function ComptabilitePage() {
     }
   }, [factures, archivesCpfListe, erreurLectureCpfListe]);
 
+  const factureCible = useMemo(
+    () => factureCibleId
+      ? allFactures.find((f) => f.id === factureCibleId && !facturesMasquees.has(f.id)) ?? null
+      : null,
+    [allFactures, factureCibleId, facturesMasquees],
+  );
+
+  useEffect(() => {
+    setFactureLecture(null);
+    if (!loading && factureCible) setFactureLecture(factureCible);
+  }, [loading, factureCible]);
+
+  const voirToutesLesFactures = () => {
+    setFactureLecture(null);
+    setSearchParams((params) => {
+      const suivants = new URLSearchParams(params);
+      suivants.delete("facture");
+      suivants.set("section", "comptabilite");
+      suivants.set("onglet", "factures");
+      return suivants;
+    }, { replace: true });
+  };
+
   const filteredFactures = useMemo(() => {
     const sansAccents = (t: string) => (t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
     const motsRecherche = sansAccents(search).split(/\s+/).filter(Boolean);
     return allFactures.filter((f) => {
       if (facturesMasquees.has(f.id)) return false;
+      if (factureCibleId) return f.id === factureCibleId;
       const texteFacture = sansAccents([
         ...lignesFactureCommune(f).map(l => l.stagiaire),
         ...(f.rattachements ?? []).map(l => l.nom_apprenant),
@@ -1290,7 +1315,7 @@ export function ComptabilitePage() {
       const matchDoublon = !filterDoublons || doublonsParId.has(f.id);
       return matchSearch && matchStatut && matchFinancement && matchTypeFlux && matchAnnee && matchDoublon;
     });
-  }, [allFactures, facturesMasquees, search, filterStatut, filterFinancement, filterTypeFlux, filterAnnee, apprenantNames, filterDoublons, doublonsParId]);
+  }, [allFactures, facturesMasquees, factureCibleId, search, filterStatut, filterFinancement, filterTypeFlux, filterAnnee, apprenantNames, filterDoublons, doublonsParId]);
 
   // Affichage progressif : la liste complète (2 000+ lignes) figeait l'écran. Recherche, filtres,
   // compteurs, totaux et export portent toujours sur toutes les factures.
@@ -1724,6 +1749,18 @@ export function ComptabilitePage() {
 
         {/* === TOUTES LES FACTURES === */}
         <TabsContent value="factures" className="space-y-4">
+          {factureCibleId && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3">
+              <p className="text-sm">
+                {factureCible
+                  ? <>Facture demandée : <strong>{factureCible.numero}</strong> — affichage de cette seule facture.</>
+                  : "La facture demandée est introuvable ou n’est plus affichée dans la liste active."}
+              </p>
+              <Button variant="outline" onClick={voirToutesLesFactures} className="gap-2">
+                <Receipt className="h-4 w-4" /> Voir toutes les factures
+              </Button>
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative w-full">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -2632,6 +2669,34 @@ export function ComptabilitePage() {
         </TabsContent>
       </Tabs>
 
+
+      {/* Arrivée depuis un montant de la Vue d'ensemble : lecture seule, jamais le formulaire de modification. */}
+      <Dialog open={!!factureLecture} onOpenChange={(open) => { if (!open) setFactureLecture(null); }}>
+        <DialogContent className="max-w-5xl max-h-[90vh] overflow-hidden flex flex-col p-0">
+          <DialogHeader className="px-6 pt-6">
+            <DialogTitle className="flex items-center gap-2">
+              <Eye className="h-5 w-5" />
+              Aperçu de la facture {factureLecture?.numero}
+            </DialogTitle>
+            <DialogDescription className="text-sm text-muted-foreground">Lecture seule — aucune modification ni aucun envoi.</DialogDescription>
+          </DialogHeader>
+          <div className="flex-1 overflow-hidden border-y bg-muted">
+            {factureLecture && (
+              <iframe
+                title={`Aperçu de la facture ${factureLecture.numero}`}
+                srcDoc={generateDraftHTML(
+                  factureLecture._draftRaw ?? factureToDraftShape(factureLecture),
+                  factureLecture.statut !== "brouillon",
+                )}
+                className="w-full h-[65vh] bg-white"
+              />
+            )}
+          </div>
+          <DialogFooter className="px-6 py-4">
+            <Button variant="outline" onClick={() => setFactureLecture(null)}>Fermer</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Aperçu et validation d'un brouillon de facture */}
       <Dialog open={!!draftPreview} onOpenChange={(open) => { if (!open) setDraftPreview(null); }}>

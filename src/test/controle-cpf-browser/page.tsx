@@ -1,8 +1,10 @@
 import React from 'react';
 import {createRoot} from 'react-dom/client';
 import {BrowserRouter} from 'react-router-dom';
+import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {ComptabilitePage} from '@/components/comptabilite/ComptabilitePage';
 import {Toaster} from 'sonner';
 import '@/index.css';
 const root=document.getElementById('root');
-if(root)createRoot(root).render(<BrowserRouter><ComptabilitePage/><Toaster/></BrowserRouter>);
+const queryClient = new QueryClient();
+if(root)createRoot(root).render(<QueryClientProvider client={queryClient}><BrowserRouter><ComptabilitePage/><Toaster/></BrowserRouter></QueryClientProvider>);
