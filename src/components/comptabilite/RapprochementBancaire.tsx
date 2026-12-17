@@ -404,6 +404,10 @@ export function RapprochementBancaire({ comptableToken, transactionCibleId }: { 
       return;
     }
 
+    // Tickets capturés en attente : recherche dans les transactions arrivées depuis (association seulement
+    // si elle est unique et forte). Un échec n'empêche jamais l'affichage du rapprochement.
+    try { await supabase.rpc("capture_justificatifs_relancer"); } catch { /* sans effet sur l'écran */ }
+
     // Mode admin : requêtes Supabase directes
     // Fetch ALL transactions (bypass 1000-row default limit) by paginating
     const fetchAllTxs = async (): Promise<Transaction[]> => {
@@ -1209,6 +1213,14 @@ export function RapprochementBancaire({ comptableToken, transactionCibleId }: { 
           </CardContent>
         </Card>
       </div>
+
+      {!isComptableMode && (
+        <div className="flex justify-end">
+          <Button asChild variant="outline" size="sm">
+            <a href="/justificatifs"><Upload className="h-4 w-4 mr-2" /> Capture mobile des justificatifs</a>
+          </Button>
+        </div>
+      )}
 
       {/* Import zone — uniquement pour les admins */}
       {!isComptableMode && (

@@ -29,6 +29,7 @@ import Booking from "./pages/Booking";
 import ChallengePublic from "./pages/ChallengePublic";
 import ChallengeLive from "./pages/ChallengeLive";
 import AdminControleQrc from "./pages/AdminControleQrc";
+import CaptureJustificatifs from "./pages/CaptureJustificatifs";
 import SessionDetailPage from "./pages/SessionDetailPage";
 import SessionElearningPage from "./pages/SessionElearningPage";
 import DiagnosticExamensBlancs from "./pages/DiagnosticExamensBlancs";
@@ -178,6 +179,11 @@ function App() {
                   <ErrorBoundary><DiagnosticExamensBlancs /></ErrorBoundary>
                 } />
 
+                <Route path="/justificatifs" element={
+                  <ProtectedRoute>
+                    <ErrorBoundary><CaptureJustificatifs /></ErrorBoundary>
+                  </ProtectedRoute>
+                } />
                 <Route path="/admin/calendrier-devis" element={
                   <ProtectedRoute>
                     <ErrorBoundary><AdminCalendrierDevis /></ErrorBoundary>

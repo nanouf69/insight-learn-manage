@@ -66,7 +66,16 @@ export function refusFichier(fichier: { name: string; type: string; size: number
 }
 
 export async function empreinteSha256(fichier: Blob): Promise<string> {
-  const condensat = await crypto.subtle.digest("SHA-256", await fichier.arrayBuffer());
+  // Les anciens navigateurs de téléphone n'ont pas Blob.arrayBuffer : lecture par FileReader.
+  const octets: ArrayBuffer = typeof fichier.arrayBuffer === "function"
+    ? await fichier.arrayBuffer()
+    : await new Promise((resolve, reject) => {
+        const lecteur = new FileReader();
+        lecteur.onload = () => resolve(lecteur.result as ArrayBuffer);
+        lecteur.onerror = () => reject(new Error("Fichier illisible."));
+        lecteur.readAsArrayBuffer(fichier);
+      });
+  const condensat = await crypto.subtle.digest("SHA-256", octets);
   return Array.from(new Uint8Array(condensat)).map((o) => o.toString(16).padStart(2, "0")).join("");
 }
 
