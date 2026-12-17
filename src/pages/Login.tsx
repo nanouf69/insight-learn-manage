@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Eye, EyeOff, Loader2, ArrowLeft, KeyRound } from 'lucide-react';
+import { estErreurStockagePlein } from "@/lib/diagnosticStockageLocal";
+import { libererStockagePourConnexion } from "@/lib/recuperationConnexionStockagePlein";
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -112,11 +114,32 @@ export default function Login() {
         return;
       }
 
+      // Navigateur plein : la connexion a pu être acceptée sans pouvoir être
+      // enregistrée. Seules les copies locales de réponses de CE compte prouvées
+      // une à une par le serveur sont retirées, puis un seul nouvel essai.
+      const stockagePlein = estErreurStockagePlein(error);
+      if (stockagePlein) {
+        try {
+          const recuperation = await libererStockagePourConnexion({ email: email.trim(), password });
+          if ((recuperation.compactage?.supprimes ?? 0) > 0) {
+            const { data: second, error: secondeErreur } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+            if (!secondeErreur && second.user?.id) {
+              saisieMemoire.password = '';
+              redirectAfterLogin();
+              return;
+            }
+          }
+        } catch { /* message ci-dessous */ }
+      }
+
       setLoading(false);
       toast({
-        title: 'Erreur de connexion',
-        description: getErrorMessage(error, 'Email ou mot de passe incorrect'),
+        title: stockagePlein ? 'Connexion impossible sur ce navigateur' : 'Erreur de connexion',
+        description: stockagePlein
+          ? "Vos identifiants sont corrects, mais ce navigateur n'a plus de place pour enregistrer la connexion. Ouvrez une fenêtre de navigation privée ou un autre navigateur, puis reconnectez-vous. N'effacez pas les données de ce navigateur."
+          : getErrorMessage(error, 'Email ou mot de passe incorrect'),
         variant: 'destructive',
+        duration: stockagePlein ? 60000 : undefined,
       });
     }
   };
