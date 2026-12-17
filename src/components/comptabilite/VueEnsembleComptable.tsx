@@ -31,13 +31,14 @@ const PAS_JOURNAL = 100;
 const LIBELLE_TYPE: Record<TypeJournal, string> = { corbeille: "Mise à la corbeille", remise: "Remise", modification: "Modification" };
 const ND = <span className="text-muted-foreground italic">non disponible</span>;
 
-function CellulesCumul({ c, gras, titre, onDetail }: { c: Cumul; gras?: boolean; titre: string; onDetail: (base: "ht" | "ttc", montant: number) => void }) {
-  const cls = `text-right tabular-nums whitespace-nowrap ${gras ? "font-semibold" : ""}`;
+function CellulesCumul({ c, gras, titre, onDetail, totalGeneral = false }: { c: Cumul; gras?: boolean; titre: string; onDetail: (base: "ht" | "ttc", montant: number) => void; totalGeneral?: boolean }) {
+  const cls = `text-right tabular-nums whitespace-nowrap ${gras ? "font-semibold" : ""} ${totalGeneral ? "border-l border-destructive/20 bg-destructive/5" : ""}`;
+  const classeMontant = totalGeneral ? "font-bold text-destructive hover:text-destructive" : "";
   return (
     <>
-      <TableCell className={cls}><MontantCliquable montant={c.ht} titre={`${titre} HT`} onClick={() => onDetail("ht", c.ht)} /></TableCell>
-      <TableCell className={cls}><MontantCliquable montant={c.ttc} titre={`${titre} TTC`} onClick={() => onDetail("ttc", c.ttc)} /></TableCell>
-      <TableCell className={`${cls} text-muted-foreground`}>{c.nb}</TableCell>
+      <TableCell className={cls}><MontantCliquable className={classeMontant} montant={c.ht} titre={`${titre} HT`} onClick={() => onDetail("ht", c.ht)} /></TableCell>
+      <TableCell className={cls}><MontantCliquable className={classeMontant} montant={c.ttc} titre={`${titre} TTC`} onClick={() => onDetail("ttc", c.ttc)} /></TableCell>
+      <TableCell className={`${cls} ${totalGeneral ? "font-semibold text-destructive" : "text-muted-foreground"}`}>{c.nb}</TableCell>
     </>
   );
 }
@@ -113,11 +114,11 @@ export default function VueEnsembleComptable() {
   );
   const LIBELLE_COLONNE = (c: ColonneMontant) =>
     c === "cpf" ? "CPF" : c === "horsCpf" ? "Total Hors CPF" : c === "total" ? "Total général" : LIBELLES_HORS_CPF[c];
-  const cumul = (annee: number | null, colonne: ColonneMontant, c: Cumul, gras?: boolean) => {
+  const cumul = (annee: number | null, colonne: ColonneMontant, c: Cumul, gras?: boolean, totalGeneral = false) => {
     const titre = `CA facturé ${annee ?? "toutes années"} — ${LIBELLE_COLONNE(colonne)}`;
     return (
       <CellulesCumul
-        key={colonne} c={c} gras={gras} titre={titre}
+        key={colonne} c={c} gras={gras} titre={titre} totalGeneral={totalGeneral}
         onDetail={(base, montant) => ouvrir(() => compositionFacture(calc.sources, annee, colonne, base, `${titre} (${base.toUpperCase()})`), montant)}
       />
     );
@@ -148,42 +149,47 @@ export default function VueEnsembleComptable() {
           </CardDescription>
         </CardHeader>
         <CardContent className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead rowSpan={2}>Année</TableHead>
-                <TableHead colSpan={3} className="text-center border-l">CPF</TableHead>
-                {CATEGORIES_HORS_CPF.map(c => <TableHead key={c} colSpan={3} className="text-center border-l">{LIBELLES_HORS_CPF[c]}</TableHead>)}
-                <TableHead colSpan={3} className="text-center border-l">Total Hors CPF</TableHead>
-                <TableHead colSpan={3} className="text-center border-l">Total général</TableHead>
-              </TableRow>
-              <TableRow>
-                {Array.from({ length: 8 }, (_, i) => i).flatMap(i => [
-                  <TableHead key={`ht${i}`} className="text-right border-l">HT</TableHead>,
-                  <TableHead key={`ttc${i}`} className="text-right">TTC</TableHead>,
-                  <TableHead key={`nb${i}`} className="text-right">Factures</TableHead>,
-                ])}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {calc.facture.map(l => (
-                <TableRow key={l.annee}>
-                  <TableCell className="font-semibold">{l.annee}</TableCell>
-                  {cumul(l.annee, "cpf", l.cpf)}
-                  {CATEGORIES_HORS_CPF.map(c => cumul(l.annee, c, l.horsCpfCategories[c]))}
-                  {cumul(l.annee, "horsCpf", l.horsCpf, true)}{cumul(l.annee, "total", l.total, true)}
+          <div className="overflow-hidden rounded-xl border bg-background shadow-sm">
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead rowSpan={2} className="bg-muted/50 font-semibold text-foreground">Année</TableHead>
+                  <TableHead colSpan={3} className="border-l bg-muted/50 text-center font-semibold text-foreground">CPF</TableHead>
+                  {CATEGORIES_HORS_CPF.map(c => <TableHead key={c} colSpan={3} className="border-l bg-muted/50 text-center font-semibold text-foreground">{LIBELLES_HORS_CPF[c]}</TableHead>)}
+                  <TableHead colSpan={3} className="border-l bg-muted/50 text-center font-semibold text-foreground">Total Hors CPF</TableHead>
+                  <TableHead colSpan={3} className="border-x border-destructive/20 bg-destructive/10 text-center font-bold text-destructive">Total général</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-            <TableFooter>
-              <TableRow>
-                <TableCell className="font-semibold">Total</TableCell>
-                {cumul(null, "cpf", totalFacture.cpf, true)}
-                {CATEGORIES_HORS_CPF.map(c => cumul(null, c, totalFacture.horsCpfCategories[c], true))}
-                {cumul(null, "horsCpf", totalFacture.horsCpf, true)}{cumul(null, "total", totalFacture.total, true)}
-              </TableRow>
-            </TableFooter>
-          </Table>
+                <TableRow className="hover:bg-transparent">
+                  {Array.from({ length: 8 }, (_, i) => i).flatMap(i => {
+                    const classeGroupe = i === 7 ? "border-destructive/20 bg-destructive/10 font-semibold text-destructive" : "bg-muted/30";
+                    return [
+                      <TableHead key={`ht${i}`} className={`border-l text-right ${classeGroupe}`}>HT</TableHead>,
+                      <TableHead key={`ttc${i}`} className={`text-right ${classeGroupe}`}>TTC</TableHead>,
+                      <TableHead key={`nb${i}`} className={`text-right ${classeGroupe}`}>Factures</TableHead>,
+                    ];
+                  })}
+                </TableRow>
+              </TableHeader>
+              <TableBody className="[&>tr:nth-child(even)]:bg-muted/20">
+                {calc.facture.map(l => (
+                  <TableRow key={l.annee}>
+                    <TableCell className="font-semibold">{l.annee}</TableCell>
+                    {cumul(l.annee, "cpf", l.cpf)}
+                    {CATEGORIES_HORS_CPF.map(c => cumul(l.annee, c, l.horsCpfCategories[c]))}
+                    {cumul(l.annee, "horsCpf", l.horsCpf, true)}{cumul(l.annee, "total", l.total, true, true)}
+                  </TableRow>
+                ))}
+              </TableBody>
+              <TableFooter className="border-t-2 bg-muted/70">
+                <TableRow className="hover:bg-transparent">
+                  <TableCell className="font-bold">Total toutes années</TableCell>
+                  {cumul(null, "cpf", totalFacture.cpf, true)}
+                  {CATEGORIES_HORS_CPF.map(c => cumul(null, c, totalFacture.horsCpfCategories[c], true))}
+                  {cumul(null, "horsCpf", totalFacture.horsCpf, true)}{cumul(null, "total", totalFacture.total, true, true)}
+                </TableRow>
+              </TableFooter>
+            </Table>
+          </div>
           <AideMontants />
         </CardContent>
       </Card>
