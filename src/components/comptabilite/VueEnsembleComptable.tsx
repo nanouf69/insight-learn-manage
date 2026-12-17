@@ -31,14 +31,21 @@ const PAS_JOURNAL = 100;
 const LIBELLE_TYPE: Record<TypeJournal, string> = { corbeille: "Mise à la corbeille", remise: "Remise", modification: "Modification" };
 const ND = <span className="text-muted-foreground italic">non disponible</span>;
 
-function CellulesCumul({ c, gras, titre, onDetail, totalGeneral = false }: { c: Cumul; gras?: boolean; titre: string; onDetail: (base: "ht" | "ttc", montant: number) => void; totalGeneral?: boolean }) {
+function CellulesCumul({ c, gras, titre, onDetail, onToutesFactures, totalGeneral = false }: { c: Cumul; gras?: boolean; titre: string; onDetail: (base: "ht" | "ttc", montant: number) => void; onToutesFactures: () => void; totalGeneral?: boolean }) {
   const cls = `text-right tabular-nums whitespace-nowrap ${gras ? "font-semibold" : ""} ${totalGeneral ? "border-l border-destructive/20 bg-destructive/5" : ""}`;
   const classeMontant = totalGeneral ? "font-bold text-destructive hover:text-destructive" : "";
   return (
     <>
       <TableCell className={cls}><MontantCliquable className={classeMontant} montant={c.ht} titre={`${titre} HT`} onClick={() => onDetail("ht", c.ht)} /></TableCell>
       <TableCell className={cls}><MontantCliquable className={classeMontant} montant={c.ttc} titre={`${titre} TTC`} onClick={() => onDetail("ttc", c.ttc)} /></TableCell>
-      <TableCell className={`${cls} ${totalGeneral ? "font-semibold text-destructive" : "text-muted-foreground"}`}>{c.nb}</TableCell>
+      <TableCell className={`${cls} ${totalGeneral ? "font-semibold text-destructive" : "text-muted-foreground"}`}>
+        <button
+          type="button" onClick={onToutesFactures} title="Voir toutes les factures" aria-label={`Voir toutes les factures — ${titre}`}
+          className={`tabular-nums underline decoration-dotted underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm ${totalGeneral ? "hover:text-destructive" : "hover:text-primary"}`}
+        >
+          {c.nb}
+        </button>
+      </TableCell>
     </>
   );
 }
@@ -47,7 +54,7 @@ export default function VueEnsembleComptable() {
   const [params, setParams] = useSearchParams();
   const [limite, setLimite] = useState(PAS_JOURNAL);
   const [ouverture, setOuverture] = useState<OuvertureComposition | null>(null);
-  const ouvrir: OuvrirDetail = (composer, montantClique) => setOuverture({ composition: composer(), montantClique });
+  const ouvrir: OuvrirDetail = (composer, montantClique, toutAfficher = false) => setOuverture({ composition: composer(), montantClique, toutAfficher });
   const q = useQuery({ queryKey: ["tableau-bord-comptable"], queryFn: lireTableauBordComptable, staleTime: 0, refetchOnWindowFocus: true });
 
   const du = params.get("jdu") ?? "";
@@ -120,6 +127,7 @@ export default function VueEnsembleComptable() {
       <CellulesCumul
         key={colonne} c={c} gras={gras} titre={titre} totalGeneral={totalGeneral}
         onDetail={(base, montant) => ouvrir(() => compositionFacture(calc.sources, annee, colonne, base, `${titre} (${base.toUpperCase()})`), montant)}
+        onToutesFactures={() => ouvrir(() => compositionFacture(calc.sources, annee, colonne, "ttc", `${titre} — toutes les factures`), c.ttc, true)}
       />
     );
   };

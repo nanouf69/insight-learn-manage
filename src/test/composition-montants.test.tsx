@@ -205,4 +205,23 @@ describe("Vue d'ensemble : clic sur un montant", () => {
     expect(panneau.textContent).toContain("annoncé par la Caisse des Dépôts le 10/01/2099");
     vi.useRealTimers();
   });
+
+  it("ouvre toutes les factures depuis leur nombre, sans s'arrêter aux 200 premières", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-17T12:00:00Z"), toFake: ["Date"] });
+    const d = donnees();
+    for (let i = 1; i <= 205; i += 1) d.factures.push(f(`fictif-${i}`, `FICTIVE-${i}`, "2026-07-01", "Client fictif", 100));
+    lire.mockResolvedValue({ ...d, importsCdc: d.relevesCdc.map(r => r.lignes) });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter><VueEnsembleComptable /></MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByText("Chiffre d'affaires facturé par année");
+    fireEvent.click(screen.getByRole("button", { name: "Voir toutes les factures — CA facturé 2026 — Total général" }));
+    const panneau = await screen.findByTestId("panneau-composition");
+    expect(panneau.textContent).toContain("Toutes les factures sont affichées.");
+    expect(await within(panneau).findByRole("link", { name: /FICTIVE-205/ })).toBeInTheDocument();
+    expect(within(panneau).queryByRole("button", { name: "Tout afficher" })).toBeNull();
+    vi.useRealTimers();
+  });
 });

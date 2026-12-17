@@ -10,8 +10,8 @@ const euros = (c: number) => new Intl.NumberFormat("fr-FR", { style: "currency",
 const jour = (d: string | null) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "—");
 const PAS = 200;
 
-export interface OuvertureComposition { composition: Composition; montantClique: number }
-export type OuvrirDetail = (composer: () => Composition, montantClique: number) => void;
+export interface OuvertureComposition { composition: Composition; montantClique: number; toutAfficher?: boolean }
+export type OuvrirDetail = (composer: () => Composition, montantClique: number, toutAfficher?: boolean) => void;
 
 /** Montant cliquable : ouvre la liste des factures qui le composent. Sans `onClick`, le montant reste un simple texte. */
 export function MontantCliquable({ montant, titre, onClick, className = "" }: { montant: number; titre: string; onClick?: () => void; className?: string }) {
@@ -29,7 +29,7 @@ export const AideMontants = () => <p className="text-xs text-muted-foreground mt
 
 export default function PanneauComposition({ ouverture, onFermer }: { ouverture: OuvertureComposition | null; onFermer: () => void }) {
   const [limite, setLimite] = useState(PAS);
-  useEffect(() => setLimite(PAS), [ouverture]);
+  useEffect(() => setLimite(ouverture?.toutAfficher ? Number.MAX_SAFE_INTEGER : PAS), [ouverture]);
   const c = ouverture?.composition;
   const egal = !!ouverture && c!.total === ouverture.montantClique;
   const avecReglement = !!c?.lignes.some(l => l.reglement);
@@ -48,7 +48,9 @@ export default function PanneauComposition({ ouverture, onFermer }: { ouverture:
           <>
             <SheetHeader>
               <SheetTitle>{c.titre}</SheetTitle>
-              <SheetDescription>Factures qui composent ce montant. Lecture seule : rien n'est modifié.</SheetDescription>
+              <SheetDescription>
+                {ouverture.toutAfficher ? "Toutes les factures sont affichées." : "Factures qui composent ce montant."} Lecture seule : rien n'est modifié.
+              </SheetDescription>
             </SheetHeader>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
               <div>
