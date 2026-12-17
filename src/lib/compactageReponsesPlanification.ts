@@ -18,7 +18,16 @@ let enCours = false;
 let dernierPassage = 0;
 let minuterie: ReturnType<typeof setTimeout> | null = null;
 
-export async function lancerCompactageReponses(force = false): Promise<ResultatCompactage | null> {
+let passageEnVol: Promise<ResultatCompactage | null> | null = null;
+/** Un seul passage à la fois : un appel pendant un passage en reçoit le résultat. */
+export function lancerCompactageReponses(force = false): Promise<ResultatCompactage | null> {
+  if (passageEnVol) return passageEnVol;
+  const passage = executerCompactage(force).finally(() => { if (passageEnVol === passage) passageEnVol = null; });
+  passageEnVol = passage;
+  return passage;
+}
+
+async function executerCompactage(force: boolean): Promise<ResultatCompactage | null> {
   if (enCours) return null;
   if (!force && Date.now() - dernierPassage < INTERVALLE_MIN_MS) return null;
   if (typeof navigator !== "undefined" && navigator.onLine === false) return null;

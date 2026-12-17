@@ -1,6 +1,8 @@
 // Écran APPRENANT du pilote TEST : branché sur le vrai noyau sécurisé en base.
 // Aucune donnée réelle : seules les tentatives marquées TEST sont accessibles ici.
 import { useCallback, useEffect, useState } from "react";
+import { estErreurStockagePlein } from "@/lib/diagnosticStockageLocal";
+import { reessayerConnexionStockagePlein } from "@/lib/recuperationConnexionStockagePlein";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -79,8 +81,19 @@ export default function PiloteApprenantTest() {
 
   const connexion = async () => {
     setErreur(null);
-    const { error } = await supabase.auth.signInWithPassword({ email, password: motDePasse });
-    if (error) setErreur(error.message);
+    const connecter = async () => {
+      const { error } = await supabase.auth.signInWithPassword({ email, password: motDePasse });
+      if (error) throw error;
+    };
+    try {
+      await connecter();
+    } catch (e) {
+      // Navigateur plein : réserve de connexion, puis copies prouvées par le serveur seulement.
+      if (estErreurStockagePlein(e) && (await reessayerConnexionStockagePlein({ email, password: motDePasse, connecter })).connecte) return;
+      setErreur(estErreurStockagePlein(e)
+        ? "Ce navigateur n'a plus de place pour enregistrer la connexion. Ouvrez une fenêtre de navigation privée, sans effacer les données de ce navigateur."
+        : e instanceof Error ? e.message : "Connexion impossible");
+    }
   };
 
   const sauver = async (questionId: string) => {

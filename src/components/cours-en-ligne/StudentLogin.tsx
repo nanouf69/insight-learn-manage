@@ -7,7 +7,7 @@ import { GraduationCap, LogIn, Loader2, KeyRound, ArrowLeft, Eye, EyeOff } from 
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { estErreurStockagePlein, resumerStockageNavigateur } from "@/lib/diagnosticStockageLocal";
-import { libererStockagePourConnexion } from "@/lib/recuperationConnexionStockagePlein";
+import { reessayerConnexionStockagePlein } from "@/lib/recuperationConnexionStockagePlein";
 
 interface StudentLoginProps {
   onLogin: () => void;
@@ -55,25 +55,30 @@ const StudentLogin = ({ onLogin }: StudentLoginProps) => {
       // trace (noms et tailles seulement, aucun contenu, rien n'est supprimé).
       const stockagePlein = estErreurStockagePlein(erreur);
       if (stockagePlein) {
-        // Récupération sans perte : seules les copies locales de réponses que le
-        // serveur prouve une à une pour CE compte sont retirées, puis la
-        // connexion normale est relancée une seule fois.
+        // Récupération sans perte : d'abord la réserve de connexion (aucune donnée),
+        // ensuite seulement les copies locales de réponses que le serveur prouve
+        // une à une pour CE compte ; la connexion normale est alors relancée.
         try {
-          const recuperation = await libererStockagePourConnexion({ email: email.trim(), password });
-          console.info("[StudentLogin] récupération stockage", {
-            identifie: recuperation.identifie,
-            supprimes: recuperation.compactage?.supprimes ?? 0,
-            caracteresLiberes: recuperation.compactage?.caracteresLiberes ?? 0,
-            conserves: recuperation.compactage?.conserves ?? null,
-            interrompu: recuperation.compactage?.interrompu ?? null,
+          const reessai = await reessayerConnexionStockagePlein({
+            email: email.trim(),
+            password,
+            connecter: async () => {
+              const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+              if (error) throw error;
+            },
           });
-          if ((recuperation.compactage?.supprimes ?? 0) > 0) {
-            const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-            if (!error) {
-              saisieMemoire.password = "";
-              onLogin();
-              return;
-            }
+          console.info("[StudentLogin] récupération stockage", {
+            connecte: reessai.connecte,
+            moyen: reessai.moyen,
+            identifie: reessai.recuperation?.identifie ?? null,
+            supprimes: reessai.recuperation?.compactage?.supprimes ?? 0,
+            conserves: reessai.recuperation?.compactage?.conserves ?? null,
+            interrompu: reessai.recuperation?.compactage?.interrompu ?? null,
+          });
+          if (reessai.connecte) {
+            saisieMemoire.password = "";
+            onLogin();
+            return;
           }
         } catch (secondeErreur) {
           console.error("[StudentLogin] récupération impossible", {

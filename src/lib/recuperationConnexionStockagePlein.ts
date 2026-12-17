@@ -6,6 +6,8 @@
  * la session temporaire est refermée. L'appelant relance alors la connexion
  * normale. Aucun vidage global, aucun mail, aucune écriture serveur.
  */
+import { estErreurStockagePlein } from "@/lib/diagnosticStockageLocal";
+import { libererReserveConnexion } from "@/lib/reserveConnexion";
 import { compacterCopiesConfirmees, lecteurServeurRest, type ResultatCompactage, type StockageCompactable } from "@/lib/compactageReponsesLocales";
 
 export interface ResultatRecuperation {
@@ -73,4 +75,36 @@ export async function libererStockagePourConnexion(options: {
       } catch { /* sans effet sur les données */ }
     }
   }
+}
+
+export interface ResultatReessai {
+  connecte: boolean;
+  /** Ce qui a rendu la place : la réserve (aucune donnée) ou des copies prouvées par le serveur. */
+  moyen: "reserve" | "copies_prouvees" | null;
+  recuperation: ResultatRecuperation | null;
+}
+
+/**
+ * Connexion refusée par un stockage plein : d'abord la réserve de connexion
+ * (aucune donnée retirée), ensuite seulement les copies de réponses prouvées
+ * une à une par le serveur. `connecter` relance la connexion normale et doit
+ * lever une erreur si elle échoue ; au plus deux nouveaux essais.
+ */
+export async function reessayerConnexionStockagePlein(options: {
+  email: string;
+  password: string;
+  connecter: () => Promise<void>;
+  liberer?: typeof libererStockagePourConnexion;
+  libererReserve?: () => boolean;
+}): Promise<ResultatReessai> {
+  if ((options.libererReserve ?? libererReserveConnexion)()) {
+    try { await options.connecter(); return { connecte: true, moyen: "reserve", recuperation: null }; }
+    catch (erreur) { if (!estErreurStockagePlein(erreur)) return { connecte: false, moyen: null, recuperation: null }; }
+  }
+  const recuperation = await (options.liberer ?? libererStockagePourConnexion)({ email: options.email, password: options.password });
+  if ((recuperation.compactage?.supprimes ?? 0) > 0) {
+    try { await options.connecter(); return { connecte: true, moyen: "copies_prouvees", recuperation }; }
+    catch { /* message de l'appelant */ }
+  }
+  return { connecte: false, moyen: null, recuperation };
 }

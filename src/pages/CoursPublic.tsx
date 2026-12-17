@@ -77,6 +77,7 @@ import { useSessionKeepAlive } from "@/hooks/useSessionKeepAlive";
 import { PresenceCheckModal } from "@/components/cours-en-ligne/PresenceCheckModal";
 import { IdentityConfirmModal } from "@/components/cours-en-ligne/IdentityConfirmModal";
 import { ApprenantChatWidget } from "@/components/chat/ApprenantChatWidget";
+import { AlerteStockageNavigateur } from "@/components/cours-en-ligne/AlerteStockageNavigateur";
 import { EmargementFCModal, isFormationContinue } from "@/components/cours-en-ligne/EmargementFCModal";
 import { SignaturesManquantesDialog, useCreneauxEmargement } from "@/components/cours-en-ligne/SignaturesManquantes";
 import { isPresentielType, getExpectedEmargements, type CreneauKey } from "@/lib/agendaSlots";
@@ -3003,6 +3004,7 @@ const CoursPublic = ({ embedded, apprenantOverride }: CoursPublicProps) => {
       )}
 
       {/* Chat: ask a question to the centre */}
+      {!embedded && <AlerteStockageNavigateur />}
       {!embedded && apprenant?.id && (
         <ApprenantChatWidget apprenantId={apprenant.id} apprenantNom={`${apprenant.prenom || ""} ${apprenant.nom || ""}`.trim()} />
       )}

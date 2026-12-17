@@ -4,6 +4,8 @@ import App from "./App.tsx";
 import "./index.css";
 import { installErrorMonitoring } from "@/lib/monitoring/errorLogger";
 import { installAnswerPersistence, setAnswerSaveAuthToken } from "@/lib/answerPersistence";
+import { preparerPlaceConnexion } from "@/lib/reserveConnexion";
+import { installerSurveillanceQuota } from "@/lib/surveillanceQuotaInstallation";
 import { installerCompactageReponses } from "@/lib/compactageReponsesPlanification";
 import { initQuizResultPersistence } from "@/lib/quizResultPersistence";
 import { supabase } from "@/integrations/supabase/client";
@@ -13,6 +15,8 @@ import { installChunkVersionGuard } from "@/lib/chunkVersionGuard";
 import { installDeployedVersionWatch } from "@/lib/deployedVersionWatch";
 import { CanonicalOriginNotice } from "@/components/CanonicalOriginNotice";
 
+// Avant toute connexion : place garantie pour enregistrer une session (réserve sans donnée).
+preparerPlaceConnexion();
 installErrorMonitoring();
 // Ancien onglet après mise en ligne : notification + rechargement manuel sûr.
 installChunkVersionGuard();
@@ -23,6 +27,8 @@ installDeployedVersionWatch();
 installAnswerPersistence();
 // Copies locales déjà prouvées sur le serveur : retirées une à une, jamais de vidage global.
 installerCompactageReponses();
+// Mesure du stockage, alerte avant saturation, réserve de connexion entretenue.
+installerSurveillanceQuota();
 installModulePagesPersistence();
 // Persistance fiable des notes de matière (renvoi automatique jusqu'à confirmation).
 initQuizResultPersistence();

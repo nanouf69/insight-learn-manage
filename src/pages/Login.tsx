@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Eye, EyeOff, Loader2, ArrowLeft, KeyRound } from 'lucide-react';
 import { estErreurStockagePlein } from "@/lib/diagnosticStockageLocal";
-import { libererStockagePourConnexion } from "@/lib/recuperationConnexionStockagePlein";
+import { reessayerConnexionStockagePlein } from "@/lib/recuperationConnexionStockagePlein";
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -120,14 +120,19 @@ export default function Login() {
       const stockagePlein = estErreurStockagePlein(error);
       if (stockagePlein) {
         try {
-          const recuperation = await libererStockagePourConnexion({ email: email.trim(), password });
-          if ((recuperation.compactage?.supprimes ?? 0) > 0) {
-            const { data: second, error: secondeErreur } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-            if (!secondeErreur && second.user?.id) {
-              saisieMemoire.password = '';
-              redirectAfterLogin();
-              return;
-            }
+          const reessai = await reessayerConnexionStockagePlein({
+            email: email.trim(),
+            password,
+            connecter: async () => {
+              const { data: second, error: secondeErreur } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+              if (secondeErreur) throw secondeErreur;
+              if (!second.user?.id) throw new Error('Session utilisateur introuvable');
+            },
+          });
+          if (reessai.connecte) {
+            saisieMemoire.password = '';
+            redirectAfterLogin();
+            return;
           }
         } catch { /* message ci-dessous */ }
       }
