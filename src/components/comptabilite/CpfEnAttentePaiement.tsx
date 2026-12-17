@@ -8,7 +8,6 @@ import { prochainsVersementsCpf, type AvanceCpf, type FactureCpfAttente, type Sy
 
 const euros = (c: number) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(c / 100);
 const jour = (d: string | null) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "—");
-const STATUT_CRM: Record<string, string> = { en_attente: "en attente", payee: "payée" };
 const resume = (t: Total, mot = "facture") => `${t.nb} ${mot}${t.nb > 1 ? "s" : ""} — ${euros(t.montant)}`;
 
 function TableFactures({ titre, lignes, total, vide, onDetail }: { titre: string; lignes: FactureCpfAttente[]; total: Total; vide: string; onDetail?: OuvrirDetail }) {
@@ -33,7 +32,6 @@ function TableFactures({ titre, lignes, total, vide, onDetail }: { titre: string
                   <TableCell className="text-right tabular-nums whitespace-nowrap">{euros(l.montant)}</TableCell>
                   <TableCell>
                     <Badge variant="secondary" className="font-normal">{l.statut}</Badge>
-                    {l.statutCrm && <div className="text-xs text-muted-foreground mt-1">CRM : {STATUT_CRM[l.statutCrm] ?? l.statutCrm}</div>}
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
                     {l.datePrevue ? jour(l.datePrevue) : <span className="text-muted-foreground">non connue</span>}
