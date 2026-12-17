@@ -2,7 +2,7 @@ import { AlertTriangle } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import type { AvanceCpf, FactureCpfAttente, SyntheseCpfAttente, Total } from "@/lib/comptabilite/cpfEnAttentePaiement";
+import { prochainsVersementsCpf, type AvanceCpf, type FactureCpfAttente, type SyntheseCpfAttente, type Total } from "@/lib/comptabilite/cpfEnAttentePaiement";
 
 const euros = (c: number) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(c / 100);
 const jour = (d: string | null) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "—");
@@ -89,6 +89,7 @@ function TableAvances({ titre, lignes, total, vide }: { titre: string; lignes: A
 
 export default function CpfEnAttentePaiement({ s }: { s: SyntheseCpfAttente }) {
   const t = s.totaux;
+  const prochains = prochainsVersementsCpf(s);
   return (
     <Card data-testid="cpf-en-attente">
       <CardHeader>
@@ -101,6 +102,69 @@ export default function CpfEnAttentePaiement({ s }: { s: SyntheseCpfAttente }) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
+        <section className="rounded-xl border bg-muted/20 p-4 space-y-4" aria-labelledby="titre-prochains-versements" data-testid="prochains-versements-cpf">
+          <div>
+            <h3 id="titre-prochains-versements" className="text-base font-semibold">Prochains versements CPF</h3>
+            <p className="text-sm text-muted-foreground">
+              À partir du {jour(prochains.aujourdhui)}, par ordre chronologique. Dates annoncées par la CDC, ou estimées à émission + 30 jours pour les factures absentes du relevé.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="rounded-lg border bg-background p-3" data-testid="total-30-jours">
+              <p className="text-sm text-muted-foreground">Total des 30 prochains jours</p>
+              <p className="text-xl font-bold tabular-nums">{euros(prochains.total30Jours.montant)}</p>
+              <p className="text-xs text-muted-foreground">
+                {prochains.total30Jours.nb} ligne{prochains.total30Jours.nb > 1 ? "s" : ""} — du {jour(prochains.aujourdhui)} au {jour(prochains.fin30Jours)} inclus
+              </p>
+            </div>
+            <div className="rounded-lg border bg-background p-3" data-testid="total-general-versements">
+              <p className="text-sm text-muted-foreground">Total général des versements à venir</p>
+              <p className="text-xl font-bold tabular-nums">{euros(prochains.totalGeneral.montant)}</p>
+              <p className="text-xs text-muted-foreground">{prochains.totalGeneral.nb} ligne{prochains.totalGeneral.nb > 1 ? "s" : ""} datée{prochains.totalGeneral.nb > 1 ? "s" : ""}</p>
+            </div>
+          </div>
+          {(prochains.sansDate.nb > 0 || prochains.datesPassees.nb > 0) && (
+            <div className="text-xs text-muted-foreground space-y-1">
+              {prochains.sansDate.nb > 0 && <p>{prochains.sansDate.nb} ligne{prochains.sansDate.nb > 1 ? "s" : ""} en attente sans date exploitable ({euros(prochains.sansDate.montant)}) : non planifiée{prochains.sansDate.nb > 1 ? "s" : ""}.</p>}
+              {prochains.datesPassees.nb > 0 && <p>{prochains.datesPassees.nb} ligne{prochains.datesPassees.nb > 1 ? "s" : ""} avec une date antérieure à aujourd'hui ({euros(prochains.datesPassees.montant)}) : non affichée{prochains.datesPassees.nb > 1 ? "s" : ""} comme prochain{prochains.datesPassees.nb > 1 ? "s" : ""} versement{prochains.datesPassees.nb > 1 ? "s" : ""}.</p>}
+            </div>
+          )}
+          {prochains.groupes.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Aucun versement daté à partir d'aujourd'hui.</p>
+          ) : (
+            <div className="space-y-3">
+              {prochains.groupes.map(g => (
+                <div key={g.date} className="rounded-lg border bg-background p-3 space-y-3" data-testid={`versements-${g.date}`}>
+                  <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] gap-2 sm:gap-4 sm:items-center">
+                    <time dateTime={g.date} className="font-semibold">{jour(g.date)}</time>
+                    <p className="text-sm text-muted-foreground">
+                      {g.nbFactures} facture{g.nbFactures > 1 ? "s" : ""} · {g.nbAvances} avance{g.nbAvances > 1 ? "s" : ""}
+                    </p>
+                    <p className="font-semibold tabular-nums sm:text-right">{euros(g.montant)}</p>
+                  </div>
+                  <details>
+                    <summary className="cursor-pointer text-sm font-medium">Détail (n° + apprenant)</summary>
+                    <ul className="mt-3 divide-y rounded-md border">
+                      {g.versements.map((v, index) => (
+                        <li key={`${v.cle}-${index}`} className="p-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+                          <div className="min-w-0 flex-1">
+                            <span className="font-medium">{v.numero}</span>
+                            <span className="text-muted-foreground"> — {v.apprenant}</span>
+                            <span className="block text-xs text-muted-foreground">{v.nature === "facture" ? "Facture" : "Avance"}</span>
+                          </div>
+                          <Badge variant={v.source === "annoncee_cdc" ? "secondary" : "outline"} className="w-fit font-normal">
+                            {v.source === "annoncee_cdc" ? "annoncée par la CDC" : "estimation"}
+                          </Badge>
+                          <span className="tabular-nums whitespace-nowrap sm:text-right">{euros(v.montant)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
         {s.rejeteesActives.length > 0 && (
           <div className="rounded-lg border border-destructive/50 bg-destructive/5 p-3 text-sm space-y-1" data-testid="alerte-rejetees">
             <p className="font-semibold flex items-center gap-2 text-destructive"><AlertTriangle className="h-4 w-4" /> {s.rejeteesActives.length} facture{s.rejeteesActives.length > 1 ? "s" : ""} « Rejeté » dans le relevé, encore active{s.rejeteesActives.length > 1 ? "s" : ""} dans le CRM</p>

@@ -137,3 +137,93 @@ export function cpfEnAttentePaiement(p: {
     totaux: { ...t, general: { nb: t.enAttenteReleve.nb + t.pasEncoreReleve.nb + t.avancesEnAttente.nb, montant: t.enAttenteReleve.montant + t.pasEncoreReleve.montant + t.avancesEnAttente.montant } },
   };
 }
+
+export type SourceDateVersement = "annoncee_cdc" | "estimation";
+export interface VersementCpfPrevu {
+  cle: string; nature: "facture" | "avance"; numero: string; apprenant: string; montant: number;
+  date: string; source: SourceDateVersement;
+}
+export interface GroupeVersementCpf {
+  date: string; nbFactures: number; nbAvances: number; montant: number; versements: VersementCpfPrevu[];
+}
+export interface SyntheseProchainsVersements {
+  aujourdhui: string;
+  /** Dernier jour inclus dans le total des 30 prochains jours. */
+  fin30Jours: string;
+  groupes: GroupeVersementCpf[];
+  total30Jours: Total;
+  totalGeneral: Total;
+  /** En attente sans DATE_REGLEMENT ou sans date d'émission exploitable. */
+  sansDate: Total;
+  /** Date annoncée ou estimée antérieure à aujourd'hui : jamais présentée comme un prochain versement. */
+  datesPassees: Total;
+}
+
+const ajouterJours = (date: string, jours: number): string | null => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const d = new Date(`${date}T12:00:00.000Z`);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== date) return null;
+  d.setUTCDate(d.getUTCDate() + jours);
+  return d.toISOString().slice(0, 10);
+};
+
+export const dateJourParis = (maintenant = new Date()): string => {
+  const parties = new Intl.DateTimeFormat("fr-FR", {
+    timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(maintenant);
+  const valeur = (type: Intl.DateTimeFormatPartTypes) => parties.find(p => p.type === type)?.value ?? "";
+  return `${valeur("year")}-${valeur("month")}-${valeur("day")}`;
+};
+
+/**
+ * Projection d'affichage des seules lignes déjà retenues comme non payées.
+ * Une date absente n'est jamais inventée ; une estimation passée n'est jamais déplacée à aujourd'hui.
+ */
+export function prochainsVersementsCpf(s: SyntheseCpfAttente, aujourdhui = dateJourParis()): SyntheseProchainsVersements {
+  const futurs: VersementCpfPrevu[] = [];
+  const sansDate: VersementCpfPrevu[] = [];
+  const datesPassees: VersementCpfPrevu[] = [];
+  const ajouter = (v: VersementCpfPrevu | null) => {
+    if (!v) return;
+    if (v.date < aujourdhui) datesPassees.push(v);
+    else futurs.push(v);
+  };
+  const sansDatePrevue = (v: Omit<VersementCpfPrevu, "date" | "source">) => {
+    sansDate.push({ ...v, date: "", source: "annoncee_cdc" });
+  };
+
+  for (const f of s.enAttenteReleve) {
+    const base = { cle: `facture:${f.id}`, nature: "facture" as const, numero: f.numero, apprenant: f.apprenant, montant: f.montant };
+    if (f.datePrevue) ajouter({ ...base, date: f.datePrevue, source: "annoncee_cdc" });
+    else sansDatePrevue(base);
+  }
+  for (const a of s.avancesEnAttente) {
+    const base = { cle: `avance:${a.dossier}|${a.numero}|${a.dateEmission}`, nature: "avance" as const, numero: a.numero, apprenant: a.eleve, montant: a.montant };
+    if (a.datePrevue) ajouter({ ...base, date: a.datePrevue, source: "annoncee_cdc" });
+    else sansDatePrevue(base);
+  }
+  for (const f of s.pasEncoreReleve) {
+    const base = { cle: `facture:${f.id}`, nature: "facture" as const, numero: f.numero, apprenant: f.apprenant, montant: f.montant };
+    const estimation = f.dateEmission ? ajouterJours(f.dateEmission, 30) : null;
+    if (estimation) ajouter({ ...base, date: estimation, source: "estimation" });
+    else sansDatePrevue(base);
+  }
+
+  const parDate = new Map<string, VersementCpfPrevu[]>();
+  for (const v of futurs) parDate.set(v.date, [...(parDate.get(v.date) ?? []), v]);
+  const groupes = [...parDate.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, versements]) => ({
+    date,
+    nbFactures: versements.filter(v => v.nature === "facture").length,
+    nbAvances: versements.filter(v => v.nature === "avance").length,
+    montant: versements.reduce((t, v) => t + v.montant, 0),
+    versements: [...versements].sort((a, b) => a.nature.localeCompare(b.nature) || a.numero.localeCompare(b.numero) || a.cle.localeCompare(b.cle)),
+  }));
+  // Les 30 jours calendaires incluent aujourd'hui et s'arrêtent à J+29 inclus.
+  const fin30Jours = ajouterJours(aujourdhui, 29) ?? aujourdhui;
+  const dans30Jours = futurs.filter(v => v.date <= fin30Jours);
+  return {
+    aujourdhui, fin30Jours, groupes,
+    total30Jours: total(dans30Jours), totalGeneral: total(futurs),
+    sansDate: total(sansDate), datesPassees: total(datesPassees),
+  };
+}
