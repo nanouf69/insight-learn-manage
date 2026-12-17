@@ -7,6 +7,7 @@ import { GraduationCap, LogIn, Loader2, KeyRound, ArrowLeft, Eye, EyeOff } from 
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { estErreurStockagePlein, resumerStockageNavigateur } from "@/lib/diagnosticStockageLocal";
+import { libererStockagePourConnexion } from "@/lib/recuperationConnexionStockagePlein";
 
 interface StudentLoginProps {
   onLogin: () => void;
@@ -53,6 +54,34 @@ const StudentLogin = ({ onLogin }: StudentLoginProps) => {
       // pu l'enregistrer (stockage plein) : le dire clairement et en garder une
       // trace (noms et tailles seulement, aucun contenu, rien n'est supprimé).
       const stockagePlein = estErreurStockagePlein(erreur);
+      if (stockagePlein) {
+        // Récupération sans perte : seules les copies locales de réponses que le
+        // serveur prouve une à une pour CE compte sont retirées, puis la
+        // connexion normale est relancée une seule fois.
+        try {
+          const recuperation = await libererStockagePourConnexion({ email: email.trim(), password });
+          console.info("[StudentLogin] récupération stockage", {
+            identifie: recuperation.identifie,
+            supprimes: recuperation.compactage?.supprimes ?? 0,
+            caracteresLiberes: recuperation.compactage?.caracteresLiberes ?? 0,
+            conserves: recuperation.compactage?.conserves ?? null,
+            interrompu: recuperation.compactage?.interrompu ?? null,
+          });
+          if ((recuperation.compactage?.supprimes ?? 0) > 0) {
+            const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+            if (!error) {
+              saisieMemoire.password = "";
+              onLogin();
+              return;
+            }
+          }
+        } catch (secondeErreur) {
+          console.error("[StudentLogin] récupération impossible", {
+            nom: (secondeErreur as { name?: string } | null)?.name ?? null,
+            stockagePlein: estErreurStockagePlein(secondeErreur),
+          });
+        }
+      }
       console.error("[StudentLogin] connexion non enregistrée sur l'appareil", {
         nom: (erreur as { name?: string } | null)?.name ?? null,
         message: erreur instanceof Error ? erreur.message : String(erreur),

@@ -4,6 +4,7 @@ import App from "./App.tsx";
 import "./index.css";
 import { installErrorMonitoring } from "@/lib/monitoring/errorLogger";
 import { installAnswerPersistence, setAnswerSaveAuthToken } from "@/lib/answerPersistence";
+import { installerCompactageReponses } from "@/lib/compactageReponsesPlanification";
 import { initQuizResultPersistence } from "@/lib/quizResultPersistence";
 import { supabase } from "@/integrations/supabase/client";
 import { installDomPatch } from "@/lib/domPatch";
@@ -20,6 +21,8 @@ installDeployedVersionWatch();
 
 // Persistance fiable des réponses apprenants (file durable + renvoi automatique).
 installAnswerPersistence();
+// Copies locales déjà prouvées sur le serveur : retirées une à une, jamais de vidage global.
+installerCompactageReponses();
 installModulePagesPersistence();
 // Persistance fiable des notes de matière (renvoi automatique jusqu'à confirmation).
 initQuizResultPersistence();

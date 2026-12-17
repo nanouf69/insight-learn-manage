@@ -317,6 +317,37 @@ const emitSaturation = (pending: number) => {
   });
 };
 
+/**
+ * Contexte du compactage sûr (compactageReponsesLocales) : uniquement pour un
+ * vrai compte élève identifié, jamais en aperçu ni avec un jeton refusé.
+ * Les contrôles « encore suivi » lisent la file au moment de l'appel.
+ */
+export function contexteCompactageReponses(): {
+  jeton: string; userId: string; apprenantId: string;
+  estActif: (id: string) => boolean;
+  exerciceActif: (apprenantId: string, exerciceId: string) => boolean;
+} | null {
+  if (!canSynchronizeAnswers() || !authToken || authToken === rejectedAuthToken || !authUserId || !sessionApprenantId) return null;
+  if (!jetonAppartientA(authToken, authUserId)) return null;
+  return {
+    jeton: authToken,
+    userId: authUserId,
+    apprenantId: sessionApprenantId,
+    estActif: (id) => id === envoiEnCoursId || readQueue().some((item) => item.id === id),
+    exerciceActif: (apprenantId, exerciceId) =>
+      readQueue().some((item) => item.payload.apprenant_id === apprenantId && item.payload.exercice_id === exerciceId),
+  };
+}
+
+/** Le compte et le dossier du compactage en cours sont-ils toujours ceux de la session ? */
+export const compactageToujoursValide = (userId: string, apprenantId: string): boolean =>
+  canSynchronizeAnswers() && authUserId === userId && sessionApprenantId === apprenantId;
+
+/** Après libération de place : la file gardée en mémoire est réécrite durablement. */
+export function repersisterFileApresLiberation(): void {
+  if (memoryQueue) writeQueue(memoryQueue);
+}
+
 /** Alerte visible quand le stockage local sature (aucune réponse supprimée). */
 export const onAnswerStorageSaturation = (
   listener: (saturated: boolean, pending: number) => void,
