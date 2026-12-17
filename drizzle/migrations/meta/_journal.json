@@ -2612,6 +2612,13 @@
       "when": 1797524589641,
       "tag": "0372_capture_justificatifs_categorie_et_imports",
       "breakpoints": true
+    },
+    {
+      "idx": 373,
+      "version": "7",
+      "when": 1797532991706,
+      "tag": "0373_acces_supports_cours_garde_inscrits",
+      "breakpoints": true
     }
   ]
 }
