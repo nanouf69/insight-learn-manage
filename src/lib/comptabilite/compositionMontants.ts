@@ -1,0 +1,161 @@
+/**
+ * Vue d'ensemble : liste des factures (et règlements) qui composent un montant affiché.
+ * Calcul pur, en centimes entiers, lecture seule : même périmètre que la cellule cliquée, rien n'est écrit.
+ */
+import type { TraceCorbeilleFacture } from "./corbeilleFactures";
+import type { AvanceCpf, FactureCpfAttente, SyntheseCpfAttente, VersementCpfPrevu } from "./cpfEnAttentePaiement";
+import {
+  classificateurHorsCpf, nomsApprenantsFacture, type CategorieHorsCpf, type ContexteFinanceurs,
+} from "./financeursHorsCpf";
+import {
+  centimes, estFactureCpf, facturesRetenues, PREMIERE_ANNEE_TABLEAU,
+  type FactureTableau, type MouvementEncaisse, type SyntheseEncaisse,
+} from "./tableauBordComptable";
+
+export interface LigneComposition {
+  cle: string;
+  /** Facture du CRM à ouvrir ; null quand la ligne n'est rattachée à aucune facture (avance, virement, remboursement). */
+  factureId: string | null;
+  numero: string;
+  date: string | null;
+  client: string;
+  apprenant: string;
+  montant: number;
+  statut: string;
+  /** Ligne de règlement correspondante (relevé de la Caisse des Dépôts, paiement ou virement). */
+  reglement: string | null;
+}
+export interface Composition {
+  titre: string;
+  lignes: LigneComposition[];
+  total: number;
+  /** Nombre de factures distinctes du CRM. */
+  nbFactures: number;
+  /** Lignes sans facture du CRM (avances, virements, remboursements). */
+  nbSansFacture: number;
+}
+export type ColonneMontant = "cpf" | CategorieHorsCpf | "horsCpf" | "total";
+
+const STATUTS_CRM: Record<string, string> = {
+  en_attente: "en attente", payee: "payée", partiellement_payee: "partiellement payée", en_retard: "en retard", annulee: "annulée", brouillon: "brouillon",
+};
+export const libelleStatutCrm = (s: string | null | undefined) => (s ? `CRM : ${STATUTS_CRM[s] ?? s}` : "—");
+const jour = (d: string | null | undefined) => (d && d.length >= 10 ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "date inconnue");
+const anneeDate = (d: string | null | undefined) => {
+  const a = Number((d ?? "").slice(0, 4));
+  return Number.isInteger(a) && a > 1900 ? a : null;
+};
+const cleNumero = (s: string | null | undefined) => (s ?? "").normalize("NFKC").trim().toUpperCase().replace(/\s+/g, "");
+
+export function composer(titre: string, lignes: LigneComposition[]): Composition {
+  const ids = new Set(lignes.map(l => l.factureId).filter(Boolean));
+  return {
+    titre, lignes, total: lignes.reduce((t, l) => t + l.montant, 0),
+    nbFactures: ids.size, nbSansFacture: lignes.filter(l => !l.factureId).length,
+  };
+}
+/** Numéros des factures de la liste, sans doublon, un par ligne : texte copié par le bouton du panneau. */
+export const numerosComposition = (c: Composition): string =>
+  [...new Set(c.lignes.filter(l => l.factureId).map(l => l.numero).filter(n => n && n !== "—"))].join("\n");
+
+export interface SourcesComposition {
+  factures: FactureTableau[]; traces: TraceCorbeilleFacture[]; contexte?: ContexteFinanceurs; anneeCourante: number;
+}
+const triLignes = (a: LigneComposition, b: LigneComposition) =>
+  (a.date ?? "").localeCompare(b.date ?? "") || a.numero.localeCompare(b.numero) || a.cle.localeCompare(b.cle);
+const dansColonne = (colonne: ColonneMontant, c: "cpf" | CategorieHorsCpf) =>
+  colonne === "total" || colonne === c || (colonne === "horsCpf" && c !== "cpf");
+
+/** Factures qui composent une cellule du CA facturé (année null = ligne Total du tableau). */
+export function compositionFacture(
+  p: SourcesComposition, annee: number | null, colonne: ColonneMontant, base: "ht" | "ttc", titre: string,
+): Composition {
+  const contexte = p.contexte ?? {};
+  const classer = classificateurHorsCpf(contexte);
+  const lignes: LigneComposition[] = [];
+  for (const f of facturesRetenues(p.factures, p.traces)) {
+    const a = anneeDate(f.date_emission);
+    if (a === null || a < PREMIERE_ANNEE_TABLEAU || a > p.anneeCourante || (annee !== null && a !== annee)) continue;
+    if (!dansColonne(colonne, estFactureCpf(f) ? "cpf" : classer(f))) continue;
+    lignes.push({
+      cle: f.id, factureId: f.id, numero: f.numero?.trim() || "—", date: f.date_emission, client: f.client_nom?.trim() || "—",
+      apprenant: nomsApprenantsFacture(f, contexte).join(" · ") || "—",
+      montant: centimes(base === "ht" ? f.montant_ht : f.montant_ttc), statut: libelleStatutCrm(f.statut), reglement: null,
+    });
+  }
+  return composer(titre, lignes.sort(triLignes));
+}
+
+/** Règlements, virements et paiements qui composent une cellule du CA encaissé, avec la facture du CRM quand elle est identifiée. */
+export function compositionEncaisse(
+  p: SourcesComposition, synthese: SyntheseEncaisse, annee: number, colonne: ColonneMontant, titre: string,
+): Composition {
+  const contexte = p.contexte ?? {};
+  const parId = new Map(p.factures.map(f => [f.id, f]));
+  // Une facture CPF active n'est liée à un règlement que si son numéro exact est unique.
+  const parNumero = new Map<string, FactureTableau[]>();
+  for (const f of facturesRetenues(p.factures, p.traces).filter(estFactureCpf)) {
+    const k = cleNumero(f.numero);
+    if (k) parNumero.set(k, [...(parNumero.get(k) ?? []), f]);
+  }
+  const unique = (numeros: string[]) => {
+    const trouvees = [...new Set(numeros.flatMap(n => parNumero.get(cleNumero(n)) ?? []))];
+    return trouvees.length === 1 ? trouvees[0] : undefined;
+  };
+  const ligne = (m: MouvementEncaisse, i: number): LigneComposition => {
+    const f = m.origine === "paiement" ? (m.factureId ? parId.get(m.factureId) : undefined)
+      : m.origine === "cdc" ? (m.type === "AVANCE" ? undefined : unique([m.numero ?? ""]))
+      : unique((m.libelle ?? "").match(/[A-Z]*\d{6,}/gi) ?? []);
+    const [statut, reglement] =
+      m.origine === "paiement" ? [libelleStatutCrm(f?.statut), `Paiement enregistré le ${jour(m.date)}`]
+      : m.origine === "cdc" ? ["Versé (relevé Caisse des Dépôts)", `Relevé Caisse des Dépôts — ${m.type === "AVANCE" ? "avance" : "facture"} réglée le ${jour(m.date)}, dossier ${m.dossier || "—"}`]
+      : m.origine === "banque" ? ["Virement reçu (banque)", `Virement bancaire du ${jour(m.date)} — ${m.libelle || "sans libellé"}`]
+      : m.origine === "remboursement_recu" ? ["Remboursement reçu du fonds CPF", `Banque, ${jour(m.date)} — ${m.libelle || "sans libellé"}`]
+      : ["Payé au fonds CPF (déduit)", `Banque, ${jour(m.date)} — ${m.libelle || "sans libellé"}`];
+    return {
+      cle: `${m.origine}-${i}`, factureId: f?.id ?? null,
+      numero: f?.numero?.trim() || m.numero || "—", date: f?.date_emission ?? null,
+      client: f?.client_nom?.trim() || (m.colonne === "cpf" ? "Caisse des Dépôts" : "—"),
+      apprenant: f ? nomsApprenantsFacture(f, contexte).join(" · ") || "—" : "—",
+      montant: m.montant, statut, reglement,
+    };
+  };
+  const lignes = synthese.mouvements
+    .map((m, i) => ({ m, i })).filter(({ m }) => m.annee === annee && dansColonne(colonne, m.colonne))
+    .sort((a, b) => a.m.date.localeCompare(b.m.date) || a.i - b.i).map(({ m, i }) => ligne(m, i));
+  return composer(titre, lignes);
+}
+
+const ligneAttente = (f: FactureCpfAttente, reglement: string | null): LigneComposition => ({
+  cle: `facture:${f.id}`, factureId: f.id, numero: f.numero, date: f.dateEmission, client: f.client ?? "—", apprenant: f.apprenant,
+  montant: f.montant, statut: f.statut, reglement,
+});
+const ligneAvance = (a: AvanceCpf, reglement: string | null): LigneComposition => ({
+  cle: `avance:${a.dossier}|${a.numero}|${a.dateEmission}`, factureId: null, numero: a.numero, date: a.dateEmission, client: "Caisse des Dépôts",
+  apprenant: a.eleve, montant: a.montant, statut: `Avance — ${a.statut}`, reglement: reglement ?? `Avance du dossier ${a.dossier}`,
+});
+
+/** Factures et avances d'une catégorie « CPF en attente de paiement ». */
+export function compositionAttente(titre: string, factures: FactureCpfAttente[], avances: AvanceCpf[] = []): Composition {
+  const prevu = (d: string | null) => (d ? `Paiement annoncé par la Caisse des Dépôts le ${jour(d)}` : null);
+  return composer(titre, [
+    ...factures.map(f => ligneAttente(f, prevu(f.datePrevue))),
+    ...avances.map(a => ligneAvance(a, a.datePrevue ? `${prevu(a.datePrevue)} — dossier ${a.dossier}` : null)),
+  ]);
+}
+
+/** Factures et avances d'un montant du bloc « Prochains versements CPF ». */
+export function compositionVersements(titre: string, versements: VersementCpfPrevu[], s: SyntheseCpfAttente): Composition {
+  const factures = new Map([...s.enAttenteReleve, ...s.pasEncoreReleve].map(f => [`facture:${f.id}`, f]));
+  const avances = new Map(s.avancesEnAttente.map(a => [`avance:${a.dossier}|${a.numero}|${a.dateEmission}`, a]));
+  return composer(titre, versements.map((v, i) => {
+    const reglement = `Versement ${v.source === "annoncee_cdc" ? "annoncé par la Caisse des Dépôts" : "estimé (émission + 30 jours)"} le ${jour(v.date)}`;
+    const f = factures.get(v.cle);
+    const a = avances.get(v.cle);
+    const base = f ? ligneAttente(f, reglement) : a ? ligneAvance(a, `${reglement} — dossier ${a.dossier}`) : {
+      cle: v.cle, factureId: null, numero: v.numero, date: null, client: "—", apprenant: v.apprenant, montant: v.montant,
+      statut: v.nature === "avance" ? "Avance" : "Facture", reglement,
+    };
+    return { ...base, cle: `${v.cle}-${i}`, montant: v.montant };
+  }));
+}

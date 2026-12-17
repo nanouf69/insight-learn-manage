@@ -1,0 +1,112 @@
+import { useEffect, useState } from "react";
+import { Copy, ExternalLink } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { numerosComposition, type Composition } from "@/lib/comptabilite/compositionMontants";
+
+const euros = (c: number) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(c / 100);
+const jour = (d: string | null) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "—");
+const PAS = 200;
+
+export interface OuvertureComposition { composition: Composition; montantClique: number }
+export type OuvrirDetail = (composer: () => Composition, montantClique: number) => void;
+
+/** Montant cliquable : ouvre la liste des factures qui le composent. Sans `onClick`, le montant reste un simple texte. */
+export function MontantCliquable({ montant, titre, onClick, className = "" }: { montant: number; titre: string; onClick?: () => void; className?: string }) {
+  if (!onClick) return <span className={className}>{euros(montant)}</span>;
+  return (
+    <button
+      type="button" onClick={onClick} title="Voir les factures" aria-label={`Voir les factures — ${titre}`}
+      className={`tabular-nums underline decoration-dotted underline-offset-4 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm ${className}`}
+    >
+      {euros(montant)}
+    </button>
+  );
+}
+export const AideMontants = () => <p className="text-xs text-muted-foreground mt-2">Cliquez sur un montant pour voir les factures.</p>;
+
+export default function PanneauComposition({ ouverture, onFermer }: { ouverture: OuvertureComposition | null; onFermer: () => void }) {
+  const [limite, setLimite] = useState(PAS);
+  useEffect(() => setLimite(PAS), [ouverture]);
+  const c = ouverture?.composition;
+  const egal = !!ouverture && c!.total === ouverture.montantClique;
+  const avecReglement = !!c?.lignes.some(l => l.reglement);
+  const copier = async () => {
+    const texte = c ? numerosComposition(c) : "";
+    if (!texte) { toast.error("Aucun n° de facture à copier"); return; }
+    try {
+      await navigator.clipboard.writeText(texte);
+      toast.success(`${texte.split("\n").length} n° de facture copié(s)`);
+    } catch { toast.error("Copie impossible sur ce navigateur"); }
+  };
+  return (
+    <Sheet open={!!ouverture} onOpenChange={o => { if (!o) onFermer(); }}>
+      <SheetContent side="right" className="w-full sm:max-w-5xl overflow-y-auto" data-testid="panneau-composition">
+        {c && ouverture && (
+          <>
+            <SheetHeader>
+              <SheetTitle>{c.titre}</SheetTitle>
+              <SheetDescription>Factures qui composent ce montant. Lecture seule : rien n'est modifié.</SheetDescription>
+            </SheetHeader>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+              <div>
+                <p className="font-semibold" data-testid="panneau-resume">
+                  {c.nbFactures} facture{c.nbFactures > 1 ? "s" : ""}
+                  {c.nbSansFacture > 0 && <> · {c.nbSansFacture} ligne{c.nbSansFacture > 1 ? "s" : ""} sans facture du CRM</>}
+                  {" — "}total <span className="tabular-nums" data-testid="panneau-total">{euros(c.total)}</span>
+                </p>
+                <p className={`text-sm ${egal ? "text-muted-foreground" : "text-destructive font-medium"}`} data-testid="panneau-controle">
+                  {egal ? "Égal au montant cliqué." : `Écart avec le montant cliqué (${euros(ouverture.montantClique)}) : ${euros(c.total - ouverture.montantClique)}.`}
+                </p>
+              </div>
+              <Button variant="outline" size="sm" className="gap-2" onClick={copier}><Copy className="h-4 w-4" /> Copier la liste des n°</Button>
+            </div>
+            <div className="mt-4 overflow-x-auto">
+              {c.lignes.length === 0 ? <p className="text-sm text-muted-foreground">Aucune facture dans ce montant.</p> : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>N° de facture</TableHead><TableHead>Date</TableHead><TableHead>Client</TableHead><TableHead>Apprenant</TableHead>
+                      <TableHead className="text-right">Montant</TableHead><TableHead>Statut</TableHead>
+                      {avecReglement && <TableHead>Règlement</TableHead>}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {c.lignes.slice(0, limite).map(l => (
+                      <TableRow key={l.cle}>
+                        <TableCell className="font-medium whitespace-nowrap">
+                          {l.factureId ? (
+                            <a
+                              href={`/?section=comptabilite&onglet=factures&facture=${encodeURIComponent(l.factureId)}`} target="_blank" rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-primary underline underline-offset-4" title="Ouvrir la facture dans « Toutes les factures »"
+                            >
+                              {l.numero}<ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                            </a>
+                          ) : l.numero}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap">{jour(l.date)}</TableCell>
+                        <TableCell>{l.client}</TableCell>
+                        <TableCell>{l.apprenant}</TableCell>
+                        <TableCell className="text-right tabular-nums whitespace-nowrap">{euros(l.montant)}</TableCell>
+                        <TableCell className="text-sm">{l.statut}</TableCell>
+                        {avecReglement && <TableCell className="text-sm text-muted-foreground min-w-[14rem]">{l.reglement ?? "—"}</TableCell>}
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </div>
+            {c.lignes.length > limite && (
+              <div className="mt-3 flex justify-center gap-2">
+                <Button variant="outline" size="sm" onClick={() => setLimite(l => l + PAS * 5)}>Afficher plus ({c.lignes.length - limite} restantes)</Button>
+                <Button variant="ghost" size="sm" onClick={() => setLimite(Number.MAX_SAFE_INTEGER)}>Tout afficher</Button>
+              </div>
+            )}
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}

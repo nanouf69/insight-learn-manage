@@ -23,6 +23,8 @@ export interface FactureCpfAttente {
   datePrevue: string | null;
   /** Échéance enregistrée sur la facture du CRM (ce n'est pas une date de paiement annoncée). */
   echeance: string | null;
+  /** Client facturé enregistré sur la facture (affichage du détail au clic). */
+  client?: string;
 }
 export interface AvanceCpf {
   dossier: string; numero: string; dateEmission: string; montant: number; statut: string; datePrevue: string | null; eleve: string;
@@ -88,7 +90,7 @@ export function cpfEnAttentePaiement(p: {
   };
   const ligne = (f: FactureAttente, categorie: CategorieAttente, statut: string, datePrevue: string | null): FactureCpfAttente => ({
     id: f.id, numero: f.numero ?? "—", dateEmission: f.date_emission, apprenant: apprenant(f), montant: centimes(f.montant_ttc),
-    categorie, statut, statutCrm: f.statut, datePrevue, echeance: f.date_echeance ?? null,
+    categorie, statut, statutCrm: f.statut, datePrevue, echeance: f.date_echeance ?? null, client: f.client_nom?.trim() || "—",
   });
   const tri = (a: FactureCpfAttente, b: FactureCpfAttente) =>
     (a.dateEmission ?? "").localeCompare(b.dateEmission ?? "") || a.numero.localeCompare(b.numero) || a.id.localeCompare(b.id);

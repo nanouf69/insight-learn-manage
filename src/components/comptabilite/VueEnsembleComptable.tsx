@@ -11,6 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import CpfEnAttentePaiement from "./CpfEnAttentePaiement";
 import DetailHorsCpf from "./DetailHorsCpf";
+import PanneauComposition, { AideMontants, MontantCliquable, type OuvertureComposition, type OuvrirDetail } from "./PanneauComposition";
+import { compositionEncaisse, compositionFacture, type ColonneMontant } from "@/lib/comptabilite/compositionMontants";
 import { cpfEnAttentePaiement } from "@/lib/comptabilite/cpfEnAttentePaiement";
 import { detailHorsCpfParAnnee } from "@/lib/comptabilite/detailHorsCpf";
 import { CATEGORIES_HORS_CPF, LIBELLES_HORS_CPF } from "@/lib/comptabilite/financeursHorsCpf";
@@ -29,12 +31,12 @@ const PAS_JOURNAL = 100;
 const LIBELLE_TYPE: Record<TypeJournal, string> = { corbeille: "Mise à la corbeille", remise: "Remise", modification: "Modification" };
 const ND = <span className="text-muted-foreground italic">non disponible</span>;
 
-function CellulesCumul({ c, gras }: { c: Cumul; gras?: boolean }) {
+function CellulesCumul({ c, gras, titre, onDetail }: { c: Cumul; gras?: boolean; titre: string; onDetail: (base: "ht" | "ttc", montant: number) => void }) {
   const cls = `text-right tabular-nums whitespace-nowrap ${gras ? "font-semibold" : ""}`;
   return (
     <>
-      <TableCell className={cls}>{euros(c.ht)}</TableCell>
-      <TableCell className={cls}>{euros(c.ttc)}</TableCell>
+      <TableCell className={cls}><MontantCliquable montant={c.ht} titre={`${titre} HT`} onClick={() => onDetail("ht", c.ht)} /></TableCell>
+      <TableCell className={cls}><MontantCliquable montant={c.ttc} titre={`${titre} TTC`} onClick={() => onDetail("ttc", c.ttc)} /></TableCell>
       <TableCell className={`${cls} text-muted-foreground`}>{c.nb}</TableCell>
     </>
   );
@@ -43,6 +45,8 @@ function CellulesCumul({ c, gras }: { c: Cumul; gras?: boolean }) {
 export default function VueEnsembleComptable() {
   const [params, setParams] = useSearchParams();
   const [limite, setLimite] = useState(PAS_JOURNAL);
+  const [ouverture, setOuverture] = useState<OuvertureComposition | null>(null);
+  const ouvrir: OuvrirDetail = (composer, montantClique) => setOuverture({ composition: composer(), montantClique });
   const q = useQuery({ queryKey: ["tableau-bord-comptable"], queryFn: lireTableauBordComptable, staleTime: 0, refetchOnWindowFocus: true });
 
   const du = params.get("jdu") ?? "";
@@ -63,6 +67,7 @@ export default function VueEnsembleComptable() {
     const { factures, paiements, transactions, traces, revisions, importsCdc, relevesCdc, apprenants, rattachements, dossiersCpf } = q.data;
     const contexteFinanceurs = { apprenants, rattachements };
     return {
+      sources: { factures, traces, contexte: contexteFinanceurs, anneeCourante },
       facture: caFactureParAnnee(factures, traces, anneeCourante, contexteFinanceurs).reverse(),
       encaisse: caEncaisseParAnnee(transactions, paiements, factures, traces, anneeCourante, importsCdc ?? [], contexteFinanceurs),
       detailHorsCpf: detailHorsCpfParAnnee({ factures, paiements, traces, anneeCourante, contexte: contexteFinanceurs }),
@@ -106,6 +111,21 @@ export default function VueEnsembleComptable() {
       total: { ht: 0, ttc: 0, nb: 0 },
     },
   );
+  const LIBELLE_COLONNE = (c: ColonneMontant) =>
+    c === "cpf" ? "CPF" : c === "horsCpf" ? "Total Hors CPF" : c === "total" ? "Total général" : LIBELLES_HORS_CPF[c];
+  const cumul = (annee: number | null, colonne: ColonneMontant, c: Cumul, gras?: boolean) => {
+    const titre = `CA facturé ${annee ?? "toutes années"} — ${LIBELLE_COLONNE(colonne)}`;
+    return (
+      <CellulesCumul
+        key={colonne} c={c} gras={gras} titre={titre}
+        onDetail={(base, montant) => ouvrir(() => compositionFacture(calc.sources, annee, colonne, base, `${titre} (${base.toUpperCase()})`), montant)}
+      />
+    );
+  };
+  const encaisse = (annee: number, colonne: ColonneMontant, montant: number) => {
+    const titre = `CA encaissé ${annee} — ${colonne === "total" ? "Total encaissé" : colonne === "cpf" ? "CPF encaissé" : LIBELLE_COLONNE(colonne)}`;
+    return <MontantCliquable montant={montant} titre={titre} onClick={() => ouvrir(() => compositionEncaisse(calc.sources, calc.encaisse, annee, colonne, titre), montant)} />;
+  };
   const { periode, internesEcartes, doublonsEcartes, couvertureParBanque, moisSansVirementCpf, cdc, banqueDejaCouverte } = calc.encaisse;
 
   return (
@@ -149,21 +169,22 @@ export default function VueEnsembleComptable() {
               {calc.facture.map(l => (
                 <TableRow key={l.annee}>
                   <TableCell className="font-semibold">{l.annee}</TableCell>
-                  <CellulesCumul c={l.cpf} />
-                  {CATEGORIES_HORS_CPF.map(c => <CellulesCumul key={c} c={l.horsCpfCategories[c]} />)}
-                  <CellulesCumul c={l.horsCpf} gras /><CellulesCumul c={l.total} gras />
+                  {cumul(l.annee, "cpf", l.cpf)}
+                  {CATEGORIES_HORS_CPF.map(c => cumul(l.annee, c, l.horsCpfCategories[c]))}
+                  {cumul(l.annee, "horsCpf", l.horsCpf, true)}{cumul(l.annee, "total", l.total, true)}
                 </TableRow>
               ))}
             </TableBody>
             <TableFooter>
               <TableRow>
                 <TableCell className="font-semibold">Total</TableCell>
-                <CellulesCumul c={totalFacture.cpf} gras />
-                {CATEGORIES_HORS_CPF.map(c => <CellulesCumul key={c} c={totalFacture.horsCpfCategories[c]} gras />)}
-                <CellulesCumul c={totalFacture.horsCpf} gras /><CellulesCumul c={totalFacture.total} gras />
+                {cumul(null, "cpf", totalFacture.cpf, true)}
+                {CATEGORIES_HORS_CPF.map(c => cumul(null, c, totalFacture.horsCpfCategories[c], true))}
+                {cumul(null, "horsCpf", totalFacture.horsCpf, true)}{cumul(null, "total", totalFacture.total, true)}
               </TableRow>
             </TableFooter>
           </Table>
+          <AideMontants />
         </CardContent>
       </Card>
 
@@ -228,7 +249,7 @@ export default function VueEnsembleComptable() {
                         <span className="text-muted-foreground italic whitespace-normal">importer l'export Factures/règlements EDOF de l'année</span>
                       ) : (
                         <div>
-                          {euros(l.cpf)}
+                          {encaisse(l.annee, "cpf", l.cpf)}
                           <div className="text-xs text-muted-foreground">
                             {l.cpfCdc !== 0 && <>relevé Caisse des Dépôts {euros(l.cpfCdc)}</>}
                             {l.cpfVirements !== 0 && <>{l.cpfCdc !== 0 && " · "}banque {euros(l.cpfVirements)}</>}
@@ -246,11 +267,16 @@ export default function VueEnsembleComptable() {
                       )}
                     </TableCell>
                     {CATEGORIES_HORS_CPF.map(c => (
-                      <TableCell key={c} className="text-right tabular-nums whitespace-nowrap">{euros(l.horsCpfCategories[c])}</TableCell>
+                      <TableCell key={c} className="text-right tabular-nums whitespace-nowrap">{encaisse(l.annee, c, l.horsCpfCategories[c])}</TableCell>
                     ))}
-                    <TableCell className="text-right tabular-nums whitespace-nowrap font-semibold">{euros(l.horsCpf)}</TableCell>
-                    <TableCell className="text-right tabular-nums whitespace-nowrap font-semibold">{l.total === null ? ND : euros(l.total)}</TableCell>
-                    <TableCell className="text-right tabular-nums whitespace-nowrap">{euros(l.factureTtc)}</TableCell>
+                    <TableCell className="text-right tabular-nums whitespace-nowrap font-semibold">{encaisse(l.annee, "horsCpf", l.horsCpf)}</TableCell>
+                    <TableCell className="text-right tabular-nums whitespace-nowrap font-semibold">{l.total === null ? ND : encaisse(l.annee, "total", l.total)}</TableCell>
+                    <TableCell className="text-right tabular-nums whitespace-nowrap">
+                      <MontantCliquable
+                        montant={l.factureTtc} titre={`CA facturé ${l.annee} — Total général TTC`}
+                        onClick={() => ouvrir(() => compositionFacture(calc.sources, l.annee, "total", "ttc", `CA facturé ${l.annee} — Total général (TTC)`), l.factureTtc)}
+                      />
+                    </TableCell>
                     <TableCell className="text-right tabular-nums whitespace-nowrap font-semibold">
                       {l.ecart === null ? ND : <>{euros(l.ecart)}{l.sourcesParMois.length < 12 && <div className="text-xs font-normal text-muted-foreground">sources partielles ({l.sourcesParMois.length} mois sur 12)</div>}</>}
                     </TableCell>
@@ -259,12 +285,14 @@ export default function VueEnsembleComptable() {
               })}
             </TableBody>
           </Table>
+          <AideMontants />
         </CardContent>
       </Card>
 
       <DetailHorsCpf details={calc.detailHorsCpf} />
 
-      <CpfEnAttentePaiement s={calc.attente} />
+      <CpfEnAttentePaiement s={calc.attente} onDetail={ouvrir} />
+      <PanneauComposition ouverture={ouverture} onFermer={() => setOuverture(null)} />
 
       <Card>
         <CardHeader>

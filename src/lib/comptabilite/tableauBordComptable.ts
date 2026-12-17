@@ -152,7 +152,7 @@ export interface LigneReleveCdc {
 }
 export interface ReglementsCdc {
   /** Lignes FACTURE et AVANCE « Versé » datées, dédoublonnées entre imports. */
-  lignes: { dossier: string; numero: string; montant: number; dateReglement: string }[];
+  lignes: { dossier: string; numero: string; montant: number; dateReglement: string; type: string }[];
   /** Lignes « Versé » sans date de règlement : jamais comptées, signalées à part. */
   sansDate: { nb: number; montant: number };
   doublonsEntreImports: number;
@@ -183,7 +183,7 @@ export function reglementsCdcVerses(imports: LigneReleveCdc[][]): ReglementsCdc 
   for (const groupe of retenues.values()) for (const l of groupe) {
     gardees += 1;
     const montant = centimes(l.montantReglement);
-    if (l.dateReglement) r.lignes.push({ dossier: cleNumero(l.dossier), numero: cleNumero(l.numero), montant, dateReglement: l.dateReglement });
+    if (l.dateReglement) r.lignes.push({ dossier: cleNumero(l.dossier), numero: cleNumero(l.numero), montant, dateReglement: l.dateReglement, type: l.type.trim().toUpperCase() });
     else { r.sansDate.nb += 1; r.sansDate.montant += montant; }
   }
   r.doublonsEntreImports = lues - gardees;
@@ -212,8 +212,23 @@ export interface LigneEncaisse {
   /** Facturé TTC − encaissé ; null si l'encaissé n'est pas disponible. */
   ecart: number | null;
 }
+/** Une ligne réellement additionnée dans le CA encaissé : sert au détail affiché au clic sur un montant. */
+export interface MouvementEncaisse {
+  annee: number;
+  colonne: "cpf" | CategorieHorsCpf;
+  origine: "cdc" | "banque" | "remboursement_verse" | "remboursement_recu" | "paiement";
+  montant: number;
+  date: string;
+  factureId?: string;
+  numero?: string;
+  dossier?: string;
+  type?: string;
+  libelle?: string;
+}
 export interface SyntheseEncaisse {
   lignes: LigneEncaisse[];
+  /** Toutes les lignes additionnées dans les colonnes encaissées, une par règlement, virement ou paiement. */
+  mouvements: MouvementEncaisse[];
   /** Période réellement couverte par les relevés bancaires, ex. { debut: "2025-12", fin: "2026-11" }. */
   periode: { debut: string; fin: string } | null;
   /** Mois couverts banque par banque : un compte sans relevé sur un mois n'y montre aucun virement. */
@@ -247,6 +262,7 @@ export function caEncaisseParAnnee(
     total: null, factureTtc: f.total.ttc, ecart: null,
   }]));
 
+  const mouvements: MouvementEncaisse[] = [];
   const cdc = reglementsCdcVerses(importsCdc);
   const cdcParMois = new Map<string, number>();
   const cdcDossierMontant = new Set<string>();
@@ -255,7 +271,10 @@ export function caEncaisseParAnnee(
     cdcParMois.set(m, (cdcParMois.get(m) ?? 0) + r.montant);
     cdcDossierMontant.add(`${r.dossier}|${r.montant}`);
     const l = lignes.get(annee(r.dateReglement) ?? -1);
-    if (l) l.cpfCdc += r.montant;
+    if (l) {
+      l.cpfCdc += r.montant;
+      mouvements.push({ annee: l.annee, colonne: "cpf", origine: "cdc", montant: r.montant, date: r.dateReglement, numero: r.numero, dossier: r.dossier, type: r.type });
+    }
   }
   const datesCdc = cdc.lignes.map(r => r.dateReglement).sort();
 
@@ -275,12 +294,15 @@ export function caEncaisseParAnnee(
     const nature = natureMouvementCpf(t);
     const l = lignes.get(annee(t.date_operation) ?? -1);
     if (!nature || !l) continue;
-    if (nature === "remboursement_verse") { l.cpfRemboursementsVerses += m; continue; }
-    if (nature === "remboursement_recu") { l.cpfRemboursementsRecus += m; continue; }
+    const mouvementBanque = (origine: MouvementEncaisse["origine"]) =>
+      mouvements.push({ annee: l.annee, colonne: "cpf", origine, montant: m, date: (t.date_operation ?? "").slice(0, 10), libelle: t.libelle ?? "" });
+    if (nature === "remboursement_verse") { l.cpfRemboursementsVerses += m; mouvementBanque("remboursement_verse"); continue; }
+    if (nature === "remboursement_recu") { l.cpfRemboursementsRecus += m; mouvementBanque("remboursement_recu"); continue; }
     const moisOp = (t.date_operation ?? "").slice(0, 7);
     const dejaAuReleve = ((t.libelle ?? "").match(/\d{9,}/g) ?? []).some(n => cdcDossierMontant.has(`${n}|${m}`));
     if (cdcParMois.has(moisOp) || dejaAuReleve) { banqueDejaCouverte.nb += 1; banqueDejaCouverte.montant += m; continue; }
     l.cpfVirements += m;
+    mouvementBanque("banque");
     banqueParMois.set(moisOp, (banqueParMois.get(moisOp) ?? 0) + m);
   }
   for (const p of paiements) {
@@ -288,8 +310,10 @@ export function caEncaisseParAnnee(
     const l = lignes.get(annee(p.date_paiement) ?? -1);
     if (!f || !l || estFactureCpf(f) || corbeille.has(f.id)) continue;
     const montant = centimes(p.montant);
+    const categorie = classer(f);
     l.horsCpf += montant;
-    l.horsCpfCategories[classer(f)] += montant;
+    l.horsCpfCategories[categorie] += montant;
+    mouvements.push({ annee: l.annee, colonne: categorie, origine: "paiement", montant, date: (p.date_paiement ?? "").slice(0, 10), factureId: f.id });
   }
   for (const l of lignes.values()) {
     const prefixe = `${l.annee}-`;
@@ -304,6 +328,7 @@ export function caEncaisseParAnnee(
   }
   return {
     lignes: [...lignes.values()],
+    mouvements,
     periode: mois.length ? { debut: mois[0], fin: mois[mois.length - 1] } : null,
     couvertureParBanque: [...parBanque.entries()].map(([banque, ms]) => {
       const tri = [...ms].sort();
