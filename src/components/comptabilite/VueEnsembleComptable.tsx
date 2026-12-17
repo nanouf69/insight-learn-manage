@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import CpfEnAttentePaiement from "./CpfEnAttentePaiement";
 import DetailHorsCpf from "./DetailHorsCpf";
 import PanneauComposition, { AideMontants, MontantCliquable, type OuvertureComposition, type OuvrirDetail } from "./PanneauComposition";
-import { avecDatesCaEncaisse, avecDatesReceptionBanque, compositionEncaisse, compositionFacture, type ColonneMontant } from "@/lib/comptabilite/compositionMontants";
+import { avecDatesReceptionBanque, compositionEncaisse, compositionFacture, type ColonneMontant } from "@/lib/comptabilite/compositionMontants";
 import { cpfEnAttentePaiement } from "@/lib/comptabilite/cpfEnAttentePaiement";
 import { detailHorsCpfParAnnee } from "@/lib/comptabilite/detailHorsCpf";
 import { CATEGORIES_HORS_CPF, LIBELLES_HORS_CPF } from "@/lib/comptabilite/financeursHorsCpf";
@@ -56,7 +56,7 @@ export default function VueEnsembleComptable() {
   const [ouverture, setOuverture] = useState<OuvertureComposition | null>(null);
   const q = useQuery({ queryKey: ["tableau-bord-comptable"], queryFn: lireTableauBordComptable, staleTime: 0, refetchOnWindowFocus: true });
   const ouvrir: OuvrirDetail = (composer, montantClique, toutAfficher = false) => setOuverture({
-    composition: avecDatesReceptionBanque(calc ? avecDatesCaEncaisse(composer(), calc.sources, calc.encaisse) : composer(), q.data?.factures ?? [], q.data?.transactions ?? null, q.data?.justificatifs ?? null),
+    composition: avecDatesReceptionBanque(composer(), q.data?.factures ?? [], q.data?.transactions ?? null, q.data?.justificatifs ?? null),
     montantClique, toutAfficher,
   });
 

@@ -71,7 +71,7 @@ export default function PanneauComposition({ ouverture, onFermer }: { ouverture:
                   <TableHeader>
                     <TableRow>
                       <TableHead>N° de facture</TableHead><TableHead>Date</TableHead><TableHead>Client</TableHead><TableHead>Apprenant</TableHead>
-                      <TableHead className="text-right">Montant</TableHead><TableHead>Réception / règlement — source</TableHead>
+                      <TableHead className="text-right">Montant</TableHead><TableHead>Versement sur mon compte bancaire</TableHead>
                       {avecReglement && <TableHead>Règlement</TableHead>}
                     </TableRow>
                   </TableHeader>
@@ -94,9 +94,7 @@ export default function PanneauComposition({ ouverture, onFermer }: { ouverture:
                         <TableCell className="text-right tabular-nums whitespace-nowrap">{euros(l.montant)}</TableCell>
                         <TableCell className="text-sm min-w-[12rem]">
                           {!!l.datesBanque?.length && l.datesBanque.map(d => <div key={d}><time dateTime={d}>{jour(d)}</time><span className="block text-xs text-muted-foreground">Compte bancaire</span></div>)}
-                          {l.datesEncaisse?.map(d => <div key={`${d.date}-${d.source}`}><time dateTime={d.date}>{jour(d.date)}</time><span className="block text-xs text-muted-foreground">{d.source}</span></div>)}
-                          {!l.datesBanque?.length && !l.datesEncaisse?.length && <span className="text-muted-foreground">{l.datesBanque == null ? "Dates non vérifiées" : "Aucune date de réception ou règlement retrouvée"}</span>}
-                          {!l.statut.startsWith("CRM :") && <div className="text-xs text-muted-foreground mt-1">{l.statut}</div>}
+                          {!l.datesBanque?.length && <span className="text-muted-foreground">{l.datesBanque == null ? "Date bancaire non vérifiée" : "Date bancaire non retrouvée"}</span>}
                         </TableCell>
                         {avecReglement && <TableCell className="text-sm text-muted-foreground min-w-[14rem]">{l.reglement ?? "—"}</TableCell>}
                       </TableRow>
@@ -105,7 +103,7 @@ export default function PanneauComposition({ ouverture, onFermer }: { ouverture:
                 </Table>
               )}
             </div>
-            <p className="mt-2 text-xs text-muted-foreground">Dates issues du CA encaissé et des crédits bancaires rapprochés de cette facture, avec leur source. « Relevé CDC — versé » indique la date de règlement du relevé, pas une date bancaire vérifiée. « Paiement enregistré » ne prouve pas à lui seul une réception bancaire. Une date annoncée n'est pas utilisée ici ; une date non retrouvée ne signifie pas que la facture est impayée.</p>
+            <p className="mt-2 text-xs text-muted-foreground">Uniquement les dates de crédits retrouvés sur vos relevés bancaires et reliés à cette facture. Les dates de règlement de la Caisse des Dépôts et les paiements déclarés ne remplacent jamais une date bancaire manquante. « Date bancaire non retrouvée » ne signifie pas que la facture est impayée.</p>
             {c.lignes.length > limite && (
               <div className="mt-3 flex justify-center gap-2">
                 <Button variant="outline" size="sm" onClick={() => setLimite(l => l + PAS * 5)}>Afficher plus ({c.lignes.length - limite} restantes)</Button>

@@ -188,11 +188,13 @@ describe("Vue d'ensemble : clic sur un montant", () => {
     let panneau = await ouvrir("Voir les factures — CA facturé 2026 — CPF TTC");
     expect(propre(within(panneau).getByTestId("panneau-resume").textContent)).toContain("4 factures — total 3 922,75 €");
     const lien = within(panneau).getByRole("link", { name: /202602001/ });
-    expect(within(panneau).getByRole("columnheader", { name: "Réception / règlement — source" })).toBeInTheDocument();
+    expect(within(panneau).getByRole("columnheader", { name: "Versement sur mon compte bancaire" })).toBeInTheDocument();
     expect(panneau.textContent).not.toContain("CRM :");
     expect(within(panneau).getByText("20/02/2026")).toBeInTheDocument();
-    expect(within(panneau).getByText("18/02/2026")).toBeInTheDocument();
-    expect(within(panneau).getAllByText("Relevé CDC — versé").length).toBe(2);
+    expect(within(panneau).queryByText("18/02/2026")).not.toBeInTheDocument();
+    expect(within(panneau).queryByText("Relevé CDC — versé")).not.toBeInTheDocument();
+    const sansBanque = within(panneau).getByRole("row", { name: /202602002/ });
+    expect(within(sansBanque).getByText("Date bancaire non retrouvée")).toBeInTheDocument();
     expect(lien.getAttribute("href")).toBe("/?section=comptabilite&onglet=factures&facture=c1");
     fireEvent.click(within(panneau).getByRole("button", { name: /Copier la liste des n°/ }));
     expect(copier).toHaveBeenCalledWith("202602001\n202602002\n202611009\n202612001");
