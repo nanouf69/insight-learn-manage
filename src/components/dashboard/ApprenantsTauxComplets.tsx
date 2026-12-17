@@ -8,6 +8,7 @@ import { useEdofValides } from "@/components/examens/EdofValideBadge";
 import { safeGetItem, safeSetItem } from "@/lib/safeStorage";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { BoutonCopierNomFamille } from "@/components/apprenants/BoutonCopierNomFamille";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
@@ -120,6 +121,7 @@ export function ApprenantsTauxComplets({ onNavigateToApprenant }: { onNavigateTo
                   <Badge variant={row.tauxJalons !== null && row.tauxJalons >= 100 ? "default" : "outline"}>Jalons {formatTaux(row.tauxJalons)}</Badge>
                   <Badge variant={row.tauxTotal !== null && row.tauxTotal >= 100 ? "default" : "outline"}>Total {formatTaux(row.tauxTotal)}</Badge>
                 </div>
+                <BoutonCopierNomFamille nom={row.nom} prenom={row.prenom} />
                 <Button variant="ghost" size="icon" className="shrink-0 text-destructive" disabled={!user} title="Retirer de cette liste uniquement" aria-label={`Retirer ${[row.prenom, row.nom].filter(Boolean).join(" ")} de la liste des taux complets`} onClick={() => setARetirer(row)}><X className="h-4 w-4" /></Button>
               </div>)}
             </div> : null}
