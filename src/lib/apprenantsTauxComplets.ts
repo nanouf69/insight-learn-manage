@@ -22,9 +22,14 @@ export function estApprenantTauxComplet(tauxJalons: number | null, tauxTotal: nu
 }
 
 /** Affichage seul : le retrait de liste ne change jamais le dossier ni ses preuves. */
-export function apprenantsCompletsVisibles<T extends { id: string; complet: boolean }>(rows: readonly T[], retires: readonly string[]) {
+export function apprenantsCompletsVisibles<T extends { id: string; complet: boolean }>(
+  rows: readonly T[],
+  retires: readonly string[],
+  /** Dossiers dont la dernière décision EDOF est « validé » : sortis de la liste, rien d'autre. */
+  edofValides: ReadonlySet<string> = new Set(),
+) {
   const masques = new Set(retires);
-  return rows.filter((row) => row.complet && !masques.has(row.id));
+  return rows.filter((row) => row.complet && !masques.has(row.id) && !edofValides.has(row.id));
 }
 
 /** Reprend le meme assemblage que les quatre indicateurs de la fiche apprenant. */

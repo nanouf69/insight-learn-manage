@@ -30,4 +30,15 @@ describe("Tableau de bord des apprenants à 100 %", () => {
     expect(apprenantsCompletsVisibles(rows, []).map((row) => row.id)).toEqual(["a", "b"]);
     expect(rows).toHaveLength(2);
   });
+
+  it("retire de la liste les dossiers déjà validés sur EDOF, sans toucher aux lignes", () => {
+    const rows = [{ id: "a", complet: true }, { id: "b", complet: true }];
+    expect(apprenantsCompletsVisibles(rows, [], new Set(["a"])).map((row) => row.id)).toEqual(["b"]);
+    expect(rows).toHaveLength(2);
+  });
+
+  it("réaffiche le dossier si la validation EDOF est annulée", () => {
+    const rows = [{ id: "a", complet: true }];
+    expect(apprenantsCompletsVisibles(rows, [], new Set()).map((row) => row.id)).toEqual(["a"]);
+  });
 });

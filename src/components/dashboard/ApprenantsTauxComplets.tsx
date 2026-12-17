@@ -4,6 +4,7 @@ import { CheckCircle2, RefreshCw, RotateCcw, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { apprenantsCompletsVisibles, chargerTauxCompletApprenant, type ApprenantTauxComplet } from "@/lib/apprenantsTauxComplets";
+import { useEdofValides } from "@/components/examens/EdofValideBadge";
 import { safeGetItem, safeSetItem } from "@/lib/safeStorage";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -87,29 +88,31 @@ export function ApprenantsTauxComplets({ onNavigateToApprenant }: { onNavigateTo
     },
   });
 
+  const edof = useEdofValides();
   const toutesLignes = query.isFetching ? partiels : (query.data ?? partiels);
-  const lignes = apprenantsCompletsVisibles(toutesLignes, idsRetires)
+  const lignes = apprenantsCompletsVisibles(edof.data ? toutesLignes : [], idsRetires, edof.data)
     .sort((a, b) => `${a.nom ?? ""} ${a.prenom ?? ""}`.localeCompare(`${b.nom ?? ""} ${b.prenom ?? ""}`, "fr"));
   const erreurs = toutesLignes.filter((row) => row.erreur).length;
 
   return <Card>
     <CardHeader className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <CardTitle className="flex items-center gap-2 text-base"><CheckCircle2 className="h-5 w-5 text-success" />Formations à 100 %{!query.isFetching && !query.isError && ` (${lignes.length})`}</CardTitle>
+        <CardTitle className="flex items-center gap-2 text-base"><CheckCircle2 className="h-5 w-5 text-success" />Formations à 100 %{!query.isFetching && !query.isError && !!edof.data && ` (${lignes.length})`}</CardTitle>
         <div className="flex items-center gap-1">
           {idsRetires.length > 0 && <Button variant="ghost" size="sm" onClick={() => enregistrerRetraits([])}><RotateCcw className="mr-1 h-4 w-4" />Réafficher ({idsRetires.length})</Button>}
           <Button variant="ghost" size="icon" title="Actualiser les taux" aria-label="Actualiser les taux" disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw className={`h-4 w-4 ${query.isFetching ? "animate-spin" : ""}`} /></Button>
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">Dossiers créés depuis le 1 septembre 2026 · au moins 100 % de jalons ou 100 % au taux total.</p>
+      <p className="text-xs text-muted-foreground">Dossiers créés depuis le 1 septembre 2026 · au moins 100 % de jalons ou 100 % au taux total · dossiers déjà validés sur EDOF non affichés.</p>
     </CardHeader>
     <CardContent className="space-y-3">
       {erreurRetrait && <p role="alert" className="text-sm text-destructive">Retrait non enregistré. La personne reste dans la liste.</p>}
       {query.isError ? <p role="alert" className="text-sm text-destructive">Lecture impossible. Aucune liste à 100 % n’est affirmée.</p>
+        : edof.isError ? <p role="alert" className="text-sm text-destructive">Lecture des validations EDOF impossible. La liste n’est pas affichée pour ne pas montrer un dossier déjà validé.</p>
         : <>
           {query.isFetching && <p role="status" className="text-sm text-muted-foreground">Analyse des dossiers depuis septembre… Les apprenants à 100 % s’affichent dès leur vérification.</p>}
           {erreurs > 0 && <p role="alert" className="text-sm text-destructive">{erreurs} dossier(s) ont un taux indisponible et ne sont pas classés à 100 % sans preuve.</p>}
-          {!lignes.length && !query.isFetching ? <p className="text-sm text-muted-foreground">{toutesLignes.some((row) => row.complet) ? "Tous les apprenants à 100 % sont masqués. Utilisez « Réafficher » pour les retrouver." : "Aucun apprenant à 100 % dans ce périmètre."}</p>
+          {!lignes.length && !query.isFetching ? <p className="text-sm text-muted-foreground">{toutesLignes.some((row) => row.complet && idsRetires.includes(row.id)) ? "Tous les apprenants à 100 % restants sont masqués. Utilisez « Réafficher » pour les retrouver." : "Aucun apprenant à 100 % dans ce périmètre."}</p>
             : lignes.length > 0 ? <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
               {lignes.map((row) => <div key={row.id} className="flex items-center gap-2 rounded-lg border bg-card p-3">
                 <Button variant="link" className="h-auto min-w-0 flex-1 justify-start whitespace-normal p-0 text-left font-medium" onClick={() => onNavigateToApprenant(row.id)}>{[row.prenom, row.nom].filter(Boolean).join(" ")}</Button>
