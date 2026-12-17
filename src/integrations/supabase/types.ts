@@ -12960,6 +12960,10 @@ export type Database = {
           transaction_id: string
         }[]
       }
+      capture_justificatif_categorie_valide: {
+        Args: { p: string }
+        Returns: boolean
+      }
       capture_justificatif_corriger: {
         Args: { p_capture_id: string; p_champs: Json }
         Returns: Json
@@ -13029,6 +13033,10 @@ export type Database = {
         Returns: Json
       }
       capture_justificatifs_relancer: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      capture_justificatifs_relancer_interne: {
         Args: Record<PropertyKey, never>
         Returns: Json
       }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { CATEGORIES } from "@/lib/comptabilite/categoriesRapprochement";
 import {
-  formatFichier, refusFichier, statutReel, texteTva, empreinteSha256, type CaptureJustificatif,
+  formatFichier, refusFichier, statutReel, texteTva, empreinteSha256, MESSAGE_ATTENTE_BANQUE, rapprochementAutomatiquePossible,
+  texteCategorieTransaction, type CaptureJustificatif,
 } from "@/lib/comptabilite/captureJustificatifs";
 import {
   CATEGORIES_JUSTIFICATIFS, contenuDocument, lectureAcceptee, messageErreurLecture, normaliserOcr, SCHEMA_OCR,
@@ -100,6 +101,24 @@ describe("Capture : fichier et statut réel", () => {
     expect(statutReel(capture({ analyse_statut: "echouee", analyse_erreur: "Crédits épuisés" })).detail).toBe("Crédits épuisés");
     expect(statutReel(capture({ analyse_statut: "en_attente" })).code).toBe("lecture_a_faire");
     expect(statutReel(capture({ devise: "USD" })).detail).toMatch(/devise étrangère/);
+  });
+
+  it("annonce le rapprochement automatique seulement quand il est réellement possible", () => {
+    expect(MESSAGE_ATTENTE_BANQUE).toBe("Ce justificatif sera automatiquement rapproché et catégorisé lors du prochain rapprochement bancaire, si une transaction correspondante est trouvée.");
+    expect(rapprochementAutomatiquePossible(capture())).toBe(true);
+    expect(rapprochementAutomatiquePossible(capture({ devise: "USD" }))).toBe(false);
+    expect(rapprochementAutomatiquePossible(capture({ nb_candidats: 2 }))).toBe(false);
+    expect(rapprochementAutomatiquePossible(capture({ devise: null }))).toBe(false);
+    expect(rapprochementAutomatiquePossible(capture({ analyse_statut: "echouee" }))).toBe(false);
+  });
+
+  it("dit ce qu'est devenue la catégorie sur la transaction, d'après la base", () => {
+    const tx = { id: "t1", date_operation: "2026-12-11", libelle: "CB TOTAL", montant: -54.2, banque: "BNP Paribas", statut: "justifie" };
+    const nom = (v: string) => v.toUpperCase();
+    expect(texteCategorieTransaction(capture(), nom)).toBeNull();
+    expect(texteCategorieTransaction(capture({ transaction: { ...tx, categorie: "carburant" }, derniere_association: { transaction_id: "t1", mode: "auto", categorie_appliquee: "carburant" } }), nom)).toBe("Catégorie appliquée à la transaction : CARBURANT");
+    expect(texteCategorieTransaction(capture({ transaction: { ...tx, categorie: "transport" }, derniere_association: { transaction_id: "t1", mode: "auto", categorie_appliquee: null } }), nom)).toBe("Catégorie de la transaction conservée : TRANSPORT");
+    expect(texteCategorieTransaction(capture({ transaction: { ...tx, categorie: null } }), nom)).toMatch(/sans catégorie/);
   });
 
   it("n'affiche que la TVA lue", () => {

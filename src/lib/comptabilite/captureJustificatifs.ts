@@ -6,6 +6,7 @@ export type LigneTva = { taux: number; base_ht: number | null; montant_tva: numb
 
 export type TransactionLiee = {
   id: string; date_operation: string; libelle: string; montant: number; banque: string; statut: string;
+  categorie?: string | null;
 };
 
 export type CaptureJustificatif = {
@@ -30,7 +31,7 @@ export type CaptureJustificatif = {
   categorie_suggeree: string | null;
   categorie: string | null;
   banque: string | null;
-  derniere_association: { transaction_id: string; mode: string } | null;
+  derniere_association: { transaction_id: string; mode: string; categorie_appliquee?: string | null } | null;
   transaction: TransactionLiee | null;
   nb_candidats: number;
 };
@@ -231,6 +232,24 @@ export function statutReel(c: CaptureJustificatif): StatutReel {
     code: "attente_transaction", ton: "attente", libelle: "En attente de la banque",
     detail: c.devise !== "EUR" ? "Montant en devise étrangère : association à faire à la main depuis le rapprochement bancaire." : "Aucune transaction correspondante pour l'instant. Le ticket sera recherché à chaque import bancaire.",
   };
+}
+
+/** Message montré en rouge sur un ticket qui attend sa transaction bancaire. */
+export const MESSAGE_ATTENTE_BANQUE =
+  "Ce justificatif sera automatiquement rapproché et catégorisé lors du prochain rapprochement bancaire, si une transaction correspondante est trouvée.";
+
+/** Vrai quand le ticket peut être associé tout seul à l'arrivée de sa transaction (en euros, informations complètes). */
+export const rapprochementAutomatiquePossible = (c: CaptureJustificatif) =>
+  statutReel(c).code === "attente_transaction" && c.devise === "EUR";
+
+/** Ce qu'est devenue la catégorie du ticket sur la transaction associée (lu dans la base). */
+export function texteCategorieTransaction(c: CaptureJustificatif, libelle: (valeur: string) => string): string | null {
+  if (!c.transaction) return null;
+  const posee = c.derniere_association?.transaction_id === c.transaction.id ? c.derniere_association.categorie_appliquee : null;
+  const actuelle = c.transaction.categorie;
+  if (posee && actuelle === posee) return `Catégorie appliquée à la transaction : ${libelle(posee)}`;
+  if (actuelle) return `Catégorie de la transaction conservée : ${libelle(actuelle)}`;
+  return "Transaction sans catégorie : aucune catégorie reconnue sur ce ticket.";
 }
 
 export const euros = (montant: number | null | undefined, devise: string | null = "EUR") =>

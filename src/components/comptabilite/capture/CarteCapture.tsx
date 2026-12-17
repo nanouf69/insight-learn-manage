@@ -16,7 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { CATEGORIES, getCat } from "@/lib/comptabilite/categoriesRapprochement";
 import {
   annulerAssociation, associerCapture, COMPTES_BANCAIRES, corrigerCapture, dateFr, euros, lienOriginal, lireCapture,
-  listerCandidats, NOMBRE_LECTURES_MAX, statutReel, texteTva, type CaptureJustificatif, type Correction,
+  listerCandidats, MESSAGE_ATTENTE_BANQUE, NOMBRE_LECTURES_MAX, rapprochementAutomatiquePossible, statutReel, texteCategorieTransaction, texteTva, type CaptureJustificatif, type Correction,
 } from "@/lib/comptabilite/captureJustificatifs";
 
 export const CLE_CAPTURES = ["captures-justificatifs"];
@@ -80,6 +80,11 @@ export function CarteCapture({ capture }: { capture: CaptureJustificatif }) {
         </div>
 
         <p className="text-sm">{statut.detail}</p>
+        {rapprochementAutomatiquePossible(capture) && (
+          <p role="note" className="rounded-md border-2 border-destructive bg-destructive/10 p-3 text-base font-bold text-destructive">
+            {MESSAGE_ATTENTE_BANQUE}
+          </p>
+        )}
 
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
           <span>{categorie ? getCat(categorie).label : "Catégorie non proposée"}{!capture.categorie && categorie ? " (suggestion)" : ""}</span>
@@ -97,6 +102,7 @@ export function CarteCapture({ capture }: { capture: CaptureJustificatif }) {
             <p className="text-muted-foreground">
               {dateFr(capture.transaction.date_operation)} · {euros(capture.transaction.montant)} · {capture.transaction.banque}
             </p>
+            <p>{texteCategorieTransaction(capture, (v) => getCat(v).label)}</p>
           </div>
         )}
 

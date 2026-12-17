@@ -2605,6 +2605,13 @@
       "when": 1797523045782,
       "tag": "0371_capture_justificatifs_mobile",
       "breakpoints": true
+    },
+    {
+      "idx": 372,
+      "version": "7",
+      "when": 1797524589641,
+      "tag": "0372_capture_justificatifs_categorie_et_imports",
+      "breakpoints": true
     }
   ]
 }

@@ -95,6 +95,7 @@ def main():
           CREATE TABLE public.transactions_bancaires(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), date_operation date NOT NULL, libelle text NOT NULL, montant numeric NOT NULL, solde numeric, banque text NOT NULL DEFAULT 'BNP Paribas', reference text, categorie text, fournisseur_client text, notes text, statut text NOT NULL DEFAULT 'non_justifie', justificatif_id uuid REFERENCES public.justificatifs(id) ON DELETE SET NULL, source text NOT NULL DEFAULT 'import_csv', releve_id uuid, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), tva_rate numeric, montant_ht numeric, montant_tva numeric, apprenant_id uuid);
           ALTER TABLE public.justificatifs ENABLE ROW LEVEL SECURITY; ALTER TABLE public.transactions_bancaires ENABLE ROW LEVEL SECURITY;''')
         sql((ROOT / 'docs/sql-revue/2026-12-17-capture-justificatifs.sql').read_text())
+        sql((ROOT / 'docs/sql-revue/2026-12-17-capture-justificatifs-categorie.sql').read_text())
         sql(f"INSERT INTO public.user_roles VALUES('{ADMIN}','admin')")
         # Existant fictif, à retrouver intact à la fin.
         j_ancien = sql("INSERT INTO public.justificatifs(nom_fichier,url,statut) VALUES('ancien.pdf','https://exemple.test/a','traite') RETURNING id")
@@ -141,10 +142,10 @@ def main():
         assert rpc(f"capture_justificatif_rapprocher_auto('{c}')") == {'resultat': 'en_attente', 'raison': 'transaction_absente'}
         assert sql(f"SELECT statut FROM public.justificatifs j JOIN public.justificatif_captures k ON k.justificatif_id=j.id WHERE k.id='{c}'") == 'a_traiter'
         t = tx('2026-03-12', 'PAIEMENT CB TOTALENERGIES 1203 LYON', -54.20, statut='non_rapproche')
-        rel = rpc('capture_justificatifs_relancer()')
-        assert rel['associes'] == 1, rel
         jid = sql(f"SELECT justificatif_id FROM public.justificatif_captures WHERE id='{c}'")
         assert etat_tx(t) == f'{jid}|justifie'
+        # Catégorie du ticket posée sur la transaction qui n'en avait pas ; HT et TVA jamais écrits.
+        assert sql(f"SELECT categorie||'|'||coalesce(tva_rate::text,'-')||coalesce(montant_ht::text,'-')||coalesce(montant_tva::text,'-') FROM public.transactions_bancaires WHERE id='{t}'") == 'carburant|---'
         assert rpc('capture_justificatifs_relancer()')['associes'] == 0
         passe('ticket durable sans transaction, associé seul après import (correspondance unique et forte)')
 
@@ -152,6 +153,7 @@ def main():
         ann = rpc(f"capture_justificatif_annuler_association('{c}')")
         assert ann == {'annulee': True, 'transaction_id': t, 'statut_retabli': 'non_rapproche'}, ann
         assert etat_tx(t) == '-|non_rapproche'
+        assert sql(f"SELECT coalesce(categorie,'vide') FROM public.transactions_bancaires WHERE id='{t}'") == 'vide'
         assert rpc(f"capture_justificatif_rapprocher_auto('{c}')")['resultat'] == 'en_attente'
         assert rpc(f"capture_justificatif_annuler_association('{c}')")['annulee'] is False
         assert sql(f"SELECT count(*) FROM public.justificatif_captures WHERE id='{c}'") == '1'
@@ -247,7 +249,43 @@ def main():
         avant = sql(f"SELECT md5(string_agg(x, '|')) FROM (SELECT '{temoin}') s(x)")
         assert temoin == sql(f"SELECT md5(t::text) FROM public.transactions_bancaires t WHERE id='{t_ancienne}'") + sql(f"SELECT md5(j::text) FROM public.justificatifs j WHERE id='{j_ancien}'"), (apres, avant)
         passe('statut réel relu dans la base ; transaction et justificatif existants strictement identiques')
-        print(f'{len(OK)}/10 PASS')
+        # 11. Catégorie : jamais écrasée, jamais inconnue, retirée à l'annulation seulement si inchangée.
+        tk = sql("INSERT INTO public.transactions_bancaires(date_operation,libelle,montant,categorie) VALUES('2026-09-02','CB SHELL LYON',-40.00,'transport') RETURNING id")
+        ck = capture(fournisseur='Shell', date='2026-09-01', ttc=40.00)
+        assert rpc(f"capture_justificatif_rapprocher_auto('{ck}')")['resultat'] == 'associe'
+        assert sql(f"SELECT categorie FROM public.transactions_bancaires WHERE id='{tk}'") == 'transport'
+        rpc(f"capture_justificatif_annuler_association('{ck}')")
+        assert sql(f"SELECT categorie FROM public.transactions_bancaires WHERE id='{tk}'") == 'transport'
+        cl = capture(fournisseur='Ikea', date='2026-09-10', ttc=75.00)
+        rpc(f"capture_justificatif_corriger('{cl}','{{\"categorie\":\"inventee\"}}'::jsonb)")
+        tl = tx('2026-09-11', 'CB IKEA ST PRIEST', -75.00)
+        assert etat_tx(tl).endswith('|justifie') and sql(f"SELECT coalesce(categorie,'vide') FROM public.transactions_bancaires WHERE id='{tl}'") == 'vide'
+        cm = capture(fournisseur='Decathlon', date='2026-09-15', ttc=22.00)
+        rpc(f"capture_justificatif_corriger('{cm}','{{\"categorie\":\"materiel\"}}'::jsonb)")
+        tm = tx('2026-09-16', 'CB DECATHLON BRON', -22.00)
+        assert sql(f"SELECT categorie FROM public.transactions_bancaires WHERE id='{tm}'") == 'materiel'  # confirmée > suggérée
+        sql(f"UPDATE public.transactions_bancaires SET categorie='fournitures' WHERE id='{tm}'")  # changée à la main ensuite
+        rpc(f"capture_justificatif_annuler_association('{cm}')")
+        assert sql(f"SELECT categorie FROM public.transactions_bancaires WHERE id='{tm}'") == 'fournitures'
+        import re
+        ecran = re.findall(r'value: "([a-z_]+)"', (ROOT / 'src/lib/comptabilite/categoriesRapprochement.ts').read_text())
+        assert len(ecran) == 31 and all(sql(f"SELECT public.capture_justificatif_categorie_valide('{v}')") == 't' for v in ecran)
+        assert sql("SELECT public.capture_justificatif_categorie_valide('inventee')") == 'f'
+        passe('catégorie existante appliquée seulement sur transaction sans catégorie, jamais de TVA écrite, retrait prudent à l’annulation')
+
+        # 12. Arrivée de transactions sans utilisateur (synchronisation horaire) et import jamais bloqué.
+        cn = capture(fournisseur='Castorama', date='2026-10-01', ttc=18.00)
+        cd = capture(fournisseur='Castorama', date='2026-10-20', ttc=33.00)
+        avant = sql('SELECT count(*) FROM public.transactions_bancaires')
+        sql("RESET ROLE; RESET request.jwt.claim.sub; INSERT INTO public.transactions_bancaires(date_operation,libelle,montant,source) VALUES('2026-10-02','CB CASTORAMA LYON',-18.00,'revolut_api'),('2026-10-21','CB CASTORAMA A',-33.00,'revolut_api'),('2026-10-22','CB CASTORAMA B',-33.00,'revolut_api')")
+        par = {x['id']: x for x in rpc('capture_justificatifs_liste(100)')}
+        assert par[cn]['transaction']['libelle'] == 'CB CASTORAMA LYON' and par[cn]['transaction']['categorie'] == 'carburant'
+        assert par[cd]['transaction'] is None and par[cd]['nb_candidats'] == 2  # deux transactions possibles : validation manuelle
+        sql("CREATE OR REPLACE FUNCTION public.capture_justificatifs_relancer_interne() RETURNS jsonb LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'panne fictive'; END$$")
+        sql("INSERT INTO public.transactions_bancaires(date_operation,libelle,montant) VALUES('2026-11-01','IMPORT MALGRE PANNE',-1)")
+        assert int(sql('SELECT count(*) FROM public.transactions_bancaires')) == int(avant) + 4
+        passe('synchronisation sans utilisateur : association sûre faite, doute laissé à valider, import jamais bloqué par une panne')
+        print(f'{len(OK)}/12 PASS')
     finally:
         subprocess.run(AS_USER + [PG_CTL, '-D', TMP + '/data', '-m', 'immediate', 'stop'], env=ENV, stdout=subprocess.DEVNULL)
 

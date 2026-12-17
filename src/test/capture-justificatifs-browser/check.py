@@ -14,9 +14,9 @@ async def scenario(browser, width):
                 'analyse_statut': 'reussie', 'analyse_erreur': None, 'analyse_debut': None, 'analyse_tentatives': 1, 'lisibilite': 'bonne',
                 'fournisseur': 'STATION FICTIVE DUPONT', 'date_piece': '2026-12-03', 'montant_ttc': 63.6, 'montant_ht': 53, 'devise': 'EUR', 'sens': 'depense',
                 'tva_lignes': [{'taux': 20, 'base_ht': 53, 'montant_tva': 10.6}], 'tva_a_verifier': False, 'categorie_suggeree': 'carburant', 'categorie': None, 'banque': None,
-                'derniere_association': {'transaction_id': TX, 'mode': 'manuelle'} if etat['associee'] else None,
-                'transaction': {'id': TX, 'date_operation': '2026-12-04', 'libelle': 'CB STATION FICTIVE 0312', 'montant': -63.6, 'banque': 'BNP Paribas', 'statut': 'justifie'} if etat['associee'] else None,
-                'nb_candidats': 0 if etat['associee'] else 2}
+                'derniere_association': {'transaction_id': TX, 'mode': 'manuelle', 'categorie_appliquee': 'carburant'} if etat['associee'] else None,
+                'transaction': {'id': TX, 'date_operation': '2026-12-04', 'libelle': 'CB STATION FICTIVE 0312', 'montant': -63.6, 'banque': 'BNP Paribas', 'statut': 'justifie', 'categorie': 'carburant'} if etat['associee'] else None,
+                'nb_candidats': 0 if (etat['associee'] or etat.get('attente')) else 2}
 
     async def transport(route):
         r = route.request; u = r.url
@@ -84,11 +84,23 @@ async def scenario(browser, width):
         await fen.get_by_role('button', name='Associer').first.click()
         await expect(carte).to_contain_text('Associé à la main à la transaction bancaire.')
         await expect(carte).to_contain_text('CB STATION FICTIVE 0312')
+        await expect(carte).to_contain_text('Catégorie appliquée à la transaction')
         await expect(carte.get_by_role('button', name='Modifier')).to_have_count(0)
         # Annulation.
         await carte.get_by_role('button', name="Annuler l'association").click()
         await page.get_by_role('alertdialog').get_by_role('button', name="Annuler l'association").click()
         await expect(carte).to_contain_text('À valider')
+        await expect(carte).not_to_contain_text('sera automatiquement rapproché')
+        # En attente de la banque : message rouge bien visible.
+        etat['attente'] = True
+        await page.get_by_role('button', name='Rechercher les transactions').click()
+        note = carte.get_by_role('note')
+        await expect(note).to_have_text('Ce justificatif sera automatiquement rapproché et catégorisé lors du prochain rapprochement bancaire, si une transaction correspondante est trouvée.')
+        couleur = await note.evaluate('e => getComputedStyle(e).color')
+        r, g, b_ = [int(float(x)) for x in re.findall(r'[\d.]+', couleur)[:3]]
+        assert r > 150 and g < 110 and b_ < 110, couleur
+        assert int(await note.evaluate('e => getComputedStyle(e).fontWeight')) >= 700
+        await expect(carte).to_contain_text('En attente de la banque')
         # Pas de débordement horizontal.
         assert await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'), 'débordement horizontal'
         inattendus = [a for a in etat['appels'] if a.startswith('AUTRE') and 'auth/v1' not in a and 'fonts.g' not in a]
