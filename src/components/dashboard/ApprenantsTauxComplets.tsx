@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, RefreshCw, RotateCcw, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/supabase/fetch-all-rows";
 import { useAuth } from "@/contexts/AuthContext";
 import { apprenantsCompletsVisibles, chargerTauxCompletApprenant, type ApprenantTauxComplet } from "@/lib/apprenantsTauxComplets";
+import { indexerDatesEntrainement, libelleEntrainementPratique, libellePeriodeFormation, type ReservationPratiqueLite } from "@/lib/datesFormationApprenant";
 import { useEdofValides } from "@/components/examens/EdofValideBadge";
 import { safeGetItem, safeSetItem } from "@/lib/safeStorage";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,7 +25,7 @@ function lireRetires(key: string): string[] {
 }
 
 async function analyserParPetitsGroupes(
-  apprenants: Array<Pick<ApprenantTauxComplet, "id" | "prenom" | "nom" | "type_apprenant" | "formation_choisie">>,
+  apprenants: Array<Pick<ApprenantTauxComplet, "id" | "prenom" | "nom" | "type_apprenant" | "formation_choisie" | "date_debut_formation" | "date_fin_formation">>,
   surResultat?: (row: ApprenantTauxComplet) => void,
 ) {
   const resultats: ApprenantTauxComplet[] = [];
@@ -76,7 +78,7 @@ export function ApprenantsTauxComplets({ onNavigateToApprenant }: { onNavigateTo
     queryFn: async () => {
       const { data, error } = await supabase
         .from("apprenants")
-        .select("id,prenom,nom,type_apprenant,formation_choisie")
+        .select("id,prenom,nom,type_apprenant,formation_choisie,date_debut_formation,date_fin_formation")
         .is("deleted_at", null)
         .gte("created_at", DEPUIS_SEPTEMBRE)
         .order("nom")
@@ -90,6 +92,16 @@ export function ApprenantsTauxComplets({ onNavigateToApprenant }: { onNavigateTo
   });
 
   const edof = useEdofValides();
+  const reservations = useQuery({
+    queryKey: ["reservations-pratique-dates"],
+    enabled: !!user,
+    staleTime: 5 * 60 * 1000,
+    gcTime: 30 * 60 * 1000,
+    refetchOnWindowFocus: false,
+    queryFn: () => fetchAllRows<ReservationPratiqueLite>((from, to) =>
+      supabase.from("reservations_pratique_actives").select("apprenant_id,date_choisie").order("id").range(from, to)),
+  });
+  const datesParApprenant = useMemo(() => indexerDatesEntrainement(reservations.data ?? []), [reservations.data]);
   const toutesLignes = query.isFetching ? partiels : (query.data ?? partiels);
   const lignes = apprenantsCompletsVisibles(edof.data ? toutesLignes : [], idsRetires, edof.data)
     .sort((a, b) => `${a.nom ?? ""} ${a.prenom ?? ""}`.localeCompare(`${b.nom ?? ""} ${b.prenom ?? ""}`, "fr"));
@@ -115,15 +127,29 @@ export function ApprenantsTauxComplets({ onNavigateToApprenant }: { onNavigateTo
           {erreurs > 0 && <p role="alert" className="text-sm text-destructive">{erreurs} dossier(s) ont un taux indisponible et ne sont pas classés à 100 % sans preuve.</p>}
           {!lignes.length && !query.isFetching ? <p className="text-sm text-muted-foreground">{toutesLignes.some((row) => row.complet && idsRetires.includes(row.id)) ? "Tous les apprenants à 100 % restants sont masqués. Utilisez « Réafficher » pour les retrouver." : "Aucun apprenant à 100 % dans ce périmètre."}</p>
             : lignes.length > 0 ? <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
-              {lignes.map((row) => <div key={row.id} className="flex items-center gap-2 rounded-lg border bg-card p-3">
-                <Button variant="link" className="h-auto min-w-0 flex-1 justify-start whitespace-normal p-0 text-left font-medium" onClick={() => onNavigateToApprenant(row.id)}>{[row.prenom, row.nom].filter(Boolean).join(" ")}</Button>
-                <div className="flex shrink-0 flex-wrap justify-end gap-1">
-                  <Badge variant={row.tauxJalons !== null && row.tauxJalons >= 100 ? "default" : "outline"}>Jalons {formatTaux(row.tauxJalons)}</Badge>
-                  <Badge variant={row.tauxTotal !== null && row.tauxTotal >= 100 ? "default" : "outline"}>Total {formatTaux(row.tauxTotal)}</Badge>
-                </div>
-                <BoutonCopierNomFamille nom={row.nom} prenom={row.prenom} />
-                <Button variant="ghost" size="icon" className="shrink-0 text-destructive" disabled={!user} title="Retirer de cette liste uniquement" aria-label={`Retirer ${[row.prenom, row.nom].filter(Boolean).join(" ")} de la liste des taux complets`} onClick={() => setARetirer(row)}><X className="h-4 w-4" /></Button>
-              </div>)}
+              {lignes.map((row) => {
+                const entrainement = reservations.isError
+                  ? "lecture impossible"
+                  : reservations.isPending
+                    ? "en cours de lecture"
+                    : libelleEntrainementPratique(datesParApprenant.get(row.id) ?? []);
+                return <div key={row.id} className="rounded-lg border bg-card p-3">
+                  <div className="flex items-center gap-2">
+                    <Button variant="link" className="h-auto min-w-0 flex-1 justify-start whitespace-normal p-0 text-left font-medium" onClick={() => onNavigateToApprenant(row.id)}>{[row.prenom, row.nom].filter(Boolean).join(" ")}</Button>
+                    <div className="flex shrink-0 flex-wrap justify-end gap-1">
+                      <Badge variant={row.tauxJalons !== null && row.tauxJalons >= 100 ? "default" : "outline"}>Jalons {formatTaux(row.tauxJalons)}</Badge>
+                      <Badge variant={row.tauxTotal !== null && row.tauxTotal >= 100 ? "default" : "outline"}>Total {formatTaux(row.tauxTotal)}</Badge>
+                    </div>
+                    <BoutonCopierNomFamille nom={row.nom} prenom={row.prenom} />
+                    <Button variant="ghost" size="icon" className="shrink-0 text-destructive" disabled={!user} title="Retirer de cette liste uniquement" aria-label={`Retirer ${[row.prenom, row.nom].filter(Boolean).join(" ")} de la liste des taux complets`} onClick={() => setARetirer(row)}><X className="h-4 w-4" /></Button>
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    <span className="font-semibold">Entraînement pratique :</span> {entrainement}
+                    <span className="mx-1">·</span>
+                    <span className="font-semibold">Formation :</span> {libellePeriodeFormation(row.date_debut_formation, row.date_fin_formation)}
+                  </p>
+                </div>;
+              })}
             </div> : null}
         </>}
     </CardContent>

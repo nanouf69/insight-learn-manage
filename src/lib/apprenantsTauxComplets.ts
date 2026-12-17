@@ -10,6 +10,9 @@ export interface ApprenantTauxComplet {
   nom: string | null;
   type_apprenant: string | null;
   formation_choisie: string | null;
+  /** Dates enregistrées dans le dossier CRM ; jamais inventées ni remplacées par la date du jour. */
+  date_debut_formation?: string | null;
+  date_fin_formation?: string | null;
   tauxJalons: number | null;
   tauxTotal: number | null;
   complet: boolean;
@@ -39,6 +42,8 @@ export async function chargerTauxCompletApprenant(apprenant: {
   nom: string | null;
   type_apprenant: string | null;
   formation_choisie: string | null;
+  date_debut_formation?: string | null;
+  date_fin_formation?: string | null;
 }): Promise<ApprenantTauxComplet> {
   try {
     const regle = regleSuiviFormation(apprenant);
