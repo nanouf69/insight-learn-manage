@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { GraduationCap, LogIn, Loader2, KeyRound, ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { estErreurStockagePlein, resumerStockageNavigateur } from "@/lib/diagnosticStockageLocal";
 
 interface StudentLoginProps {
   onLogin: () => void;
@@ -47,11 +48,24 @@ const StudentLogin = ({ onLogin }: StudentLoginProps) => {
 
       saisieMemoire.password = "";
       onLogin();
-    } catch {
+    } catch (erreur) {
+      // Le serveur peut avoir accepté la connexion alors que le navigateur n'a pas
+      // pu l'enregistrer (stockage plein) : le dire clairement et en garder une
+      // trace (noms et tailles seulement, aucun contenu, rien n'est supprimé).
+      const stockagePlein = estErreurStockagePlein(erreur);
+      console.error("[StudentLogin] connexion non enregistrée sur l'appareil", {
+        nom: (erreur as { name?: string } | null)?.name ?? null,
+        message: erreur instanceof Error ? erreur.message : String(erreur),
+        stockagePlein,
+        stockage: resumerStockageNavigateur(),
+      });
       toast({
-        title: "Erreur",
-        description: "Une erreur est survenue",
+        title: stockagePlein ? "Connexion impossible sur ce navigateur" : "Erreur",
+        description: stockagePlein
+          ? "Vos identifiants sont corrects, mais ce navigateur n'a plus de place pour enregistrer la connexion. Ouvrez une fenêtre de navigation privée ou un autre navigateur, puis reconnectez-vous. N'effacez pas les données de ce navigateur : vos réponses y sont conservées. Prévenez le centre."
+          : "Une erreur est survenue",
         variant: "destructive",
+        duration: stockagePlein ? 60000 : undefined,
       });
     } finally {
       setLoading(false);
