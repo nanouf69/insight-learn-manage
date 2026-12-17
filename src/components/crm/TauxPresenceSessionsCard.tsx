@@ -64,7 +64,10 @@ export function calculerTauxPresenceHeures(emargements: any[], inscriptions: any
       pratiquesVues.add(sessionId);
       const jour = d10(s.date_debut);
       const heures = heuresSessionPourApprenant(s, filiere) ?? 0;
-      if (estTa && jour >= BORNE_PASSERELLE_TA) {
+      // Deux fiches administratives pour la même journée VTC ne créent pas
+      // une deuxième obligation : présentiel et e-learning restent à 6 h.
+      // La borne historique TA demeure strictement réservée à ce parcours.
+      if ((estTa && jour >= BORNE_PASSERELLE_TA) || String(filiere ?? '').toLowerCase() === 'vtc') {
         const deja = pratiquePrevueParDate.get(jour) ?? 0;
         if (heures > deja) { cible.prevues += heures - deja; pratiquePrevueParDate.set(jour, heures); }
       } else cible.prevues += heures;

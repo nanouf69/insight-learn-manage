@@ -52,3 +52,21 @@ describe('VTC présentiel TOTAL théorie + 6 heures de pratique', () => {
     expect(calculerTauxPresenceHeures([morning,morning,afternoon],ins,'vtc',reservations,configs).pratique.faites).toBe(6);
   });
 });
+
+describe('VTC e-learning : une journée pratique reste prévue pour 6 h', () => {
+  it('deux sessions distinctes le même jour ne produisent pas 12 h ni un taux de 50 %', () => {
+    const jour = '2026-12-02';
+    const session = (id: string, heures_total: number | null) => ({
+      id: `inscription-${id}`, liste_attente: false, emargements_exclus: false,
+      sessions: { id, type_session: 'pratique_vtc', nom: 'Formation pratique VTC fictive', statut: 'planifiee', date_debut: jour, date_fin: jour, heure_debut: '09:00', heure_fin: '16:00', heures_total },
+    });
+    const image = `data:image/png;base64,${'A'.repeat(400)}`;
+    const signatures = ['matin', 'apres_midi'].map(demi_journee => ({ date_emargement: jour, demi_journee, signature_data_url: image, absent: false, masque: false }));
+    const reservations = [{ date_choisie: jour, type_formation: 'vtc', creneau: 'journee' }];
+    const configs = [{ day_time_slots: { [jour]: { matin: '9h-12h', apresmidi: '13h-16h' } } }];
+    const resultat = calculerTauxPresenceHeures(signatures, [session('pratique-a', 6), session('pratique-b', null)], 'vtc', reservations, configs, [], false, []);
+
+    expect(resultat.pratique).toMatchObject({ faites: 6, prevues: 6, datesEntrainement: [jour] });
+    expect(tauxTotalPresence(resultat)).toMatchObject({ faites: 6, prevues: 6, pct: 100 });
+  });
+});
