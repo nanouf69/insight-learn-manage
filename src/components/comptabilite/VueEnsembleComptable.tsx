@@ -56,7 +56,7 @@ export default function VueEnsembleComptable() {
   const [ouverture, setOuverture] = useState<OuvertureComposition | null>(null);
   const q = useQuery({ queryKey: ["tableau-bord-comptable"], queryFn: lireTableauBordComptable, staleTime: 0, refetchOnWindowFocus: true });
   const ouvrir: OuvrirDetail = (composer, montantClique, toutAfficher = false) => setOuverture({
-    composition: avecDatesReceptionBanque(composer(), q.data?.factures ?? [], q.data?.transactions ?? null, q.data?.justificatifs ?? null),
+    composition: avecDatesReceptionBanque(composer(), q.data?.factures ?? [], q.data?.transactions ?? null, q.data?.justificatifs ?? null, (q.data?.importsCdc ?? []).flat()),
     montantClique, toutAfficher,
   });
 

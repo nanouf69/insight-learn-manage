@@ -26,6 +26,9 @@ export interface LigneComposition {
   reglement: string | null;
   /** Dates réelles de crédits bancaires, sans déduire un paiement intégral. null = lecture non disponible. */
   datesBanque?: string[] | null;
+  /** Crédits bancaires dont le libellé porte seulement le n° de dossier CPF (acompte ou virement sans n° de facture),
+   * retenus uniquement quand ce dossier correspond à une seule facture CPF. */
+  datesBanqueDossier?: { date: string; nature: "acompte" | "dossier" }[];
   datesEncaisse?: { date: string; source: "Relevé CDC — versé" | "Paiement enregistré" }[];
 }
 export interface Composition {
@@ -62,24 +65,48 @@ export const numerosComposition = (c: Composition): string =>
   [...new Set(c.lignes.filter(l => l.factureId).map(l => l.numero).filter(n => n && n !== "—"))].join("\n");
 
 /** Affichage seul : lien justificatif→facture, ou libellé CPF à numéro de facture exact et unique.
- * Un dossier seul, un nom, un montant similaire ou une date CDC ne prouvent jamais la réception. */
+ * À défaut de numéro de facture, un libellé « CPF <dossier> » (acompte ou virement au dossier seul) est rattaché
+ * uniquement si ce dossier correspond à une seule facture CPF (dossier de la facture ou relevé Caisse des Dépôts),
+ * avec une mention distincte. Un nom, un montant similaire ou une date CDC ne prouvent jamais la réception. */
 export function avecDatesReceptionBanque(
-  c: Composition, factures: FactureTableau[], transactions: TransactionTableau[] | null,
+  c: Composition, factures: (FactureTableau & { numero_dossier_cpf?: string | null })[], transactions: TransactionTableau[] | null,
   justificatifs: { id: string; facture_id: string | null }[] | null,
+  lignesCdc: { dossier: string; numero: string; type: string }[] = [],
 ): Composition {
   if (!transactions || !justificatifs) return { ...c, lignes: c.lignes.map(l => ({ ...l, datesBanque: null })) };
   const parNumero = new Map<string, string[]>();
+  const parDossier = new Map<string, Set<string>>();
   const ids = new Set(factures.map(f => f.id));
+  const lier = (dossier: string | null | undefined, id: string) => {
+    for (const d of (dossier ?? "").split(/[\s/,;|+]+/).map(cleNumero)) if (/^\d{6,}$/.test(d)) parDossier.set(d, (parDossier.get(d) ?? new Set()).add(id));
+  };
   for (const f of factures.filter(estFactureCpf)) {
     const k = cleNumero(f.numero);
     if (k) parNumero.set(k, [...(parNumero.get(k) ?? []), f.id]);
+    if (f.statut !== "brouillon" && f.statut !== "annulee") lier(f.numero_dossier_cpf, f.id);
+  }
+  for (const l of lignesCdc) {
+    if (l.type.trim().toUpperCase() === "AVANCE") continue;
+    const cibles = parNumero.get(cleNumero(l.numero)) ?? [];
+    if (cibles.length === 1) lier(l.dossier, cibles[0]);
   }
   const recus = new Map(justificatifs.map(j => [j.id, j.facture_id]));
   const dates = new Map<string, Set<string>>();
+  const datesDossier = new Map<string, Map<string, "acompte" | "dossier">>();
   for (const t of transactions) {
     if (!(Number(t.montant) > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(t.date_operation ?? "")) continue;
+    const libelle = (t.libelle ?? "").trim();
     const explicite = t.justificatif_id ? recus.get(t.justificatif_id) : null;
-    const m = /(?:^|\s)CPF\s+\d{6,}\s+(\S+)\s*$/i.exec((t.libelle ?? "").trim());
+    const dossierSeul = /(?:^|\s)CPF\s+(\d{6,})(?:\s+(acompte)\S*)?\s*$/i.exec(libelle);
+    if (dossierSeul && !(explicite && ids.has(explicite))) {
+      const cibles = parDossier.get(cleNumero(dossierSeul[1]));
+      if (cibles?.size === 1) {
+        const id = [...cibles][0], liste = datesDossier.get(id) ?? new Map<string, "acompte" | "dossier">();
+        liste.set(t.date_operation!, dossierSeul[2] ? "acompte" : liste.get(t.date_operation!) ?? "dossier"); datesDossier.set(id, liste);
+      }
+      continue;
+    }
+    const m = /(?:^|\s)CPF\s+\d{6,}\s+(\S+)\s*$/i.exec(libelle);
     const candidats = m ? parNumero.get(cleNumero(m[1])) ?? [] : [];
     const cible = explicite && ids.has(explicite) ? explicite : candidats.length === 1 ? candidats[0] : null;
     // Deux sources contradictoires ne sont pas une preuve d'affectation.
@@ -87,7 +114,11 @@ export function avecDatesReceptionBanque(
     const liste = dates.get(cible) ?? new Set<string>();
     liste.add(t.date_operation!); dates.set(cible, liste);
   }
-  return { ...c, lignes: c.lignes.map(l => ({ ...l, datesBanque: l.factureId ? [...(dates.get(l.factureId) ?? [])].sort() : l.datesBanque ?? [] })) };
+  return { ...c, lignes: c.lignes.map(l => ({
+    ...l,
+    datesBanque: l.factureId ? [...(dates.get(l.factureId) ?? [])].sort() : l.datesBanque ?? [],
+    datesBanqueDossier: l.factureId ? [...(datesDossier.get(l.factureId) ?? [])].map(([date, nature]) => ({ date, nature })).sort((a, b) => a.date.localeCompare(b.date)) : [],
+  })) };
 }
 
 export interface SourcesComposition {

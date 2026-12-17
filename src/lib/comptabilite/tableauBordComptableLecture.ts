@@ -31,7 +31,7 @@ export interface DonneesTableauBord {
 
 export async function lireTableauBordComptable(): Promise<DonneesTableauBord> {
   const [factures, paiements, transactions, traces, revisions, exportsCdc, apprenants, rattachements, dossiersCpf, justificatifs] = await Promise.all([
-    toutLire<FactureAttente>("factures", "id,numero,date_emission,date_echeance,apprenant_id,client_nom,client_siret,type_financement,statut,montant_ht,montant_ttc", "id"),
+    toutLire<FactureAttente>("factures", "id,numero,date_emission,date_echeance,apprenant_id,client_nom,client_siret,type_financement,statut,montant_ht,montant_ttc,numero_dossier_cpf", "id"),
     toutLire<PaiementTableau>("facture_paiements", "id,facture_id,date_paiement,montant", "id"),
     toutLire<TransactionTableau>("transactions_bancaires", "id,date_operation,libelle,montant,banque,reference,justificatif_id", "id"),
     toutLire<TraceTableau>("factures_supprimees", "id,facture_id,numero,client_nom,type_financement,montant_ttc,date_emission,deleted_at,deleted_by_email,motif,snapshot", "id"),

@@ -94,7 +94,8 @@ export default function PanneauComposition({ ouverture, onFermer }: { ouverture:
                         <TableCell className="text-right tabular-nums whitespace-nowrap">{euros(l.montant)}</TableCell>
                         <TableCell className="text-sm min-w-[12rem]">
                           {!!l.datesBanque?.length && l.datesBanque.map(d => <div key={d}><time dateTime={d}>{jour(d)}</time><span className="block text-xs text-muted-foreground">Compte bancaire</span></div>)}
-                          {!l.datesBanque?.length && <span className="text-muted-foreground">{l.datesBanque == null ? "Date bancaire non vérifiée" : "Date bancaire non retrouvée"}</span>}
+                          {l.datesBanqueDossier?.map(d => <div key={`${d.date}-${d.nature}`}><time dateTime={d.date}>{jour(d.date)}</time><span className="block text-xs text-muted-foreground">{d.nature === "acompte" ? "Compte bancaire — acompte (virement au n° de dossier)" : "Compte bancaire — virement au n° de dossier"}</span></div>)}
+                          {!l.datesBanque?.length && !l.datesBanqueDossier?.length && <span className="text-muted-foreground">{l.datesBanque == null ? "Date bancaire non vérifiée" : "Date bancaire non retrouvée"}</span>}
                         </TableCell>
                         {avecReglement && <TableCell className="text-sm text-muted-foreground min-w-[14rem]">{l.reglement ?? "—"}</TableCell>}
                       </TableRow>
@@ -103,7 +104,7 @@ export default function PanneauComposition({ ouverture, onFermer }: { ouverture:
                 </Table>
               )}
             </div>
-            <p className="mt-2 text-xs text-muted-foreground">Uniquement les dates de crédits retrouvés sur vos relevés bancaires et reliés à cette facture. Les dates de règlement de la Caisse des Dépôts et les paiements déclarés ne remplacent jamais une date bancaire manquante. « Date bancaire non retrouvée » ne signifie pas que la facture est impayée.</p>
+            <p className="mt-2 text-xs text-muted-foreground">Uniquement les dates de crédits retrouvés sur vos relevés bancaires et reliés à cette facture. Un virement qui porte seulement le n° de dossier (acompte compris) est repris quand ce dossier correspond à une seule facture. Les dates de règlement de la Caisse des Dépôts et les paiements déclarés ne remplacent jamais une date bancaire manquante. « Date bancaire non retrouvée » ne signifie pas que la facture est impayée.</p>
             {c.lignes.length > limite && (
               <div className="mt-3 flex justify-center gap-2">
                 <Button variant="outline" size="sm" onClick={() => setLimite(l => l + PAS * 5)}>Afficher plus ({c.lignes.length - limite} restantes)</Button>
