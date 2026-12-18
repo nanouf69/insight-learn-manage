@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { chargerTous, chargerFc, compterAnnee, detailAnnee, type LigneDetail } from "@/lib/reports/rapportActiviteDonnees";
+import { chargerTous, chargerFc, compterAnnee, detailAnnee, examenPratique, type LigneDetail } from "@/lib/reports/rapportActiviteDonnees";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ function ListeEleves({ lignes, avecResultat }: { lignes: LigneDetail[]; avecResu
   if (lignes.length === 0) return <p className="text-sm text-muted-foreground">Aucun élève.</p>;
   return (
     <Table>
-      <TableHeader><TableRow><TableHead>Nom</TableHead><TableHead>Prénom</TableHead><TableHead>Formation</TableHead><TableHead>Examen théorique</TableHead>{avecResultat && <TableHead>Résultat</TableHead>}<TableHead></TableHead></TableRow></TableHeader>
+      <TableHeader><TableRow><TableHead>Nom</TableHead><TableHead>Prénom</TableHead><TableHead>Formation</TableHead><TableHead>Examen théorique</TableHead>{avecResultat && <TableHead>Résultat théorique</TableHead>}<TableHead>Examen pratique</TableHead><TableHead></TableHead></TableRow></TableHeader>
       <TableBody>
         {lignes.map(r => (
           <TableRow key={r.id} data-testid="rapport-eleve">
@@ -26,6 +26,11 @@ function ListeEleves({ lignes, avecResultat }: { lignes: LigneDetail[]; avecResu
             <TableCell>{r.cat}</TableCell>
             <TableCell>{jourFr(r.dateIso, r.date_examen_theorique)}</TableCell>
             {avecResultat && <TableCell>{LIBELLE_RESULTAT[(r.resultat_examen || "").toLowerCase()] ?? "—"}</TableCell>}
+            <TableCell data-testid="rapport-pratique">{(() => {
+              const p = examenPratique(r);
+              const ton = { admis: "font-semibold text-emerald-700", non_admis: "font-semibold text-destructive", attente: "font-medium text-amber-600", aucun: "text-muted-foreground" }[p.ton];
+              return <><span className={ton}>{p.libelle}</span>{p.date && <span className="block text-xs text-muted-foreground">{p.date}</span>}</>;
+            })()}</TableCell>
             <TableCell><Link className="text-primary underline" to={`/?section=crm&apprenant=${r.id}`} target="_blank" rel="noopener noreferrer">Ouvrir la fiche</Link></TableCell>
           </TableRow>
         ))}

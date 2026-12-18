@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { compterAnnee, dateExamenIso, detailAnnee, type Row } from "@/lib/reports/rapportActiviteDonnees";
+import { compterAnnee, dateExamenIso, detailAnnee, examenPratique, type Row } from "@/lib/reports/rapportActiviteDonnees";
 
 // Données fictives uniquement.
 const r = (id: string, type: string, date: string | null, resultat: string | null): Row => ({
@@ -32,6 +32,14 @@ describe("Rapport d'activité — détail et élèves sans résultat", () => {
     expect(d.sansResultat.map(x => x.id)).toEqual(["3", "4"]);
     expect(detailAnnee(rows.map(x => (x.id === "3" ? { ...x, resultat_examen: "oui" } : x)), "2026", "2026-12-18").sansResultat.map(x => x.id)).toEqual(["4"]);
   });
+  it("affiche l'examen pratique tel qu'enregistré, sans changer les comptes", () => {
+    expect(examenPratique({ resultat_examen_pratique: "oui", date_examen_pratique: "2026-03-02" })).toEqual({ libelle: "Admis", date: "02/03/2026", ton: "admis" });
+    expect(examenPratique({ resultat_examen_pratique: "non", date_examen_pratique: null })).toMatchObject({ libelle: "Non admis", ton: "non_admis" });
+    expect(examenPratique({ resultat_examen_pratique: "", date_examen_pratique: "17 et 18 novembre 2026" })).toEqual({ libelle: "Résultat non saisi", date: "17 et 18 novembre 2026", ton: "attente" });
+    expect(examenPratique({ resultat_examen_pratique: null, date_examen_pratique: null })).toMatchObject({ libelle: "Pas d'examen pratique enregistré", ton: "aucun" });
+    const avec = rows.map(x => (x.id === "1" ? { ...x, resultat_examen_pratique: "non" } : x));
+    expect(compterAnnee(avec, [], "2026").stats).toEqual(compterAnnee(rows, [], "2026").stats);
+  });
   it("un clic sur un chiffre ouvre la liste des élèves, et l'onglet liste les élèves sans résultat avec le lien vers la fiche", async () => {
     render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><RapportActivitePage /></MemoryRouter></QueryClientProvider>);
     fireEvent.click(await screen.findByRole("button", { name: "Voir les élèves : Total des candidats VTC" }));
@@ -39,6 +47,7 @@ describe("Rapport d'activité — détail et élèves sans résultat", () => {
     expect(within(dialogue).getAllByTestId("rapport-eleve")).toHaveLength(2);
     expect(within(dialogue).getByText("NOM1")).toBeInTheDocument();
     expect(within(dialogue).getByText("Non admis")).toBeInTheDocument();
+    expect(within(dialogue).getAllByTestId("rapport-pratique")[0]).toHaveTextContent("Pas d'examen pratique enregistré");
     fireEvent.keyDown(dialogue, { key: "Escape" });
     const onglet = screen.getByRole("tab", { name: "Sans résultat (2)" });
     fireEvent.mouseDown(onglet); fireEvent.click(onglet);

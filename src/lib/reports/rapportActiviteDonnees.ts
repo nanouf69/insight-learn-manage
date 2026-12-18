@@ -4,6 +4,8 @@ export type Row = {
   id: string; nom: string | null; prenom: string | null; type_apprenant: string | null;
   resultat_examen: string | null; date_examen_theorique: string | null;
   date_debut_formation: string | null; date_fin_formation: string | null; created_at: string;
+  /** Examen pratique : affichage seul dans le détail, n'entre pas dans les comptes. */
+  resultat_examen_pratique?: string | null; date_examen_pratique?: string | null;
 };
 
 export const annee = (s?: string | null) => s?.match(/(20\d\d)/)?.[1] ?? null;
@@ -23,7 +25,7 @@ export async function chargerTous(): Promise<Row[]> {
   const out: Row[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase.from("apprenants")
-      .select("id, nom, prenom, type_apprenant, resultat_examen, date_examen_theorique, date_debut_formation, date_fin_formation, created_at")
+      .select("id, nom, prenom, type_apprenant, resultat_examen, date_examen_theorique, date_debut_formation, date_fin_formation, created_at, resultat_examen_pratique, date_examen_pratique")
       .is("deleted_at", null).not("type_apprenant", "is", null)
       .range(from, from + 999);
     if (error) throw error;
@@ -99,6 +101,18 @@ export function dateExamenIso(s?: string | null): string | null {
   const fr = /(\d{1,2})(?:er)?\s+([a-z]+)\s+(20\d\d)/.exec(v);
   const m = fr ? MOIS.indexOf(fr[2]) : -1;
   return fr && m >= 0 ? `${fr[3]}-${String(m + 1).padStart(2, "0")}-${fr[1].padStart(2, "0")}` : null;
+}
+
+const LIBELLES_PRATIQUE: Record<string, string> = { oui: "Admis", non: "Non admis", absent: "Absent", deplace: "Déplacé", reporte: "Reporté", annule: "Annulé" };
+/** Examen pratique tel qu'enregistré sur la fiche : résultat, date, et ton d'affichage. Rien n'est déduit. */
+export function examenPratique(r: Pick<Row, "resultat_examen_pratique" | "date_examen_pratique">): { libelle: string; date: string | null; ton: "admis" | "non_admis" | "attente" | "aucun" } {
+  const res = (r.resultat_examen_pratique || "").toLowerCase().trim();
+  const brut = (r.date_examen_pratique || "").trim();
+  // Une saisie sur plusieurs jours (« 17 et 18 novembre 2026 ») est affichée telle quelle.
+  const iso = /^\d{4}-\d{2}-\d{2}/.test(brut) || /^\d{1,2}(er)?\s+\S+\s+20\d\d$/i.test(brut) ? dateExamenIso(brut) : null;
+  const date = iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : brut || null;
+  if (res) return { libelle: LIBELLES_PRATIQUE[res] ?? r.resultat_examen_pratique!.trim(), date, ton: res === "oui" ? "admis" : res === "non" ? "non_admis" : "attente" };
+  return date ? { libelle: "Résultat non saisi", date, ton: "attente" } : { libelle: "Pas d'examen pratique enregistré", date: null, ton: "aucun" };
 }
 
 export type LigneDetail = Row & { cat: string; dateIso: string | null };
