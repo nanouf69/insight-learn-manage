@@ -2626,6 +2626,13 @@
       "when": 1797613084855,
       "tag": "0374_location_document_pdf_immuable",
       "breakpoints": true
+    },
+    {
+      "idx": 375,
+      "version": "7",
+      "when": 1797614063936,
+      "tag": "0375_virements_factures_rapprochements",
+      "breakpoints": true
     }
   ]
 }

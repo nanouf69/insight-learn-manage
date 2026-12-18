@@ -28,6 +28,8 @@ export interface TransactionTableau {
   montant: number | string | null;
   banque?: string | null;
   reference?: string | null;
+  categorie?: string | null;
+  fournisseur_client?: string | null;
 }
 export type TraceTableau = TraceCorbeilleFacture & { type_financement?: string | null };
 

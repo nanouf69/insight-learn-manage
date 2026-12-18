@@ -11,11 +11,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import CpfEnAttentePaiement from "./CpfEnAttentePaiement";
 import DetailHorsCpf from "./DetailHorsCpf";
+import VirementsSansFacture from "./VirementsSansFacture";
 import PanneauComposition, { AideMontants, MontantCliquable, type OuvertureComposition, type OuvrirDetail } from "./PanneauComposition";
 import { avecDatesReceptionBanque, compositionEncaisse, compositionFacture, type ColonneMontant } from "@/lib/comptabilite/compositionMontants";
 import { cpfEnAttentePaiement } from "@/lib/comptabilite/cpfEnAttentePaiement";
 import { detailHorsCpfParAnnee } from "@/lib/comptabilite/detailHorsCpf";
 import { CATEGORIES_HORS_CPF, LIBELLES_HORS_CPF } from "@/lib/comptabilite/financeursHorsCpf";
+import { analyserVirements, type TransactionVirement } from "@/lib/comptabilite/virementsSansFacture";
 import { lireTableauBordComptable } from "@/lib/comptabilite/tableauBordComptableLecture";
 import {
   caEncaisseParAnnee, caFactureParAnnee, filtrerJournal, journalCorrections, totauxCorbeille,
@@ -86,6 +88,10 @@ export default function VueEnsembleComptable() {
       attente: cpfEnAttentePaiement({ factures, traces, releves: relevesCdc ?? [], apprenants, rattachements, dossiers: dossiersCpf }),
       journal: journalCorrections(traces, revisions),
       corbeille: totauxCorbeille(traces),
+      virements: analyserVirements({
+        factures, paiements, transactions: transactions as TransactionVirement[], justificatifs: q.data.justificatifs ?? [], traces,
+        lignesCdc: (relevesCdc ?? []).flatMap(r => r.lignes), apprenants, rattachements, dossiersCpf, liens: q.data.liensVirements ?? [],
+      }),
     };
   }, [q.data]);
 
@@ -311,6 +317,11 @@ export default function VueEnsembleComptable() {
 
       <CpfEnAttentePaiement s={calc.attente} onDetail={ouvrir} />
       <PanneauComposition ouverture={ouverture} onFermer={() => setOuverture(null)} />
+
+      <VirementsSansFacture
+        lignes={calc.virements} factures={calc.sources.factures} nbLignesImportees={(q.data?.transactions ?? []).filter(t => Number(t.montant) > 0).length}
+        enLecture={q.isFetching} onChange={() => q.refetch()}
+      />
 
       <Card>
         <CardHeader>

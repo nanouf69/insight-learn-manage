@@ -12482,6 +12482,46 @@ export type Database = {
         }
         Relationships: []
       }
+      virements_factures_rapprochements: {
+        Row: {
+          annule_le: string | null
+          annule_par: string | null
+          cree_le: string
+          cree_par: string
+          facture_id: string
+          facture_numero: string | null
+          id: string
+          note: string | null
+          operation_id: string
+          transaction_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          annule_le?: string | null
+          annule_par?: string | null
+          cree_le?: string
+          cree_par: string
+          facture_id: string
+          facture_numero?: string | null
+          id?: string
+          note?: string | null
+          operation_id: string
+          transaction_id: string
+        }
+        Update: {
+          annule_le?: string | null
+          annule_par?: string | null
+          cree_le?: string
+          cree_par?: string
+          facture_id?: string
+          facture_numero?: string | null
+          id?: string
+          note?: string | null
+          operation_id?: string
+          transaction_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       bilan_reponse_statuts_effectifs: {
@@ -15318,6 +15358,16 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      virement_facture_annuler: { Args: { p_id: string }; Returns: boolean }
+      virement_facture_rapprocher: {
+        Args: {
+          p_facture_id: string
+          p_note?: string
+          p_operation_id: string
+          p_transaction_id: string
+        }
+        Returns: string
       }
     }
     Enums: {
