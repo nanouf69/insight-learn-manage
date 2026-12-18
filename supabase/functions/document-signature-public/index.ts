@@ -5,7 +5,8 @@ import { depsSupabase } from "../_shared/echecChoixPratiqueDeps.ts";
 import { lienActifAttestation, vuePubliqueAttestation, signerApprenant } from "../_shared/attestationFinCore.ts";
 import { depsAttestation, imageSignatureCentre } from "../_shared/attestationFinDeps.ts";
 import { MODELE_CODE_ATTESTATION } from "../_shared/modeleAttestationFin.ts";
-import { LOCATION_MODEL } from "../_shared/locationSignatureCore.ts";
+import { LOCATION_MODEL, LOCATION_SIGNATURE_ACTIVE, locationLinkActive, signLocation } from "../_shared/locationSignatureCore.ts";
+import { depsLocation } from "../_shared/locationSignatureDeps.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -22,7 +23,7 @@ serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { action, token, reponses, choix, signature, reinscription, consentement, empreinte_vue } = await req.json();
+    const { action, token, reponses, choix, signature, reinscription, consentement, empreinte_vue, operation_id } = await req.json();
     if (!token || typeof token !== "string" || token.length < 10 || token.length > 200) {
       return json({ error: "Lien invalide" }, 400);
     }
@@ -46,7 +47,23 @@ serve(async (req) => {
     }
 
     // Rental must never fall through to generic choice/PDF submission before its own atomic circuit is installed.
-    if (doc.modele_code === LOCATION_MODEL) return json({ error: "Signature des contrats de location non activée." }, 409);
+    // ---------- Contrat de location (PDF figé + signature du locataire) : circuit dédié, jamais le circuit générique ----------
+    if (doc.modele_code === LOCATION_MODEL) {
+      if (!LOCATION_SIGNATURE_ACTIVE) return json({ error: "Signature des contrats de location non activée." }, 409);
+      const loc = depsLocation(supabase, { userAgent: req.headers.get("user-agent") || "" });
+      const row = await loc.rowBy("token", token);
+      if (!row || !locationLinkActive(row)) return json({ error: "Document introuvable ou lien expiré" }, 404);
+      if (action === "get") return json({ document: await loc.publicView(row) });
+      if (action === "submit") {
+        if (typeof operation_id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(operation_id)) return json({ error: "Requête invalide" }, 400);
+        const r = await signLocation(loc.signing, row.id, { fingerprint: String(empreinte_vue ?? ""), signature: typeof signature === "string" ? signature : "", consent: consentement === true, operation: operation_id });
+        if (r.state === "signed" || r.state === "already_signed") return json({ success: true });
+        if (r.state === "invalid_signature") return json({ error: "Merci de signer dans le cadre prévu." }, 400);
+        if (r.state === "blocked") return json({ error: "Signature impossible : rechargez la page ou contactez FTRANSPORT." }, 409);
+        return json({ error: "Signature non enregistrée, merci de réessayer." }, 500);
+      }
+      return json({ error: "Action inconnue" }, 400);
+    }
 
     // ---------- Attestation de fin de formation (texte figé + double signature) ----------
     if (doc.modele_code === MODELE_CODE_ATTESTATION) {

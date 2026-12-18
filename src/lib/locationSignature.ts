@@ -1,10 +1,3 @@
-import { blocagesSignature, type ContexteSignature } from './contratLocationClauses';
+/** Activation de l'envoi par mail du contrat de location : une seule source, partagée avec le serveur. */
 export { LOCATION_SIGNATURE_ACTIVE } from '../../supabase/functions/_shared/locationSignatureFlag';
-/** Recipient signs later; neither learner consent nor a departure signature is invented here. */
-export function locationMailBlockers(c: Omit<ContexteSignature, 'edlDepartSigne' | 'consentementSpecifique'>, policeBlockers: string[], active: boolean) {
-  return [
-    ...policeBlockers,
-    ...blocagesSignature({ ...c, edlDepartSigne: true, consentementSpecifique: true }),
-    ...(!active ? ['Envoi par mail non activé : stockage sécurisé et signature du contrat à vérifier avant mise en service.'] : []),
-  ];
-}
+export { blocagesEnvoiLocation as locationMailBlockers } from '../../supabase/functions/_shared/contratLocationEnvoi';

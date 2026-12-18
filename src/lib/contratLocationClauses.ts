@@ -1,10 +1,12 @@
 /**
- * Clauses renforcées du contrat de location (version location-preview-2026-11-12-v2).
- * APERÇU uniquement : texte soumis à vérification juridique humaine avant toute utilisation.
- * Aucune police, franchise ou garantie n'est inventée : tout champ inconnu reste « À renseigner »
- * et bloque la signature lorsqu'il est essentiel.
+ * Clauses du contrat de location (version location-2026-12-18-v3 : médiateur CM2C, formulaire court).
+ * Aucune police, franchise ou garantie n'est inventée : tout champ inconnu reste « À renseigner ».
+ * Seuls les motifs de `blocagesEnvoiLocation` bloquent l'envoi ; le reste se complète à la remise du véhicule.
  */
-export const VERSION_CONTRAT_LOCATION = "location-preview-2026-11-12-v2";
+import { MEDIATEUR_CONSOMMATION } from "../../supabase/functions/_shared/contratLocationEnvoi";
+export { ALERTE_ACCORD_ECRIT_ASSUREUR, EXAMENS_LOCATION, MEDIATEUR_CONSOMMATION, OPTIONS_REMISE, blocagesEnvoiLocation } from "../../supabase/functions/_shared/contratLocationEnvoi";
+export type { ExamenLocation, OptionRemise, ResumeEnvoiLocation, ZoneSignature } from "../../supabase/functions/_shared/contratLocationEnvoi";
+export const VERSION_CONTRAT_LOCATION = "location-2026-12-18-v3";
 export const A_RENSEIGNER = "À renseigner";
 
 export type Regime = "consommateur" | "professionnel" | "non_determine";
@@ -156,14 +158,14 @@ export function articleLitiges(c: ContexteClauses): Article {
   ] };
   return { titre: "ARTICLE 11 – RÉCLAMATIONS, MÉDIATION ET LITIGES", paragraphes: [
     "11.1 Toute réclamation est adressée par écrit à contact@ftransport.fr ; le loueur y répond dans un délai de 15 jours.",
-    `11.2 Médiation de la consommation. À défaut de solution amiable dans un délai de deux mois suivant la réclamation écrite, le locataire consommateur peut saisir gratuitement le médiateur de la consommation dont relève le loueur : ${A_RENSEIGNER} (nom, adresse, site internet du médiateur) (Code de la consommation, art. L612-1 et L616-1).`,
+    `11.2 Médiation de la consommation. À défaut de solution amiable dans un délai de deux mois suivant la réclamation écrite, le locataire consommateur peut saisir gratuitement le médiateur de la consommation dont relève le loueur : ${MEDIATEUR_CONSOMMATION} (Code de la consommation, art. L612-1 et L616-1).`,
     "11.3 Le locataire consommateur peut saisir, à son choix, outre l'une des juridictions territorialement compétentes en vertu du Code de procédure civile, la juridiction du lieu où il demeurait au moment de la conclusion du contrat ou de la survenance du fait dommageable (Code de la consommation, art. R631-3). Aucune clause ne prive le consommateur de ces options.",
     "11.4 Droit de rétractation. Lorsque le contrat est conclu à distance ou hors établissement, le droit de rétractation ne s'applique pas aux prestations de location de voitures devant être fournies à une date ou à une période déterminée (Code de la consommation, art. L221-28, 12°). Cette exclusion est portée à la connaissance du locataire avant la signature.",
   ] };
 }
 
 export function annexeAssurance(a: AssuranceLocation): Article {
-  return { titre: "ANNEXE 1 – ASSURANCE DU VÉHICULE (obligatoire avant signature)", paragraphes: [
+  return { titre: "ANNEXE 1 – ASSURANCE DU VÉHICULE", paragraphes: [
     `Assureur : ${v(a.assureur)}`, `N° de police : ${v(a.numeroPolice)}`,
     `Validité : du ${v(a.validiteDebut)} au ${v(a.validiteFin)}`,
     `Location payante expressément autorisée par l'assureur : ${tri(a.locationPayanteAutorisee)}`,
@@ -177,7 +179,7 @@ export function annexeAssurance(a: AssuranceLocation): Article {
     `Assistance : ${tri(a.garanties.assistance)}`,
     `Autres plafonds : ${v(a.plafonds)}`, `Exclusions opposables au locataire : ${v(a.exclusions)}`,
     `Démarches et délais de déclaration : ${v(a.demarchesDelais)}`, `Contact sinistre : ${v(a.contactSinistre)}`,
-    "Les mentions ci-dessus reproduisent l'attestation et les conditions de l'assureur, dont copie est remise au locataire. Toute mention « À renseigner » sur un élément essentiel interdit la signature du contrat.",
+    "Les mentions ci-dessus reproduisent l'attestation et les conditions de l'assureur, dont copie est remise au locataire. Une mention « À renseigner » signifie que l'information n'est pas confirmée à la date du contrat.",
   ] };
 }
 
@@ -200,4 +202,15 @@ export function annexePieces(avecCaution: boolean): Article {
     ...PIECES_JUSTIFICATIVES.filter(p => avecCaution || !p.startsWith("Chèque")).map(p => `☐ ${p}`),
     `Version du modèle : ${VERSION_CONTRAT_LOCATION}. Chaque signature (contrat, état des lieux de départ, état des lieux de retour) est datée, nominative et spécifique à ce contrat ; aucune signature recueillie pour un autre document (dossier d'inscription, CMA) n'est réutilisée.`,
   ] };
+}
+
+
+/**
+ * Phrase d'assurance de l'article 10. Sans accord ÉCRIT de l'assureur, le contrat n'affirme jamais
+ * que la location est couverte ou autorisée.
+ */
+export function clauseAssuranceArticle10(accordEcritAssureur: boolean): string {
+  return accordEcritAssureur
+    ? "Le véhicule est couvert par l'assurance du loueur décrite en annexe 1, dont les garanties, plafonds, franchises et exclusions sont remis au locataire."
+    : "Le véhicule est assuré par le loueur auprès de l'assureur indiqué en annexe 1, dont les garanties, plafonds, franchises et exclusions y sont reproduits. À la date du présent contrat, l'accord écrit de l'assureur pour l'usage en location n'est pas confirmé : le présent contrat n'affirme pas que la location est prise en charge par l'assureur.";
 }
