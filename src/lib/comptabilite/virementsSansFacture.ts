@@ -5,9 +5,12 @@
  * raison sociale, paiement enregistré, montant et dates. Un montant seul ou un nom ambigu ne rapproche jamais :
  * il donne des candidats « à vérifier ». Une facture rejetée, à la corbeille ou absente du CRM mais connue de la
  * Caisse des Dépôts ne prouve pas une absence de facture : elle est signalée « à vérifier ».
+ * La facture d'un apprenant peut être au nom de sa société (raison sociale ou SIRET du financeur) : elle est cherchée
+ * aussi, de même que les factures des élèves de formation continue inscrits autour de la date du virement (reste dû,
+ * total d'une même société, prénom seul). Ces indices ne rapprochent jamais seuls : ils donnent « à vérifier ».
  */
 import { suppressionsActives, type TraceCorbeilleFacture } from "./corbeilleFactures";
-import { analyserCreditsHorsCpf, identitesFactures, mots, type SourcesHorsCpf } from "./datesBanqueHorsCpf";
+import { analyserCreditsHorsCpf, identitesFactures, mots, MOTS_NEUTRES, type SourcesHorsCpf } from "./datesBanqueHorsCpf";
 import {
   centimes, dedoublonnerTransactions, estFactureCpf, estVirementInterne, sansAccents,
   type FactureTableau, type TransactionTableau,
@@ -40,13 +43,85 @@ export interface SourcesVirements extends SourcesHorsCpf {
   lignesCdc: { dossier: string; numero: string; type: string; statut?: string }[];
   dossiersCpf?: { numero_dossier: string; nom: string | null; prenom: string | null }[];
   liens: LienManuelVirement[];
+  /** Société de chaque apprenant (financeur professionnel) : sa facture peut être au nom de cette société. */
+  societes?: SocieteApprenant[];
+  /** Inscriptions dans les sessions de formation continue, avec les dates de la session. */
+  inscriptionsFC?: InscriptionFC[];
 }
+export interface SocieteApprenant { apprenant_id: string | null; raison_sociale: string | null; siret?: string | null }
+export interface InscriptionFC { apprenant_id: string | null; session: string | null; debut: string | null; fin: string | null }
+export interface EleveFCSansFacture { apprenantId: string; nom: string; sessions: string[]; debut: string; societe: string | null; autres: string | null }
 
 const jour = (d: string | null | undefined) => (d && d.length >= 10 ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "date inconnue");
 const euros = (c: number) => `${(c / 100).toFixed(2).replace(".", ",")} €`;
 const cle = (s: string | null | undefined) => (s ?? "").normalize("NFKC").trim().toUpperCase().replace(/\s+/g, "");
 const ecartJours = (a: string, b: string) => Math.round((Date.parse(a) - Date.parse(b)) / 86_400_000);
 const cleCopie = (t: TransactionTableau) => `${(t.date_operation ?? "").slice(0, 10)}|${centimes(t.montant)}|${sansAccents(t.libelle)}|${sansAccents(t.banque)}`;
+
+const motsSociete = (x: string | null | undefined) => [...new Set(mots(x).filter(m => !MOTS_NEUTRES.has(m)))].sort();
+const societeValide = (m: string[]) => m.some(x => x.length >= 4 && /[A-Z]/.test(x));
+const siretDe = (x: string | null | undefined) => { const d = (x ?? "").replace(/\D/g, ""); return d.length >= 9 ? d : ""; };
+const cleClient = (f: { client_nom?: string | null; client_siret?: string | null }) => {
+  const m = motsSociete(f.client_nom);
+  return societeValide(m) ? m.join(" ") : siretDe(f.client_siret);
+};
+
+/**
+ * Factures qui concernent chaque apprenant : la sienne, celles où il est rattaché, et celles au nom de sa société
+ * (même raison sociale, mots neutres ignorés, ou même SIRET). Lecture seule.
+ */
+export function facturesParApprenant(s: Pick<SourcesVirements, "factures" | "rattachements" | "societes">) {
+  const parClient = new Map<string, string[]>(), parSiret = new Map<string, string[]>();
+  for (const f of s.factures) {
+    const m = motsSociete(f.client_nom), siret = siretDe(f.client_siret);
+    if (societeValide(m)) parClient.set(m.join(" "), [...(parClient.get(m.join(" ")) ?? []), f.id]);
+    if (siret) parSiret.set(siret, [...(parSiret.get(siret) ?? []), f.id]);
+  }
+  const liees = new Map<string, Map<string, string>>();
+  const lier = (apprenant: string | null | undefined, facture: string, raison: string) => {
+    if (!apprenant) return;
+    const m = liees.get(apprenant) ?? new Map<string, string>();
+    if (!m.has(facture)) m.set(facture, raison);
+    liees.set(apprenant, m);
+  };
+  for (const f of s.factures) lier(f.apprenant_id, f.id, "facture de cet apprenant");
+  for (const r of s.rattachements ?? []) lier(r.apprenant_id, r.facture_id, "facture à laquelle cet apprenant est rattaché");
+  const societes: { apprenantId: string; mots: string[]; nom: string }[] = [];
+  for (const so of s.societes ?? []) {
+    if (!so.apprenant_id) continue;
+    const m = motsSociete(so.raison_sociale), siret = siretDe(so.siret), nom = so.raison_sociale?.trim() || `SIRET ${siret}`;
+    const valide = societeValide(m);
+    if (valide) societes.push({ apprenantId: so.apprenant_id, mots: m, nom });
+    for (const id of [...(valide ? parClient.get(m.join(" ")) ?? [] : []), ...(siret ? parSiret.get(siret) ?? [] : [])]) {
+      lier(so.apprenant_id, id, `facture au nom de sa société (${nom})`);
+    }
+  }
+  return { liees, societes };
+}
+
+/** Élèves inscrits dans une session de formation continue sans aucune facture active, ni à leur nom ni à celui de leur société. */
+export function elevesFCSansFacture(s: Pick<SourcesVirements, "factures" | "rattachements" | "societes" | "inscriptionsFC" | "apprenants" | "traces">): EleveFCSansFacture[] {
+  const corbeille = new Set(suppressionsActives(s.traces).map(t => t.facture_id));
+  const parId = new Map(s.factures.map(f => [f.id, f]));
+  const { liees } = facturesParApprenant(s);
+  const noms = new Map((s.apprenants ?? []).map(a => [a.id, [a.nom, a.prenom].filter(Boolean).join(" ").trim()]));
+  const societe = new Map((s.societes ?? []).filter(x => x.apprenant_id && x.raison_sociale?.trim()).map(x => [x.apprenant_id!, x.raison_sociale!.trim()]));
+  const eleves = new Map<string, EleveFCSansFacture>();
+  for (const i of s.inscriptionsFC ?? []) {
+    if (!i.apprenant_id || !noms.has(i.apprenant_id)) continue;
+    const factures = [...(liees.get(i.apprenant_id)?.keys() ?? [])].map(id => parId.get(id)).filter((f): f is FactureVirement => !!f);
+    if (factures.some(f => !corbeille.has(f.id) && f.statut !== "brouillon" && f.statut !== "annulee")) continue;
+    const e = eleves.get(i.apprenant_id) ?? {
+      apprenantId: i.apprenant_id, nom: noms.get(i.apprenant_id) || "—", sessions: [], debut: "", societe: societe.get(i.apprenant_id) ?? null,
+      autres: factures.length ? factures.map(f => `${f.numero?.trim() || "sans n°"} (${corbeille.has(f.id) ? "à la corbeille" : f.statut === "brouillon" ? "brouillon" : "annulée"})`).join(", ") : null,
+    };
+    if (i.session?.trim() && !e.sessions.includes(i.session.trim())) e.sessions.push(i.session.trim());
+    const d = (i.debut ?? "").slice(0, 10);
+    if (d > e.debut) e.debut = d;
+    eleves.set(i.apprenant_id, e);
+  }
+  return [...eleves.values()].sort((a, b) => b.debut.localeCompare(a.debut) || a.nom.localeCompare(b.nom));
+}
 
 /** Distance d'édition (inversion de deux lettres voisines = 1), arrêtée dès qu'elle dépasse 1. */
 function distance(a: string, b: string): number {
@@ -149,6 +224,16 @@ export function analyserVirements(s: SourcesVirements): VirementAnalyse[] {
   const horsCpf = new Map(analyserCreditsHorsCpf(s.factures, uniques, s.justificatifs, s).map(a => [a.transaction.id, a]));
   const tousNoms = identitesFactures(s.factures, s);
   const activesHorsCpf = s.factures.filter(f => !estFactureCpf(f) && active(f) && centimes(f.montant_ttc) > 0);
+  // Sociétés des apprenants, inscriptions en formation continue et montants déjà prouvés par facture.
+  const { liees, societes } = facturesParApprenant(s);
+  const nomApprenant = new Map((s.apprenants ?? []).map(a => [a.id, { texte: [a.nom, a.prenom].filter(Boolean).join(" ").trim(), mots: [...mots(a.nom), ...mots(a.prenom)] }]));
+  const inscriptionsFC = (s.inscriptionsFC ?? []).filter(i => i.apprenant_id && /^\d{4}-\d{2}-\d{2}/.test(i.debut ?? ""));
+  const prouve = new Map<string, number>();
+  for (const a of horsCpf.values()) if (a.factureId) prouve.set(a.factureId, (prouve.get(a.factureId) ?? 0) + a.montant);
+  for (const t of uniques) {
+    const l = liens.get(cleCopie(t));
+    if (l && horsCpf.get(t.id)?.factureId !== l.facture_id) prouve.set(l.facture_id, (prouve.get(l.facture_id) ?? 0) + centimes(t.montant));
+  }
   const PREUVES = {
     numero: "Le libellé du virement porte le n° de la facture.",
     paiement: "Même date et même montant qu'un paiement enregistré sur la facture.",
@@ -234,24 +319,76 @@ export function analyserVirements(s: SourcesVirements): VirementAnalyse[] {
       if (!exact && !proche) continue;
       if (exact) exacts.set(ap.id, [ap.prenom, ap.nom].filter(Boolean).join(" "));
       nommes.push(`${[ap.nom, ap.prenom].filter(Boolean).join(" ")}${proche ? " (orthographe différente)" : ""}`);
-      for (const f of s.factures) if (f.apprenant_id === ap.id) ajouter(f, proche ? "apprenant au nom proche (orthographe différente)" : "facture de cet apprenant");
+      for (const [id, raison] of liees.get(ap.id) ?? []) {
+        ajouter(parId.get(id), !proche ? raison : raison.startsWith("facture au nom de sa société") ? `${raison} — apprenant au nom proche` : "apprenant au nom proche (orthographe différente)");
+      }
+    }
+    // Société d'un apprenant nommée par le libellé : ses factures sont des candidates.
+    let societeNommee = "";
+    for (const so of societes) {
+      if (!so.mots.every(m => libelle.has(m))) continue;
+      for (const [id] of liees.get(so.apprenantId) ?? []) {
+        if (!candidats.has(id)) societeNommee = so.nom;
+        ajouter(parId.get(id), `société « ${so.nom} » de ${nomApprenant.get(so.apprenantId)?.texte || "l'apprenant"} nommée dans le libellé`);
+      }
     }
     const mentionApprenant = nommes.length ? ` Apprenant du CRM correspondant : ${[...new Set(nommes)].slice(0, 3).join(", ")}.` : "";
     if (candidats.size) {
       const groupe = parNom.length > 1 && parNom.reduce((x, c) => x + c.montant, 0) === montant;
       const motif = groupe ? "Virement groupé possible : le total des factures à ce nom est égal au montant reçu."
         : a?.motif ?? (parNom.length ? "Un nom du libellé correspond à une ou plusieurs factures, sans preuve suffisante pour rapprocher seul."
-          : nommes.length ? "L'apprenant nommé par le libellé a une ou plusieurs factures, sans preuve suffisante pour rapprocher seul."
+          : nommes.length ? "L'apprenant nommé par le libellé a une ou plusieurs factures (à son nom ou à celui de sa société), sans preuve suffisante pour rapprocher seul."
+          : societeNommee ? `La société « ${societeNommee} » nommée par le libellé est celle d'un apprenant qui a une ou plusieurs factures, sans preuve suffisante pour rapprocher seul.`
           : "Un paiement de même montant est enregistré à une date proche, sans autre preuve.");
       return aVerifier(motif, [...candidats.values()].slice(0, 12));
     }
+    // Formation continue : élèves inscrits autour de la date du virement, factures à leur nom ou à celui de leur société.
+    const inscrits = inscriptionsFC.filter(i => ecartJours(date, i.debut!.slice(0, 10)) >= -120 && ecartJours(date, (i.fin ?? i.debut)!.slice(0, 10)) <= 60);
+    const sansFacture = new Set<string>();
+    // Un apprenant nommé exactement par le libellé a déjà été cherché (lui et sa société) : pas d'autres élèves proposés à sa place.
+    const libre = exacts.size === 0;
+    if (inscrits.length) {
+      const jetons = [...libelle].filter(m => !MOTS_NEUTRES.has(m) && /^[A-Z]{3,}$/.test(m));
+      const vues = new Map<string, { f: FactureVirement; eleves: Set<string>; session: string }>();
+      for (const i of inscrits) {
+        const ap = nomApprenant.get(i.apprenant_id!);
+        if (!ap) continue;
+        const factures = [...(liees.get(i.apprenant_id!)?.keys() ?? [])].map(id => parId.get(id)).filter((f): f is FactureVirement => !!f);
+        if (!factures.some(active)) sansFacture.add(ap.texte);
+        const prenomSeul = jetons.length > 0 && jetons.every(j => ap.mots.some(w => w === j || (j.length >= 4 && w.startsWith(j))));
+        for (const f of factures) {
+          if (!libre || !active(f) || estFactureCpf(f) || centimes(f.montant_ttc) <= 0) continue;
+          const v = vues.get(f.id) ?? { f, eleves: new Set<string>(), session: i.session?.trim() || "formation continue" };
+          v.eleves.add(ap.texte); vues.set(f.id, v);
+          if (prenomSeul) ajouter(f, `prénom ou nom proche dans le libellé : ${ap.texte} (${v.session})`);
+        }
+      }
+      const reste = (f: FactureVirement) => centimes(f.montant_ttc) - (prouve.get(f.id) ?? 0);
+      const groupes = new Map<string, FactureVirement[]>();
+      for (const { f, eleves, session } of vues.values()) {
+        const r = reste(f), ttc = centimes(f.montant_ttc), qui = `${[...eleves].join(", ")} — ${session}`;
+        if (r > 0 && r === montant) ajouter(f, r < ttc ? `reste dû ${euros(r)} après ${euros(ttc - r)} déjà reçus : ${qui}` : `même montant, élève de formation continue : ${qui}`);
+        const k = cleClient(f);
+        if (k && r > 0) groupes.set(k, [...(groupes.get(k) ?? []), f]);
+      }
+      for (const liste of groupes.values()) {
+        if (liste.length < 2 || liste.reduce((x, f) => x + reste(f), 0) !== montant) continue;
+        for (const f of liste) ajouter(f, `virement groupé possible : le total restant dû des ${liste.length} factures de ${f.client_nom?.trim() || "cette société"} est égal au montant reçu`);
+      }
+      if (candidats.size) return aVerifier(
+        "Aucun nom complet dans le libellé, mais des élèves de formation continue inscrits à cette période (ou leur société) ont une facture qui peut correspondre : à vérifier avant toute création.",
+        [...candidats.values()].slice(0, 12));
+    }
+    const motCle = /formation|continu|\bvtc\b|taxi|acompte|accompte|solde|resa|reservation|stage/.test(sansAccents(t.libelle));
+    const mentionFC = libre && sansFacture.size && motCle
+      ? ` Élèves de formation continue inscrits à cette période sans aucune facture, ni à leur nom ni à celui de leur société : ${[...sansFacture].slice(0, 8).join(", ")}${sansFacture.size > 8 ? ` et ${sansFacture.size - 8} autres` : ""}.` : "";
     const memeMontant = activesHorsCpf.filter(f => centimes(f.montant_ttc) === montant && f.date_emission && Math.abs(ecartJours(date, f.date_emission.slice(0, 10))) <= 120);
     if (memeMontant.length > 0 && memeMontant.length <= 3) {
       return aVerifier("Aucun nom ni numéro ne désigne une facture ; seules des factures de même montant existent (un montant seul ne prouve rien).",
         memeMontant.map(f => candidat(f, "même montant, date proche")));
     }
     const seul = exacts.size === 1 ? [...exacts.entries()][0] : null;
-    return { apprenant: seul ? { id: seul[0], nom: seul[1] } : null, ...absent(`Recherché par n° de facture, n° de dossier, nom/prénom, raison sociale, paiement enregistré, montant et date : aucune facture désignée${memeMontant.length ? ` (${memeMontant.length} factures de même montant sur la période, aucune identifiable)` : ""}.${nommes.length ? `${mentionApprenant} Aucune facture à son nom.` : ""}`) };
+    return { apprenant: seul ? { id: seul[0], nom: seul[1] } : null, ...absent(`Recherché par n° de facture, n° de dossier, nom/prénom, raison sociale, société de l'apprenant, élèves de formation continue, paiement enregistré, montant et date : aucune facture désignée${memeMontant.length ? ` (${memeMontant.length} factures de même montant sur la période, aucune identifiable)` : ""}.${nommes.length ? `${mentionApprenant} Aucune facture à son nom ni à celui de sa société.` : ""}${mentionFC}`) };
   };
 
   return uniques.map(t => ({

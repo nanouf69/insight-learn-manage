@@ -28,7 +28,7 @@ export interface AnalyseCreditHorsCpf<T> {
   candidats: string[]; motif?: string;
 }
 
-const MOTS_NEUTRES = new Set([
+export const MOTS_NEUTRES = new Set([
   "SARL", "SAS", "SASU", "EURL", "SA", "SCI", "EI", "M", "MR", "MME", "MLLE", "OU", "ET", "DE", "DU", "LA", "LE", "LES", "DR",
   "TAXI", "TAXIS", "VTC", "FORMATION", "CONTINUE", "FRANCE", "LYON", "SERVICES", "PRO", "TRANSPORT", "VILLE",
 ]);

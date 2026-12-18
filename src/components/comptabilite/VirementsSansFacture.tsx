@@ -14,7 +14,7 @@ import { annulerRapprochementVirement, lireFacturesProches, rapprocherVirement, 
 import { deposerVirementAFacturer, doublonsPossibles, preparerFactureDepuisVirement, type DoublonPossible, type VirementAFacturer } from "@/lib/comptabilite/factureDepuisVirement";
 import {
   estFactureAFaire, filtrerVirements, LIBELLES_RESULTAT, lignesExportVirements, resumerVirements,
-  type FactureVirement, type FiltreResultat, type ResultatVirement, type VirementAnalyse,
+  type EleveFCSansFacture, type FactureVirement, type FiltreResultat, type ResultatVirement, type VirementAnalyse,
 } from "@/lib/comptabilite/virementsSansFacture";
 
 const euros = (c: number) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(c / 100);
@@ -36,11 +36,13 @@ interface Props {
   lignes: VirementAnalyse[]; factures: FactureVirement[]; nbLignesImportees: number; enLecture?: boolean; onChange: () => void;
   /** Ouvre le formulaire de facturation existant (remplaçable dans les tests). */
   ouvrirFormulaire?: (url: string) => void;
+  /** Élèves de formation continue sans facture, ni à leur nom ni à celui de leur société (information seule). */
+  fcSansFacture?: EleveFCSansFacture[];
 }
 const URL_FORMULAIRE_FACTURE = "/?section=factures";
 type Creation = { virement: VirementAFacturer; etat: "controle" | "pret" | "bloque"; doublons: DoublonPossible[]; message?: string; verifie: boolean };
 
-export default function VirementsSansFacture({ lignes, factures, nbLignesImportees, enLecture, onChange, ouvrirFormulaire = url => window.location.assign(url) }: Props) {
+export default function VirementsSansFacture({ lignes, factures, nbLignesImportees, enLecture, onChange, ouvrirFormulaire = url => window.location.assign(url), fcSansFacture = [] }: Props) {
   const [creation, setCreation] = useState<Creation | null>(null);
   const [annee, setAnnee] = useState("toutes");
   const [filtre, setFiltre] = useState<FiltreResultat>("sans_facture");
@@ -132,7 +134,7 @@ export default function VirementsSansFacture({ lignes, factures, nbLignesImporte
           <span data-testid="virements-perimetre">
             {lignes.length} virements analysés {periode} ({nbLignesImportees} lignes importées, les copies identiques d'un même virement sont regroupées).
           </span>{" "}
-          Une facture n'est dite « non retrouvée » qu'après recherche par n° de facture, n° de dossier, nom, raison sociale, paiement enregistré, montant et date.
+          Une facture n'est dite « non retrouvée » qu'après recherche par n° de facture, n° de dossier, nom, raison sociale, société de l'apprenant, élèves de formation continue, paiement enregistré, montant et date.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -153,6 +155,24 @@ export default function VirementsSansFacture({ lignes, factures, nbLignesImporte
           <span className="text-lg font-bold">FACTURE À FAIRE : <span className="tabular-nums">{aFaire.nb}</span> encaissement{aFaire.nb > 1 ? "s" : ""} — total <span className="tabular-nums">{euros(aFaire.montant)}</span></span>
           <span className="block text-sm">Encaissements commerciaux dont l'absence de facture est confirmée après toutes les recherches. Les cas ambigus restent en orange « à vérifier ».</span>
         </div>
+
+        {fcSansFacture.length > 0 && (
+          <details data-testid="fc-sans-facture" className="rounded-lg border border-amber-500 bg-amber-50 p-3 text-sm dark:bg-amber-950/30">
+            <summary className="cursor-pointer font-semibold">
+              Formation continue : {fcSansFacture.length} élève{fcSansFacture.length > 1 ? "s" : ""} inscrit{fcSansFacture.length > 1 ? "s" : ""} sans facture, ni à leur nom ni à celui de leur société
+            </summary>
+            <p className="mt-2 text-muted-foreground">Information seule : aucune facture n'est créée d'ici. Un virement sans nom peut venir de l'un d'eux.</p>
+            <ul className="mt-2 space-y-1">
+              {fcSansFacture.map(e => (
+                <li key={e.apprenantId}>
+                  <span className="font-medium">{e.nom}</span> — {e.sessions.join(" ; ") || "session non précisée"}
+                  {e.societe && <> — société : {e.societe}</>}
+                  {e.autres && <span className="text-muted-foreground"> — seulement {e.autres}</span>}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
 
         <div className="flex flex-wrap items-end gap-3">
           <div className="space-y-1">

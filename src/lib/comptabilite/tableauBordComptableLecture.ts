@@ -2,7 +2,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { lireReglementsCpf } from "./controleCpf";
 import type { ApprenantNom, DossierEleve, FactureAttente, RattachementNom, ReleveCdc } from "./cpfEnAttentePaiement";
-import type { LienManuelVirement } from "./virementsSansFacture";
+import type { InscriptionFC, LienManuelVirement, SocieteApprenant } from "./virementsSansFacture";
 import type { LigneReleveCdc, FactureTableau, PaiementTableau, RevisionTableau, TraceTableau, TransactionTableau } from "./tableauBordComptable";
 
 const PAGE = 1000;
@@ -30,10 +30,12 @@ export interface DonneesTableauBord {
   justificatifs: { id: string; facture_id: string | null }[];
   /** Rapprochements manuels virement → facture (table ajoutée le 18/12/2026, jamais de modification des factures). */
   liensVirements: LienManuelVirement[];
+  /** Société de chaque apprenant (financeur professionnel) et inscriptions en formation continue, pour la recherche de facture. */
+  societes: SocieteApprenant[]; inscriptionsFC: InscriptionFC[];
 }
 
 export async function lireTableauBordComptable(): Promise<DonneesTableauBord> {
-  const [factures, paiements, transactions, traces, revisions, exportsCdc, apprenants, rattachements, dossiersCpf, justificatifs, liensVirements] = await Promise.all([
+  const [factures, paiements, transactions, traces, revisions, exportsCdc, apprenants, rattachements, dossiersCpf, justificatifs, liensVirements, societes, sessions, inscriptions] = await Promise.all([
     toutLire<FactureAttente>("factures", "id,numero,date_emission,date_echeance,apprenant_id,client_nom,client_siret,type_financement,statut,montant_ht,montant_ttc,numero_dossier_cpf", "id"),
     toutLire<PaiementTableau>("facture_paiements", "id,facture_id,date_paiement,montant", "id"),
     toutLire<TransactionTableau>("transactions_bancaires", "id,date_operation,libelle,montant,banque,reference,justificatif_id,categorie,fournisseur_client", "id"),
@@ -46,11 +48,19 @@ export async function lireTableauBordComptable(): Promise<DonneesTableauBord> {
     toutLire<DossierEleve & { id: string }>("cpf_dossiers_eleves", "id,numero_dossier,nom,prenom", "id"),
     toutLire<{ id: string; facture_id: string | null }>("justificatifs", "id,facture_id", "id"),
     toutLire<LienManuelVirement>("virements_factures_rapprochements", "id,transaction_id,facture_id,cree_le,annule_le,note", "id"),
+    toutLire<SocieteApprenant & { id: string }>("financeurs_fc", "id,apprenant_id,raison_sociale,siret", "id"),
+    toutLire<{ id: string; nom: string | null; date_debut: string | null; date_fin: string | null }>("sessions", "id,nom,date_debut,date_fin", "id"),
+    toutLire<{ id: string; session_id: string | null; apprenant_id: string | null }>("session_apprenants", "id,session_id,apprenant_id", "id"),
   ]);
+  const sessionsFC = new Map(sessions.filter(x => /formation\s+continue/i.test(x.nom ?? "")).map(x => [x.id, x]));
+  const inscriptionsFC: InscriptionFC[] = inscriptions.flatMap(i => {
+    const x = i.session_id ? sessionsFC.get(i.session_id) : undefined;
+    return x ? [{ apprenant_id: i.apprenant_id, session: x.nom, debut: x.date_debut, fin: x.date_fin }] : [];
+  });
   const relevesCdc: ReleveCdc[] = exportsCdc.map(e => {
     try { return { created_at: e.created_at, lignes: lireReglementsCpf(e.csv_original) }; }
     catch (err) { throw new Error(`Relevé Caisse des Dépôts illisible (${e.nom_fichier ?? e.id}) : ${(err as Error).message}`); }
   });
   const importsCdc = relevesCdc.map(r => r.lignes);
-  return { factures, paiements, transactions, traces, revisions, importsCdc, relevesCdc, apprenants, rattachements, dossiersCpf, justificatifs, liensVirements };
+  return { factures, paiements, transactions, traces, revisions, importsCdc, relevesCdc, apprenants, rattachements, dossiersCpf, justificatifs, liensVirements, societes, inscriptionsFC };
 }

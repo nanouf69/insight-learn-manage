@@ -42,7 +42,7 @@ export async function lireSourcesEtats(): Promise<DonneesEtats> {
   // Recherche de facture de chaque crédit : même calcul que « Virements reçus sans facture associée ».
   const virements = analyserVirements({
     factures: base.factures, paiements: base.paiements, transactions: transactions as unknown as TransactionVirement[], justificatifs: base.justificatifs, traces: base.traces,
-    lignesCdc: base.relevesCdc.flatMap(r => r.lignes), apprenants: base.apprenants, rattachements: base.rattachements, dossiersCpf: base.dossiersCpf, liens: base.liensVirements,
+    lignesCdc: base.relevesCdc.flatMap(r => r.lignes), apprenants: base.apprenants, rattachements: base.rattachements, dossiersCpf: base.dossiersCpf, liens: base.liensVirements, societes: base.societes, inscriptionsFC: base.inscriptionsFC,
   });
   const analysesCredits: AnalyseCredit[] = virements.map(v => ({
     ids: v.ids, resultat: v.resultat, motif: v.motif, emetteur: v.emetteur, factureId: v.resultat === "retrouvee" ? v.candidats[0]?.factureId ?? null : null,
