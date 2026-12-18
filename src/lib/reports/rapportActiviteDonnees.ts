@@ -89,3 +89,37 @@ export function compterAnnee(rows: Row[], fcRows: FcRow[], an: string) {
   const continue_ = fc["FC VTC"].length + fc["FC TAXI"].length;
   return { stats, fc, annees: [...annees].sort().reverse(), initiale, continue_, total: initiale + continue_ };
 }
+
+const MOIS = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"];
+/** Date d'examen saisie (« 27 janvier 2026 » ou « 2026-11-17 ») en AAAA-MM-JJ ; null si illisible. */
+export function dateExamenIso(s?: string | null): string | null {
+  const v = (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const iso = /^(20\d\d)-(\d\d)-(\d\d)/.exec(v);
+  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  const fr = /(\d{1,2})(?:er)?\s+([a-z]+)\s+(20\d\d)/.exec(v);
+  const m = fr ? MOIS.indexOf(fr[2]) : -1;
+  return fr && m >= 0 ? `${fr[3]}-${String(m + 1).padStart(2, "0")}-${fr[1].padStart(2, "0")}` : null;
+}
+
+export type LigneDetail = Row & { cat: string; dateIso: string | null };
+/**
+ * Détail nominatif du rapport d'activité, avec exactement la règle de compterAnnee (mêmes lignes que les chiffres affichés),
+ * et liste « sans résultat » : examen de l'année déjà passé (ou date illisible) et aucun résultat saisi. Lecture seule.
+ */
+export function detailAnnee(rows: Row[], an: string, aujourdhui: string) {
+  const parCategorie: Record<string, { oui: LigneDetail[]; non: LigneDetail[] }> = {};
+  const sansResultat: LigneDetail[] = [];
+  for (const r of rows) {
+    const cat = categorie(r.type_apprenant);
+    if (!cat || cat.startsWith("FC") || annee(r.date_examen_theorique) !== an) continue;
+    const dateIso = dateExamenIso(r.date_examen_theorique);
+    const ligne = { ...r, cat, dateIso };
+    const res = (r.resultat_examen || "").toLowerCase().trim();
+    if (res === "oui" || res === "non") { (parCategorie[cat] ??= { oui: [], non: [] })[res].push(ligne); continue; }
+    if (!res && (!dateIso || dateIso < aujourdhui)) sansResultat.push(ligne);
+  }
+  const tri = (a: LigneDetail, b: LigneDetail) => (a.dateIso ?? "").localeCompare(b.dateIso ?? "") || (a.nom || "").localeCompare(b.nom || "") || (a.prenom || "").localeCompare(b.prenom || "");
+  for (const c of Object.values(parCategorie)) { c.oui.sort(tri); c.non.sort(tri); }
+  sansResultat.sort(tri);
+  return { parCategorie, sansResultat };
+}
