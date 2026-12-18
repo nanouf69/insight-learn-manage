@@ -95,7 +95,7 @@ export default function PanneauComposition({ ouverture, onFermer }: { ouverture:
                         <TableCell className="text-sm min-w-[12rem]">
                           {!!l.datesBanque?.length && l.datesBanque.map(d => <div key={d}><time dateTime={d}>{jour(d)}</time><span className="block text-xs text-muted-foreground">Compte bancaire</span></div>)}
                           {l.datesBanqueDossier?.map(d => <div key={`${d.date}-${d.nature}`}><time dateTime={d.date}>{jour(d.date)}</time><span className="block text-xs text-muted-foreground">{d.nature === "acompte" ? "Compte bancaire — acompte (virement au n° de dossier)" : "Compte bancaire — virement au n° de dossier"}</span></div>)}
-                          {!l.datesBanque?.length && !l.datesBanqueDossier?.length && <span className="text-muted-foreground">{l.datesBanque == null ? "Date bancaire non vérifiée" : "Date bancaire non retrouvée"}</span>}
+                          {!l.datesBanque?.length && !l.datesBanqueDossier?.length && <span className="text-destructive font-semibold">{l.datesBanque == null ? "Date bancaire non vérifiée" : "Date bancaire non retrouvée"}</span>}
                         </TableCell>
                         {avecReglement && <TableCell className="text-sm text-muted-foreground min-w-[14rem]">{l.reglement ?? "—"}</TableCell>}
                       </TableRow>
