@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 import { toast } from "sonner";
-import { Download, ExternalLink, FilePlus2, Link2, Undo2 } from "lucide-react";
+import { Download, ExternalLink, FilePlus2, Link2, Undo2, Upload } from "lucide-react";
+import { chargerTableurDossiers } from "@/lib/comptabilite/registreDossiersCpf";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -63,7 +64,7 @@ export default function VirementsSansFacture({ lignes, factures, nbLignesImporte
   const exporter = () => {
     if (!affichees.length) { toast.error("Aucun virement à exporter"); return; }
     const feuille = XLSX.utils.json_to_sheet(lignesExportVirements(affichees));
-    feuille["!cols"] = [10, 12, 14, 28, 60, 30, 28, 70, 70, 10].map(wch => ({ wch }));
+    feuille["!cols"] = [10, 12, 14, 28, 60, 34, 30, 28, 70, 70, 10].map(wch => ({ wch }));
     const classeur = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(classeur, feuille, "Virements");
     XLSX.writeFile(classeur, `virements-recus-${annee === "toutes" ? "toutes-annees" : annee}-${filtre}.xlsx`);
@@ -119,6 +120,18 @@ export default function VirementsSansFacture({ lignes, factures, nbLignesImporte
     ouvrirFormulaire(URL_FORMULAIRE_FACTURE);
   };
   const aFaire = resume.non_retrouvee;
+  const [chargement, setChargement] = useState(false);
+  // Tableur des dossiers Mon Compte Formation : sert seulement à nommer le titulaire d'un dossier CPF.
+  const chargerDossiers = async (fichier: File | undefined) => {
+    if (!fichier || chargement) return;
+    setChargement(true);
+    try {
+      const r = await chargerTableurDossiers(fichier);
+      toast.success(`${r.ajoutes} dossier(s) ajouté(s), ${r.dejaConnus} déjà connu(s)${r.ecartees ? `, ${r.ecartees} ligne(s) écartée(s)` : ""}`);
+      onChange();
+    } catch (e) { toast.error(`Tableur non chargé : ${(e as Error).message}`); }
+    finally { setChargement(false); }
+  };
   const annuler = async (v: VirementAnalyse) => {
     if (!v.lienManuelId || !window.confirm("Annuler ce rapprochement manuel ? La facture et le virement ne sont pas modifiés.")) return;
     try { await annulerRapprochementVirement(v.lienManuelId); toast.success("Rapprochement manuel annulé"); onChange(); }
@@ -193,6 +206,12 @@ export default function VirementsSansFacture({ lignes, factures, nbLignesImporte
             </Select>
           </div>
           <Button variant="outline" className="gap-2" onClick={exporter}><Download className="h-4 w-4" /> Exporter en Excel</Button>
+          <label className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-accent ${chargement ? "pointer-events-none opacity-50" : ""}`}
+            title="Tableur des dossiers Mon Compte Formation (n° de dossier, nom, prénom) : sert à retrouver l'élève d'un virement CPF. Aucune facture n'est créée.">
+            <Upload className="h-4 w-4" /> {chargement ? "Chargement…" : "Charger le tableur des dossiers"}
+            <input type="file" accept=".csv,.txt,.xlsx,.xls" className="sr-only" data-testid="tableur-dossiers" disabled={chargement}
+              onChange={e => { void chargerDossiers(e.target.files?.[0]); e.target.value = ""; }} />
+          </label>
           <p className="ml-auto text-sm font-medium" data-testid="virements-total">
             {affichees.length} virement{affichees.length > 1 ? "s" : ""} — total <span className="tabular-nums">{euros(total)}</span>
           </p>
@@ -218,6 +237,7 @@ export default function VirementsSansFacture({ lignes, factures, nbLignesImporte
                     <TableCell className="min-w-[16rem] align-top text-sm">
                       <span className="break-words">{v.libelle}</span>
                       {v.references.length > 0 && <span className="block text-xs text-muted-foreground">{v.references.join(" · ")}</span>}
+                      {v.eleve && <span className="block text-xs font-semibold" data-testid="virement-eleve">Élève : {v.eleve.nom} <span className="font-normal text-muted-foreground">({v.eleve.source})</span></span>}
                       {v.ids.length > 1 && <span className="block text-xs text-muted-foreground">Importé {v.ids.length} fois, compté une seule fois</span>}
                     </TableCell>
                     <TableCell className="min-w-[18rem] align-top text-sm">

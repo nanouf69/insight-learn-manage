@@ -33,6 +33,8 @@ export interface VirementAnalyse {
   lienManuelId: string | null;
   /** Seul apprenant du CRM nommé exactement (nom et prénom) par le libellé d'un virement « facture à faire » ; null sinon. */
   apprenant: { id: string; nom: string } | null;
+  /** Personne retrouvée : titulaire du dossier CPF (tableur des dossiers) ou fiche liée à la facture retrouvée. Affichage seul. */
+  eleve?: { nom: string; source: string } | null;
 }
 export type TransactionVirement = TransactionTableau & { id: string; categorie?: string | null; fournisseur_client?: string | null };
 export type FactureVirement = FactureTableau & { numero_dossier_cpf?: string | null };
@@ -262,6 +264,7 @@ export function analyserVirements(s: SourcesVirements): VirementAnalyse[] {
 
     const cpf = /(?:^|\s)CPF\s+(\d{6,})(?:\s+(\S+))?\s*$/i.exec((t.libelle ?? "").trim());
     if (cpf) {
+     const r = (() => {
       const dossier = cle(cpf[1]), acompte = /^acompte/i.test(cpf[2] ?? ""), numero = cpf[2] && !acompte ? cle(cpf[2]) : "";
       if (numero) {
         const toutes = cpfParNumero.get(numero) ?? [], actives = toutes.filter(active);
@@ -290,6 +293,20 @@ export function analyserVirements(s: SourcesVirements): VirementAnalyse[] {
       if (cdc.length) return aVerifier(
         `Le dossier ${cpf[1]}${suffixe} figure dans le relevé de la Caisse des Dépôts (${lignesCdcTexte(cdc)}) mais aucune facture du CRM ne lui correspond.`, []);
       return absent(`Recherché par n° de facture, n° de dossier ${cpf[1]} et relevés de la Caisse des Dépôts : aucune facture ni ligne de relevé${suffixe}.`);
+     })();
+      // Titulaire du dossier lu dans le tableur des dossiers : ses factures CPF du CRM sont proposées, jamais rapprochées d'office.
+      if (r.resultat === "retrouvee" || r.candidats.length) return r;
+      const titulaire = elevesDossier.get(cle(cpf[1]));
+      if (!titulaire) return { ...r, motif: `${r.motif} Ce dossier n'est pas dans le tableur des dossiers chargé : titulaire inconnu.` };
+      const cibles = [...new Set(mots(titulaire))].sort().join(" ");
+      const fiches = (s.apprenants ?? []).filter(a => [...new Set([...mots(a.nom), ...mots(a.prenom)])].sort().join(" ") === cibles);
+      const trouvees = new Map<string, CandidatFacture>();
+      for (const a of fiches) for (const [id] of liees.get(a.id) ?? []) {
+        const f = parId.get(id);
+        if (f && estFactureCpf(f) && !trouvees.has(id)) trouvees.set(id, candidat(f, `facture CPF de ${titulaire}, titulaire du dossier ${cpf[1]} d'après le tableur des dossiers`));
+      }
+      if (!trouvees.size) return { ...r, motif: `${r.motif} Titulaire du dossier d'après le tableur des dossiers : ${titulaire}${fiches.length ? " (fiche trouvée dans le CRM, sans facture CPF)" : " (aucune fiche du CRM à ce nom exact)"}.` };
+      return aVerifier(`${r.motif} Le titulaire du dossier (${titulaire}, d'après le tableur des dossiers) a ${trouvees.size} facture(s) CPF dans le CRM : à vérifier, le nom seul ne prouve pas le lien.`, [...trouvees.values()].slice(0, 12));
     }
 
     const a = horsCpf.get(t.id);
@@ -391,11 +408,19 @@ export function analyserVirements(s: SourcesVirements): VirementAnalyse[] {
     return { apprenant: seul ? { id: seul[0], nom: seul[1] } : null, ...absent(`Recherché par n° de facture, n° de dossier, nom/prénom, raison sociale, société de l'apprenant, élèves de formation continue, paiement enregistré, montant et date : aucune facture désignée${memeMontant.length ? ` (${memeMontant.length} factures de même montant sur la période, aucune identifiable)` : ""}.${nommes.length ? `${mentionApprenant} Aucune facture à son nom ni à celui de sa société.` : ""}${mentionFC}`) };
   };
 
-  return uniques.map(t => ({
+  const personne = (t: TransactionVirement, r: ReturnType<typeof classer>): VirementAnalyse["eleve"] => {
+    const cpf = /(?:^|\s)CPF\s+(\d{6,})/i.exec(t.libelle ?? "");
+    const titulaire = cpf ? elevesDossier.get(cle(cpf[1])) : "";
+    if (titulaire) return { nom: titulaire, source: "titulaire du dossier CPF (tableur des dossiers)" };
+    const f = r.resultat === "retrouvee" ? parId.get(r.candidats[0]?.factureId ?? "") : undefined;
+    const nom = f?.apprenant_id ? nomApprenant.get(f.apprenant_id)?.texte : "";
+    return nom ? { nom, source: "fiche liée à la facture" } : null;
+  };
+  return uniques.map(t => { const r = classer(t); return ({
     id: t.id, ids: copies.get(cleCopie(t)) ?? [t.id], date: t.date_operation!.slice(0, 10), annee: Number(t.date_operation!.slice(0, 4)),
     montant: centimes(t.montant), banque: t.banque?.trim() || "—", emetteur: emetteurVirement(t), libelle: (t.libelle ?? "").trim() || "—",
-    references: referencesVirement(t), apprenant: null, ...classer(t),
-  })).sort((a, b) => b.date.localeCompare(a.date) || b.montant - a.montant || a.id.localeCompare(b.id));
+    references: referencesVirement(t), apprenant: null, ...r, eleve: personne(t, r),
+  }); }).sort((a, b) => b.date.localeCompare(a.date) || b.montant - a.montant || a.id.localeCompare(b.id));
 }
 
 export type FiltreResultat = "sans_facture" | "tous" | ResultatVirement;
@@ -414,7 +439,7 @@ export function resumerVirements(lignes: VirementAnalyse[]): Record<ResultatVire
 /** Lignes de l'export Excel : une par virement, montants en euros. */
 export function lignesExportVirements(lignes: VirementAnalyse[]): Record<string, string | number>[] {
   return lignes.map(v => ({
-    "Date": jour(v.date), "Montant (€)": v.montant / 100, "Banque": v.banque, "Émetteur": v.emetteur, "Libellé complet": v.libelle,
+    "Date": jour(v.date), "Montant (€)": v.montant / 100, "Banque": v.banque, "Émetteur": v.emetteur, "Libellé complet": v.libelle, "Élève retrouvé": v.eleve ? `${v.eleve.nom} (${v.eleve.source})` : "",
     "Références": v.references.join(" · "), "Résultat": LIBELLES_RESULTAT[v.resultat], "Motif de la recherche": v.motif,
     "Factures (retrouvée ou candidates)": v.candidats.map(c => `${c.numero} — ${c.client} — ${euros(c.montant)} — ${jour(c.date)}${c.etat !== "active" ? ` — ${c.etat}` : ""} (${c.raison})`).join("\n"),
     "Copies importées": v.ids.length,

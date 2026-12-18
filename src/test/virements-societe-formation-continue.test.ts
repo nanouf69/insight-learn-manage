@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { titulairesDepuisTableau } from "@/lib/comptabilite/registreDossiersCpf";
 import { analyserVirements, elevesFCSansFacture, type SourcesVirements } from "@/lib/comptabilite/virementsSansFacture";
 
 // Données fictives uniquement.
@@ -88,6 +89,33 @@ describe("Virements : société de l'apprenant et formation continue", () => {
     expect(loin.resultat).toBe("non_retrouvee");
   });
 
+  it("virement CPF sans facture reliée : retrouve le titulaire par le n° de dossier (tableur) et propose ses factures CPF", () => {
+    const cdc = (id: string, numero: string, extra = {}) => f(id, numero, "Caisse des Dépôts et Consignations", 1000, { type_financement: "cpf", ...extra });
+    const virement = [t("CPF 401000000001 acompte-401000000001", "2026-12-11", 274.75)];
+    const lignesCdc = [{ dossier: "401000000001", numero: "acompte-401000000001", type: "AVANCE", statut: "Versé" }];
+    const dossiersCpf = [{ numero_dossier: "401000000001", nom: "DURANTEL", prenom: "Hector" }];
+    const avec = analyserVirements(sources({ apprenants, transactions: virement, lignesCdc, dossiersCpf, factures: [cdc("c", "20261203001", { apprenant_id: "a1" }), f("p", "20261118001", "Hector DURANTEL", 200, { apprenant_id: "a1" })] }))[0];
+    expect(avec.resultat).toBe("a_verifier");
+    expect(avec.candidats.map(c => c.numero)).toEqual(["20261203001"]);
+    expect(avec.eleve).toEqual({ nom: "DURANTEL Hector", source: "titulaire du dossier CPF (tableur des dossiers)" });
+    const sansFacture = analyserVirements(sources({ apprenants, transactions: virement, lignesCdc, dossiersCpf }))[0];
+    expect(sansFacture).toMatchObject({ resultat: "a_verifier", candidats: [] });
+    expect(sansFacture.motif).toContain("DURANTEL Hector (fiche trouvée dans le CRM, sans facture CPF)");
+    const inconnu = analyserVirements(sources({ apprenants, transactions: virement, lignesCdc }))[0];
+    expect(inconnu.eleve).toBeNull();
+    expect(inconnu.motif).toContain("n'est pas dans le tableur des dossiers chargé");
+    const direct = analyserVirements(sources({ apprenants, transactions: [t("CPF 401000000002 20261203009", "2026-12-11", 1000)], factures: [cdc("d", "20261203009", { apprenant_id: "a2" })] }))[0];
+    expect(direct).toMatchObject({ resultat: "retrouvee", eleve: { nom: "DURANTEL Jean Cedric", source: "fiche liée à la facture" } });
+  });
+  it("lit les titulaires d'un tableur des dossiers sans deviner un dossier aux noms contradictoires", () => {
+    const r = titulairesDepuisTableau([
+      ["NUMERO_DOSSIER", "NOM", "PRENOM", "STATUT_DOSSIER"],
+      ["401000000001", "DURANTEL", "Hector", "x"], ["401000000001", "durantel", "hector", "y"],
+      ["401000000002", "MORVANNE", "Lou", "x"], ["401000000002", "AUTRE", "Lou", "x"], ["abc", "X", "Y", "x"], [null, null, null, null],
+    ]);
+    expect(r).toEqual({ titulaires: [{ numero_dossier: "401000000001", nom: "DURANTEL", prenom: "Hector" }], ecartees: 2 });
+    expect(() => titulairesDepuisTableau([["A", "B"], ["1", "2"]])).toThrow("NUMERO_DOSSIER");
+  });
   it("liste les élèves de formation continue sans facture, en comptant la facture de leur société", () => {
     const liste = elevesFCSansFacture(sources({
       apprenants, inscriptionsFC: [fc("a1"), fc("a2"), fc("a3"), fc("a4")],
