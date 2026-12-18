@@ -55,7 +55,7 @@ describe("États financiers — produits et encaissements", () => {
   it("un avoir diminue le chiffre d'affaires et la créance ; brouillon, annulée et corbeille ne comptent pas", () => {
     const e = etats({
       factures: [f("1", "2026-03-01", 1000), f("2", "2026-03-05", -300), f("3", "2026-03-06", 500, { statut: "brouillon" }), f("4", "2026-03-06", 500, { statut: "annulee" }), f("5", "2026-03-07", 700)],
-      traces: [{ id: "c", facture_id: "5", numero: "F5", client_nom: "x", montant_ttc: 700, date_emission: "2026-03-07", deleted_at: "2026-03-08T00:00:00Z" } as any],
+      traces: [{ id: "c", facture_id: "5", numero: "F5", client_nom: "x", montant_ttc: 700, date_emission: "2026-03-07", deleted_at: "2026-03-08T00:00:00Z", snapshot: { _corbeille: { version: 1, action: "supprimer" } } } as any],
     });
     expect(poste(e, "ca_vtc")).toBe(70000);
     expect(bilan(e, "clients")).toBe(70000);

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import EtatsFinanciers from "./etats/EtatsFinanciers";
 import { useSearchParams } from "react-router-dom";
 import { JustificatifsTab } from "./JustificatifsTab";
 import { NotesFraisTab } from "./NotesFraisTab";
@@ -191,7 +192,7 @@ export function ComptabilitePage() {
   const [filterAnnee, setFilterAnnee] = useState<string>("all");
   const [filterTypeFlux, setFilterTypeFlux] = useState<"all" | "ventes" | "achats">("all");
   const [filterDoublons, setFilterDoublons] = useState(false);
-  const [activeTab, setActiveTab] = useState(factureCibleId ? "factures" : ["paiements-personnels", "rapprochement", "justificatifs", "import-dossiers"].includes(searchParams.get("onglet") ?? "") ? searchParams.get("onglet") ?? "overview" : "overview");
+  const [activeTab, setActiveTab] = useState(factureCibleId ? "factures" : ["paiements-personnels", "rapprochement", "justificatifs", "import-dossiers", "etats-financiers"].includes(searchParams.get("onglet") ?? "") ? searchParams.get("onglet") ?? "overview" : "overview");
   useEffect(() => {
     if (!factureCibleId) return;
     setActiveTab("factures");
@@ -1430,6 +1431,9 @@ export function ComptabilitePage() {
           <TabsTrigger value="overview" className="gap-2">
             <BarChart3 className="h-4 w-4" /> Vue d'ensemble
           </TabsTrigger>
+          <TabsTrigger value="etats-financiers" className="gap-2 whitespace-normal text-left">
+            <BarChart3 className="h-4 w-4" /> Compte de résultat et bilan
+          </TabsTrigger>
           <TabsTrigger value="a-payer" className="gap-2 relative">
             <CheckCheck className="h-4 w-4" /> À payer / Payé
             {nbAPayer > 0 && (
@@ -2654,6 +2658,9 @@ export function ComptabilitePage() {
             onModifier={(id) => { const f = brouillonsImportes.find(b => b.id === id); if (f) openEditFacture(f); }}
             onChange={fetchFactures}
           />
+        </TabsContent>
+        <TabsContent value="etats-financiers" className="min-w-0 space-y-6">
+          <EtatsFinanciers />
         </TabsContent>
         <TabsContent value="rapprochement" className="space-y-6">
           <RapprochementBancaire transactionCibleId={searchParams.get("transaction")} />
