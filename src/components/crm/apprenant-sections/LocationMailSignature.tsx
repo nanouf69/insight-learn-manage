@@ -71,10 +71,10 @@ export function LocationMailSignature({ apprenantId, resume, blockers, alerteAss
           toast.error(`Contrat non préparé${Array.isArray(p.raisons) ? ` : ${p.raisons.join(' ; ')}` : typeof p.error === 'string' ? ` : ${p.error}` : '.'}`);
           return;
         }
-        message(await api.appeler({ action: 'envoyer', docId: p.docId }), email);
+        message(await api.appeler({ action: 'envoyer', docId: p.docId, confirmation: true, destinataire: email }), email);
       } else {
         const l = confirmation.ligne;
-        message(await api.appeler({ action: confirmation.type === 'renvoi' ? 'renvoyer' : 'envoyer', docId: l.id }), l.destinataire_email ?? '');
+        message(await api.appeler({ action: confirmation.type === 'renvoi' ? 'renvoyer' : 'envoyer', docId: l.id, confirmation: true, destinataire: l.destinataire_email }), l.destinataire_email ?? '');
       }
     } catch (e) {
       toast.error(`Envoi non confirmé : ${e instanceof Error ? e.message : 'erreur'}. Vérifiez la liste ci-dessous avant de réessayer.`);

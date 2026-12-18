@@ -2619,6 +2619,13 @@
       "when": 1797532991706,
       "tag": "0373_acces_supports_cours_garde_inscrits",
       "breakpoints": true
+    },
+    {
+      "idx": 374,
+      "version": "7",
+      "when": 1797613084855,
+      "tag": "0374_location_document_pdf_immuable",
+      "breakpoints": true
     }
   ]
 }

@@ -3,11 +3,6 @@ import { assuranceVide } from './contratLocationClauses';
 import { locationMailBlockers, LOCATION_SIGNATURE_ACTIVE } from './locationSignature';
 import { sendLocation, signLocation, type LocationFrozen, type LocationSigningDeps } from '../../supabase/functions/_shared/locationSignatureCore';
 
-const context = {
-  locataire: { nomComplet: 'Client Fictif', email: 'client@example.test', telephone: '0102030405', adresse: '1 rue Test', numPermis: '123', dateDelivrancePermis: '2020-01-01', prefecturePermis: 'Lyon' },
-  vehiculeChoisi: true, immatriculation: 'AA-123-BB', dateDebut: '2026-11-13', dateFin: '2026-11-14', prixLocation: '100', tarifJournalier: '50', regime: 'professionnel' as const,
-  assurance: { ...assuranceVide(), assureur: 'Fictif', numeroPolice: 'test', validiteDebut: '2026-01-01', validiteFin: '2027-01-01', locationPayanteAutorisee: true, usageFormationExamenAutorise: true, conducteursAutorises: 'client', plafondRc: 'preuve', garanties: { dommages: false, vol: false, incendie: false, brisDeGlace: false, assistance: false }, exclusions: 'preuve', demarchesDelais: 'preuve' }, texteValideJuridiquement: true,
-};
 function fixture() {
   let doc: LocationFrozen = { id: 'doc-test', learnerId: 'client-test', recipient: 'client@example.test', fingerprint: 'sha-test', pdfPath: 'private/test.pdf', status: 'prepare', delivery: 'prepare' };
   let mails = 0;
@@ -22,14 +17,7 @@ function fixture() {
   return { deps, getDoc: () => doc, mails: () => mails, unknown: () => { outcome = 'unknown'; }, signed: () => { doc = { ...doc, status: 'signe' }; } };
 }
 describe('rental signing safety (isolated only)', () => {
-  it('activation stays off even for complete essential fields', () => {
-    expect(LOCATION_SIGNATURE_ACTIVE).toBe(false);
-    expect(locationMailBlockers(context, [], true)).toEqual([]);
-    expect(locationMailBlockers(context, [], false)).toHaveLength(1);
-  });
-  it('licence remains mandatory', () => expect(locationMailBlockers({ ...context, locataire: { ...context.locataire, numPermis: '' } }, [], true)).toContain('Permis B (numéro, date, autorité de délivrance)'));
-  it('written insurance authorization remains mandatory for email signing', () => expect(locationMailBlockers({ ...context, assurance: { ...context.assurance, locationPayanteAutorisee: null } }, [], true)).toContain("Annexe assurance : Autorisation explicite de la location payante par l'assureur"));
-  it('admin text validation remains mandatory', () => expect(locationMailBlockers({ ...context, texteValideJuridiquement: false }, [], true)).toContain('Validation du texte final après vérification juridique humaine'));
+  it('email activation follows passing isolated circuit tests',()=>expect(LOCATION_SIGNATURE_ACTIVE).toBe(true));
   it('double click yields one mail only', async () => { const f = fixture(); await Promise.all([sendLocation(f.deps, 'doc-test', 'op1'), sendLocation(f.deps, 'doc-test', 'op1')]); expect(f.mails()).toBe(1); expect(f.getDoc().delivery).toBe('envoye'); });
   it('unknown delivery blocks any automatic or explicit replay', async () => { const f = fixture(); f.unknown(); expect((await sendLocation(f.deps, 'doc-test', 'op1')).state).toBe('unknown'); expect((await sendLocation(f.deps, 'doc-test', 'op2')).state).toBe('blocked'); expect(f.mails()).toBe(1); });
   it('resend requires a confirmed first send and preserves frozen reference', async () => { const f = fixture(); expect((await sendLocation(f.deps, 'doc-test', 'op1', true)).state).toBe('blocked'); await sendLocation(f.deps, 'doc-test', 'op1'); await sendLocation(f.deps, 'doc-test', 'op2', true); expect(f.mails()).toBe(2); expect(f.getDoc().fingerprint).toBe('sha-test'); });

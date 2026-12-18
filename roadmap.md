@@ -415,3 +415,8 @@ Prérequis global des lots serveur à risque : export de la base fait par l'util
 - [x] Corriger la cible pratique du parcours initial 90 h à 6 h, surplus séparé et signatures intactes.
 - [x] Aligner le total CRM à 96 h sans addition des heures e-learning ; autres programmes et EDOF inchangés.
 - [x] 68 tests PASS, vraie fiche Mourad contrôlée ordinateur/téléphone : théorie 90/90, pratique 6/6, total 96/96 ; compilation OK, aucune écriture de fiche ni publication.
+
+## Contrat de location pour examen — 18/12/2026
+- [x] Formulaire court, tarifs TAXI/VTC et options A/B ; détails conservés repliés, particulier par défaut, assurance propre au véhicule et médiateur CM2C.
+- [x] 106 tests Vitest (dont 34 non-régressions autres signatures), 6 contrôles PostgreSQL jetables et parcours PC/mobile fictifs PASS ; PDF téléchargé/texte relu, signature dessinée, original immuable, reçu et nouveau PDF signé, erreurs/reprise, confirmation avant chaque envoi/renvoi.
+- [x] Circuit activé après tests ; fonctions ciblées déployées et refus en ligne 401/404 vérifiés, protection PDF additive 0374 appliquée. Aucun mail réel ni contrat de test créé en production, aucune publication application.

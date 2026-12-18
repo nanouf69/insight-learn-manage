@@ -8,7 +8,7 @@ const COLS = "id, token, statut, apprenant_id, modele_code, modele_version, text
 export const CONSENTEMENT_LOCATION = "J’ai lu ce contrat et ses annexes et j’accepte de signer électroniquement ce contrat de location.";
 
 export async function sha256Octets(bytes: Uint8Array): Promise<string> {
-  const h = await crypto.subtle.digest("SHA-256", bytes);
+  const h = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes).buffer);
   return Array.from(new Uint8Array(h)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 const parisNow = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "full", timeStyle: "medium" }) + " (heure de Paris)";
@@ -51,7 +51,7 @@ export function depsLocation(db: SupabaseClient, opts: { authHeader?: string; su
     async finishMail(id, result, previous) {
       const now = new Date().toISOString();
       let ok: boolean;
-      if (previous === "envoye") ok = await cas(id, { envoi_etat: "envoye" }, "renvoi_en_cours");
+      if (previous === "envoye") ok = await cas(id, { envoi_etat: result === "unknown" ? "indetermine" : "envoye" }, "renvoi_en_cours");
       else if (result === "accepted") ok = await cas(id, { envoi_etat: "envoye", statut: "envoye", envoye_le: now, sent_at: now }, "envoi_en_cours");
       else if (result === "refused") ok = await cas(id, { envoi_etat: "prepare", envoi_erreur: "Envoi refusé par la messagerie" }, "envoi_en_cours");
       else ok = await cas(id, { envoi_etat: "indetermine", envoi_erreur: "Issue de l'envoi inconnue" }, "envoi_en_cours");
@@ -70,8 +70,8 @@ export function depsLocation(db: SupabaseClient, opts: { authHeader?: string; su
       const signeLe = parisNow(now);
       const signed = await apposerSignatureLocataire(original, png, zone, { nom: r.destinataire_nom ?? "", signeLe, empreinte: fingerprint, reference: r.identite_figee?.reference ?? "" });
       // Nouveau fichier propre à cette opération : l'original figé n'est jamais réécrit.
-      const signedPath = `${r.file_path.replace(/\.pdf$/i, "")}-signe-${operation}.pdf`;
-      const up = await db.storage.from(BUCKET).upload(signedPath, signed, { contentType: "application/pdf", upsert: true });
+      const signedPath = `${r.file_path.replace(/\.pdf$/i, "")}-signe-${operation}-${crypto.randomUUID()}.pdf`;
+      const up = await db.storage.from(BUCKET).upload(signedPath, signed, { contentType: "application/pdf", upsert: false });
       if (up.error) { console.error("[contrat-location] PDF signé non enregistré", up.error.message); return false; }
       const signedSha = await sha256Octets(signed);
       const { data, error } = await db.from("documents_a_signer").update({
@@ -106,6 +106,13 @@ export function depsLocation(db: SupabaseClient, opts: { authHeader?: string; su
   const publicView = async (r: LocationRow) => {
     const url = async (path: string | null | undefined) => path ? (await db.storage.from(BUCKET).createSignedUrl(path, 3600)).data?.signedUrl ?? null : null;
     const signe = r.statut === "signe";
+    const original = await download(r.file_path);
+    if (!original || (await sha256Octets(original)) !== r.texte_empreinte) throw new Error("Contrat non conforme à son empreinte.");
+    if (signe) {
+      const signedPath = String(r.reponses?.signed_pdf_path ?? "");
+      const signed = signedPath ? await download(signedPath) : null;
+      if (!signed || (await sha256Octets(signed)) !== r.reponses?.signed_pdf_sha256) throw new Error("PDF signé non conforme à sa preuve.");
+    }
     return {
       modele_code: LOCATION_MODEL, reference: r.identite_figee?.reference ?? "", destinataire_nom: r.destinataire_nom ?? "",
       texte_empreinte: r.texte_empreinte ?? "", statut: signe ? "signe" : "envoye", fileUrl: await url(r.file_path),

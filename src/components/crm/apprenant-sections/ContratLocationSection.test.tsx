@@ -9,6 +9,7 @@ vi.mock('@/integrations/supabase/client',()=>({supabase:{
   const chain:any={select:()=>chain,eq:()=>chain,not:()=>chain,order:()=>chain,limit:()=>Promise.resolve({error:h.fail?new Error('offline'):null,data:table==='renouvellements'?[{id:'kia-fictif',libelle:'KIA Sportage — HK-870-BF',reference:'VIN U5YPX81GBSL278919',date_debut:'2026-03-31',date_echeance:'2030-03-31'}]:h.noWelcome?[]:[{id:'welcome-fictif',apprenant_id:'learner-fictif',completed_at:'2026-04-30T09:56:12Z',nom:'Sow',prenom:'Mamadou',email:'test@example.test',telephone:''}]})};return chain;
  },
 }}));
+vi.mock('./LocationMailSignature',()=>({LocationMailSignature:()=>null}));
 vi.mock('./LocationPdfPreview',()=>({LocationPdfPreview:()=>null}));
 import { ContratLocationSection } from './ContratLocationSection';
 const learner={id:'learner-fictif',nom:'CRM DIFFERENT',prenom:'Ne pas copier',email:'autre@example.test'};

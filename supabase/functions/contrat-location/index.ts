@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3.23.8";
 import { LOCATION_SIGNATURE_ACTIVE, prepareLocation, sendLocation } from "../_shared/locationSignatureCore.ts";
+import { POLICES } from "../_shared/policesLocationVehicules.ts";
 import { depsLocation } from "../_shared/locationSignatureDeps.ts";
 
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -17,8 +18,8 @@ const Resume = z.object({
 });
 const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("preparer"), apprenantId: z.string().uuid(), pdfPath: texte(200), resume: Resume }),
-  z.object({ action: z.literal("envoyer"), docId: z.string().uuid() }),
-  z.object({ action: z.literal("renvoyer"), docId: z.string().uuid() }),
+  z.object({ action: z.literal("envoyer"), docId: z.string().uuid(), confirmation: z.literal(true), destinataire: z.string().email().max(200) }),
+  z.object({ action: z.literal("renvoyer"), docId: z.string().uuid(), confirmation: z.literal(true), destinataire: z.string().email().max(200) }),
 ]);
 
 Deno.serve(async (req) => {
@@ -44,12 +45,21 @@ Deno.serve(async (req) => {
       const { data: a, error } = await db.from("apprenants").select("id").eq("id", body.apprenantId).maybeSingle();
       if (error) throw error;
       if (!a) return json({ etat: "bloque", raisons: ["Fiche introuvable."] });
+      // Relecture du parc et de la police côté serveur : les champs du navigateur ne constituent pas une preuve.
+      const { data: fleet, error: fleetErr } = await db.from("renouvellements").select("id,libelle").eq("categorie", "vehicule").order("id").limit(1000);
+      if (fleetErr) throw fleetErr;
+      const vehicle = fleet?.find(v => v.libelle === body.resume.vehicule.libelle && v.libelle.includes(body.resume.vehicule.immatriculation));
+      const norm = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
+      const police = POLICES.find(p => norm(p.immatriculation) === norm(body.resume.vehicule.immatriculation));
+      if (!vehicle || !police || (fleet?.length ?? 0) >= 1000) return json({ etat: "bloque", raisons: ["Véhicule du parc ou police non vérifiés côté serveur."] });
+      body.resume.police = { assureur: police.assureur, numero: police.numeroPolice, validiteDebut: police.validiteDebut, validiteFin: police.validiteFin };
       return json(await prepareLocation(deps.preparing, { learnerId: body.apprenantId, adminId, pdfPath: body.pdfPath, resume: body.resume, active: LOCATION_SIGNATURE_ACTIVE }));
     }
 
     if (!LOCATION_SIGNATURE_ACTIVE) return json({ state: "blocked", raison: "Envoi par mail non activé." });
     const row = await deps.rowBy("id", body.docId);
     if (!row || !row.apprenant_id) return json({ state: "blocked", raison: "Contrat introuvable." });
+    if (body.destinataire !== row.destinataire_email) return json({ state: "blocked", raison: "Le destinataire confirmé ne correspond pas à ce contrat figé." });
     const { data: a, error } = await db.from("apprenants").select("id, emails_bloques").eq("id", row.apprenant_id).maybeSingle();
     if (error) throw error;
     if (!a) return json({ state: "blocked", raison: "Fiche introuvable." });
