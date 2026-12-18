@@ -69,5 +69,5 @@ export function messageInscriptionFC(r: ResultatInscriptionFC): { type: "success
       ? { type: r.autresSessions.length ? "warning" : "success", texte: `Ajouté à la session « ${r.session.nom} ».${autres}` }
       : { type: "warning", texte: `Déjà inscrit dans « ${r.session.nom} ».${autres}` };
   }
-  return { type: "error", texte: r.message };
+  return { type: "error", texte: (r as { message: string }).message };
 }
