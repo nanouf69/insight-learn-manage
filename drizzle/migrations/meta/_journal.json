@@ -2640,6 +2640,13 @@
       "when": 1797615951449,
       "tag": "0376_compta_etats_financiers",
       "breakpoints": true
+    },
+    {
+      "idx": 377,
+      "version": "7",
+      "when": 1797617508078,
+      "tag": "0377_rapport_activite_liste_manuelle",
+      "breakpoints": true
     }
   ]
 }

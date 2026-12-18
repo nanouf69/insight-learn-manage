@@ -137,3 +137,67 @@ export function detailAnnee(rows: Row[], an: string, aujourdhui: string) {
   sansResultat.sort(tri);
   return { parCategorie, sansResultat };
 }
+
+/** Décision manuelle sur la liste « Sans résultat » : retrait ou ajout d'un élève pour une année, annulable, jamais supprimée. */
+export type DecisionListe = { id: string; apprenant_id: string; annee: string; action: "retire" | "ajoute"; cree_le: string; annule_le: string | null };
+export type LigneListe = LigneDetail & { decisionId?: string };
+
+export async function chargerDecisionsListe(): Promise<DecisionListe[]> {
+  const out: DecisionListe[] = [];
+  for (let from = 0; ; ) {
+    const { data, error } = await (supabase.from("rapport_activite_liste_manuelle" as any) as any)
+      .select("id, apprenant_id, annee, action, cree_le, annule_le").is("annule_le", null).order("id", { ascending: true }).range(from, from + 999);
+    if (error) throw error;
+    out.push(...((data || []) as DecisionListe[]));
+    if (!data || data.length === 0) break;
+    from += data.length;
+  }
+  return out;
+}
+
+/**
+ * Liste « Sans résultat » après les décisions manuelles de l'année : les élèves retirés sortent (et restent consultables),
+ * les élèves ajoutés entrent. Les chiffres Admis / Non admis ne dépendent jamais de ces décisions.
+ */
+export function appliquerListeManuelle(sansResultat: LigneDetail[], rows: Row[], decisions: DecisionListe[], an: string) {
+  const actives = decisions.filter(d => !d.annule_le && d.annee === an);
+  const retraits = new Map(actives.filter(d => d.action === "retire").map(d => [d.apprenant_id, d.id]));
+  const ajouts = new Map(actives.filter(d => d.action === "ajoute").map(d => [d.apprenant_id, d.id]));
+  const parId = new Map(rows.map(r => [r.id, r]));
+  const ligne = (r: Row): LigneDetail => ({ ...r, cat: categorie(r.type_apprenant) ?? "—", dateIso: dateExamenIso(r.date_examen_theorique) });
+  const lignes: LigneListe[] = sansResultat.filter(l => !retraits.has(l.id));
+  const presents = new Set(lignes.map(l => l.id));
+  for (const [id, decisionId] of ajouts) {
+    const r = parId.get(id);
+    if (r && !presents.has(id)) lignes.push({ ...ligne(r), decisionId });
+  }
+  const retires: LigneListe[] = [...retraits].flatMap(([id, decisionId]) => {
+    const r = sansResultat.find(l => l.id === id) ?? (parId.has(id) ? ligne(parId.get(id)!) : null);
+    return r ? [{ ...r, decisionId }] : [];
+  });
+  return { lignes, retires };
+}
+
+async function decider(apprenantId: string, an: string, action: "retire" | "ajoute") {
+  const { data, error } = await (supabase.from("rapport_activite_liste_manuelle" as any) as any)
+    .insert({ apprenant_id: apprenantId, annee: an, action }).select("id");
+  if (error) throw error;
+  if (!data?.length) throw new Error("Décision non enregistrée");
+}
+export const retirerDeLaListe = (apprenantId: string, an: string) => decider(apprenantId, an, "retire");
+export const ajouterALaListe = (apprenantId: string, an: string) => decider(apprenantId, an, "ajoute");
+/** Annule une décision (remet un élève retiré, ou enlève un élève ajouté à la main) ; la trace est conservée. */
+export async function annulerDecisionListe(id: string) {
+  const { data, error } = await (supabase.from("rapport_activite_liste_manuelle" as any) as any)
+    .update({ annule_le: new Date().toISOString() }).eq("id", id).is("annule_le", null).select("id");
+  if (error) throw error;
+  if (!data?.length) throw new Error("Décision introuvable ou déjà annulée");
+}
+
+/** Résultat de l'examen pratique (réussi / échoué) : même champ que l'écran Examens, confirmé par la ligne relue. */
+export async function enregistrerResultatPratique(apprenantId: string, resultat: "oui" | "non") {
+  const { data, error } = await supabase.from("apprenants")
+    .update({ resultat_examen_pratique: resultat } as any).eq("id", apprenantId).select("id, resultat_examen_pratique");
+  if (error) throw error;
+  if ((data as any)?.[0]?.resultat_examen_pratique !== resultat) throw new Error("Résultat non enregistré");
+}

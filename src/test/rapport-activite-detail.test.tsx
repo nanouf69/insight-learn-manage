@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { compterAnnee, dateExamenIso, detailAnnee, examenPratique, type Row } from "@/lib/reports/rapportActiviteDonnees";
+import { appliquerListeManuelle, compterAnnee, dateExamenIso, detailAnnee, examenPratique, type DecisionListe, type Row } from "@/lib/reports/rapportActiviteDonnees";
 
 // Données fictives uniquement.
 const r = (id: string, type: string, date: string | null, resultat: string | null): Row => ({
@@ -14,7 +14,11 @@ const rows = [
   r("4", "taxi", "2026-11-17", ""), r("5", "taxi", "17 novembre 2026", "absent"), r("6", "vtc", "26 janvier 2027", null),
   r("7", "continue-vtc", "27 janvier 2026", null), r("8", "ta", "29 décembre 2026", null), r("9", "va", "27 janvier 2025", null),
 ];
-vi.mock("@/lib/reports/rapportActiviteDonnees", async orig => ({ ...(await orig<any>()), chargerTous: async () => rows, chargerFc: async () => [] }));
+const ecritures = vi.hoisted(() => ({ decisions: [] as any[], retirer: vi.fn(async () => {}), ajouter: vi.fn(async () => {}), annuler: vi.fn(async () => {}), pratique: vi.fn(async () => {}) }));
+vi.mock("@/lib/reports/rapportActiviteDonnees", async orig => ({
+  ...(await orig<any>()), chargerTous: async () => rows, chargerFc: async () => [], chargerDecisionsListe: async () => ecritures.decisions,
+  retirerDeLaListe: ecritures.retirer, ajouterALaListe: ecritures.ajouter, annulerDecisionListe: ecritures.annuler, enregistrerResultatPratique: ecritures.pratique,
+}));
 vi.mock("@/lib/comptabilite/factureDepuisVirement", () => ({ aujourdhuiParis: () => "2026-12-18" }));
 import { RapportActivitePage } from "@/components/rapport-activite/RapportActivitePage";
 
@@ -39,6 +43,35 @@ describe("Rapport d'activité — détail et élèves sans résultat", () => {
     expect(examenPratique({ resultat_examen_pratique: null, date_examen_pratique: null })).toMatchObject({ libelle: "Pas d'examen pratique enregistré", ton: "aucun" });
     const avec = rows.map(x => (x.id === "1" ? { ...x, resultat_examen_pratique: "non" } : x));
     expect(compterAnnee(avec, [], "2026").stats).toEqual(compterAnnee(rows, [], "2026").stats);
+  });
+  it("applique les retraits et ajouts manuels de l'année sans toucher aux comptes", () => {
+    const d = detailAnnee(rows, "2026", "2026-12-18");
+    const dec = (id: string, apprenant_id: string, action: "retire" | "ajoute", extra = {}): DecisionListe => ({ id, apprenant_id, annee: "2026", action, cree_le: "2026-12-18", annule_le: null, ...extra });
+    const r = appliquerListeManuelle(d.sansResultat, rows, [dec("d1", "3", "retire"), dec("d2", "5", "ajoute"), dec("d3", "4", "retire", { annule_le: "2026-12-18" }), dec("d4", "4", "retire", { annee: "2025" })], "2026");
+    expect(r.lignes.map(x => [x.id, x.decisionId])).toEqual([["4", undefined], ["5", "d2"]]);
+    expect(r.retires.map(x => [x.id, x.decisionId])).toEqual([["3", "d1"]]);
+    expect(appliquerListeManuelle(d.sansResultat, rows, [], "2026").lignes.map(x => x.id)).toEqual(["3", "4"]);
+  });
+  it("retire, ajoute et saisit le résultat pratique depuis la liste, après confirmation", async () => {
+    const confirmer = vi.spyOn(window, "confirm").mockReturnValue(true);
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><RapportActivitePage /></MemoryRouter></QueryClientProvider>);
+    const onglet = await screen.findByRole("tab", { name: "Sans résultat (2)" });
+    fireEvent.mouseDown(onglet); fireEvent.click(onglet);
+    const lignes = await screen.findAllByTestId("rapport-eleve");
+    fireEvent.click(within(lignes[0]).getByRole("button", { name: "Retirer NOM3 Prenom3 de la liste" }));
+    await vi.waitFor(() => expect(ecritures.retirer).toHaveBeenCalledWith("3", "2026"));
+    await vi.waitFor(() => expect(screen.getByRole("button", { name: "Retirer NOM4 Prenom4 de la liste" })).not.toBeDisabled());
+    fireEvent.click(within(screen.getAllByTestId("rapport-eleve")[1]).getByRole("button", { name: "Réussi" }));
+    expect(confirmer.mock.calls[0][0]).toContain("enquête de satisfaction");
+    await vi.waitFor(() => expect(ecritures.pratique).toHaveBeenCalledWith("4", "oui"));
+    await vi.waitFor(() => expect(screen.getByRole("button", { name: "Retirer NOM4 Prenom4 de la liste" })).not.toBeDisabled());
+    confirmer.mockReturnValue(false);
+    fireEvent.click(within(screen.getAllByTestId("rapport-eleve")[1]).getByRole("button", { name: "Échoué" }));
+    expect(ecritures.pratique).toHaveBeenCalledTimes(1);
+    fireEvent.change(screen.getByLabelText("Ajouter un élève à la liste"), { target: { value: "nom5" } });
+    fireEvent.click(within(await screen.findByTestId("rapport-ajout-candidat")).getByRole("button", { name: "Ajouter" }));
+    await vi.waitFor(() => expect(ecritures.ajouter).toHaveBeenCalledWith("5", "2026"));
+    confirmer.mockRestore();
   });
   it("un clic sur un chiffre ouvre la liste des élèves, et l'onglet liste les élèves sans résultat avec le lien vers la fiche", async () => {
     render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><RapportActivitePage /></MemoryRouter></QueryClientProvider>);

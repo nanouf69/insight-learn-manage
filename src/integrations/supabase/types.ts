@@ -11270,6 +11270,48 @@ export type Database = {
         }
         Relationships: []
       }
+      rapport_activite_liste_manuelle: {
+        Row: {
+          action: string
+          annee: string
+          annule_le: string | null
+          annule_par: string | null
+          apprenant_id: string
+          cree_le: string
+          cree_par: string | null
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          annee: string
+          annule_le?: string | null
+          annule_par?: string | null
+          apprenant_id: string
+          cree_le?: string
+          cree_par?: string | null
+          id?: string
+        }
+        Update: {
+          action?: string
+          annee?: string
+          annule_le?: string | null
+          annule_par?: string | null
+          apprenant_id?: string
+          cree_le?: string
+          cree_par?: string | null
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rapport_activite_liste_manuelle_apprenant_id_fkey"
+            columns: ["apprenant_id"]
+            isOneToOne: false
+            referencedRelation: "apprenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rdv_carte_vtc_slots: {
         Row: {
           created_at: string
