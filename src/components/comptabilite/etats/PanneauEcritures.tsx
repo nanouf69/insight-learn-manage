@@ -20,25 +20,32 @@ export function lienSource(m: Mouvement): string | null {
   if (!l) return null;
   return l.type === "facture" ? `/?section=comptabilite&onglet=factures&facture=${encodeURIComponent(l.id)}` : `/?section=comptabilite&onglet=rapprochement&transaction=${encodeURIComponent(l.id)}`;
 }
-type Tri = "date" | "rattachement" | "tiers" | "compte" | "retenu";
+type Tri = "date" | "rattachement" | "reglement" | "tiers" | "compte" | "retenu";
+const NON_REGLE = (m: Mouvement) => m.ecriture.reglement?.etat === "non_regle" || m.ecriture.reglement?.etat === "partiel";
+export const STYLE_REGLEMENT: Record<string, string> = { regle: "", declare: "text-amber-800", partiel: "font-semibold text-amber-800", sans_date: "text-amber-800", non_regle: "font-bold text-destructive", sans_objet: "text-muted-foreground" };
 export interface Ouverture { titre: string; sousTitre?: string; chiffre: Chiffre }
 
 export default function PanneauEcritures({ ouverture, onFermer }: { ouverture: Ouverture | null; onFermer: () => void }) {
   const [recherche, setRecherche] = useState("");
   const [tri, setTri] = useState<{ cle: Tri; sens: 1 | -1 }>({ cle: "date", sens: 1 });
   const [limite, setLimite] = useState(PAS);
-  useEffect(() => { setRecherche(""); setLimite(PAS); setTri({ cle: "date", sens: 1 }); }, [ouverture]);
+  const [seulNonRegle, setSeulNonRegle] = useState(false);
+  useEffect(() => { setRecherche(""); setLimite(PAS); setSeulNonRegle(false); setTri({ cle: "date", sens: 1 }); }, [ouverture]);
   const lignes = useMemo(() => {
     if (!ouverture) return [];
     const q = net(recherche).trim();
-    const valeur = (m: Mouvement) => tri.cle === "date" ? m.ecriture.dateOperation : tri.cle === "rattachement" ? m.ecriture.dateRattachement : tri.cle === "tiers" ? net(m.ecriture.tiers) : tri.cle === "compte" ? m.compte : m.retenu;
+    const valeur = (m: Mouvement) => tri.cle === "date" ? m.ecriture.dateOperation : tri.cle === "rattachement" ? m.ecriture.dateRattachement : tri.cle === "reglement" ? (m.ecriture.reglement?.dates[0] ?? (NON_REGLE(m) ? "9999" : "0000")) : tri.cle === "tiers" ? net(m.ecriture.tiers) : tri.cle === "compte" ? m.compte : m.retenu;
     return ouverture.chiffre.mouvements
-      .filter(m => !q || net(`${m.ecriture.tiers} ${m.ecriture.libelle} ${m.ecriture.piece} ${m.compte} ${m.ecriture.justification} ${jourFr(m.ecriture.dateOperation)}`).includes(q))
+      .filter(m => !seulNonRegle || NON_REGLE(m))
+      .filter(m => !q || net(`${m.ecriture.tiers} ${m.ecriture.libelle} ${m.ecriture.piece} ${m.compte} ${m.ecriture.justification} ${jourFr(m.ecriture.dateOperation)} ${m.ecriture.reglement?.texte ?? ""}`).includes(q))
       .sort((a, b) => { const x = valeur(a), y = valeur(b); return (x < y ? -1 : x > y ? 1 : 0) * tri.sens || a.ecriture.id.localeCompare(b.ecriture.id); });
-  }, [ouverture, recherche, tri]);
+  }, [ouverture, recherche, tri, seulNonRegle]);
   if (!ouverture) return null;
   const total = lignes.reduce((t, m) => t + m.retenu, 0);
   const filtre = lignes.length !== ouverture.chiffre.mouvements.length;
+  // Factures ni payées ni encaissées parmi les écritures de ce chiffre (une facture comptée une fois, pour son reste dû).
+  const nonRegles = [...new Map(ouverture.chiffre.mouvements.filter(NON_REGLE).map(m => [m.ecriture.id, m.ecriture])).values()];
+  const resteNonRegle = nonRegles.reduce((t, x) => t + (x.reglement?.reste ?? 0), 0);
   const exporter = () => {
     const feuille = XLSX.utils.json_to_sheet(lignes.map(m => ligneDetail(m)));
     const classeur = XLSX.utils.book_new();
@@ -60,6 +67,7 @@ export default function PanneauEcritures({ ouverture, onFermer }: { ouverture: O
           <DialogDescription>
             {ouverture.sousTitre ? `${ouverture.sousTitre} — ` : ""}{ouverture.chiffre.mouvements.length} écriture{ouverture.chiffre.mouvements.length > 1 ? "s" : ""} composent ce chiffre.
             Le « montant retenu » est la part exacte de chaque écriture dans le chiffre cliqué ; leur somme lui est égale au centime.
+            La colonne « Paiement / encaissement » donne la date réelle du paiement (charge) ou de la réception (produit) ; une facture non payée ou non encaissée reste comptée et est signalée en rouge.
           </DialogDescription>
         </DialogHeader>
         {ouverture.chiffre.mouvements.length === 0 ? (
@@ -69,6 +77,12 @@ export default function PanneauEcritures({ ouverture, onFermer }: { ouverture: O
             <div className="flex flex-wrap items-center gap-2">
               <Input value={recherche} onChange={e => { setRecherche(e.target.value); setLimite(PAS); }} placeholder="Rechercher (tiers, libellé, n° de pièce, compte, date)" className="max-w-md" aria-label="Rechercher dans le détail" />
               <Button variant="outline" size="sm" className="gap-2" onClick={exporter}><Download className="h-4 w-4" /> Exporter en Excel</Button>
+              {nonRegles.length > 0 && (
+                <label className="flex items-center gap-2 rounded-md border border-destructive bg-destructive/10 px-2 py-1 text-sm font-semibold text-destructive" data-testid="panneau-non-regles">
+                  <input type="checkbox" checked={seulNonRegle} onChange={e => { setSeulNonRegle(e.target.checked); setLimite(PAS); }} />
+                  {nonRegles.length} facture{nonRegles.length > 1 ? "s" : ""} non payée{nonRegles.length > 1 ? "s" : ""} ou non encaissée{nonRegles.length > 1 ? "s" : ""} — reste {euros(resteNonRegle)} (n'afficher qu'elles)
+                </label>
+              )}
               <span className="ml-auto text-sm" data-testid="panneau-total">
                 {filtre ? `${lignes.length} écriture(s) filtrée(s) — sous-total ` : `${lignes.length} écriture(s) — total `}<strong className="tabular-nums">{euros(total)}</strong>
               </span>
@@ -77,7 +91,7 @@ export default function PanneauEcritures({ ouverture, onFermer }: { ouverture: O
               <Table>
                 <TableHeader className="sticky top-0 bg-background">
                   <TableRow>
-                    <Tete cle="date">Opération</Tete><Tete cle="rattachement">Rattachement</Tete><Tete cle="tiers">Tiers</Tete><TableHead>Libellé d'origine et pièce</TableHead>
+                    <Tete cle="date">Opération</Tete><Tete cle="rattachement">Rattachement</Tete><Tete cle="reglement">Paiement / encaissement</Tete><Tete cle="tiers">Tiers</Tete><TableHead>Libellé d'origine et pièce</TableHead>
                     <Tete cle="compte">Compte</Tete><TableHead className="text-right">HT / TVA / TTC</TableHead><TableHead className="text-right">Débit</TableHead><TableHead className="text-right">Crédit</TableHead>
                     <Tete cle="retenu" droite>Montant retenu</Tete><TableHead>Statut et justification</TableHead>
                   </TableRow>
@@ -89,6 +103,9 @@ export default function PanneauEcritures({ ouverture, onFermer }: { ouverture: O
                       <TableRow key={`${x.id}|${m.compte}|${i}`} data-testid="panneau-ligne" className="align-top text-sm">
                         <TableCell className="whitespace-nowrap">{jourFr(x.dateOperation)}</TableCell>
                         <TableCell className="whitespace-nowrap">{jourFr(x.dateRattachement)}</TableCell>
+                        <TableCell className={`min-w-[11rem] text-xs ${STYLE_REGLEMENT[x.reglement?.etat ?? "sans_objet"]}`} data-testid="panneau-reglement" data-etat={x.reglement?.etat ?? "inconnu"}>
+                          {x.reglement?.texte ?? "—"}
+                        </TableCell>
                         <TableCell className="min-w-[8rem]">{x.tiers || "—"}{x.financement && <span className="block text-xs text-muted-foreground">{x.financement}</span>}</TableCell>
                         <TableCell className="min-w-[14rem]">
                           <span className="break-words">{x.libelle}</span>
@@ -114,7 +131,7 @@ export default function PanneauEcritures({ ouverture, onFermer }: { ouverture: O
                 </TableBody>
                 <TableFooter>
                   <TableRow>
-                    <TableCell colSpan={8} className="font-semibold">{filtre ? "Sous-total des écritures filtrées" : "Total du détail"}</TableCell>
+                    <TableCell colSpan={9} className="font-semibold">{filtre ? "Sous-total des écritures filtrées" : "Total du détail"}</TableCell>
                     <TableCell className="whitespace-nowrap text-right font-semibold tabular-nums">{euros(total)}</TableCell><TableCell />
                   </TableRow>
                 </TableFooter>

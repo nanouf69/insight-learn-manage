@@ -11,7 +11,9 @@ export function ligneDetail(m: Mouvement, poste = ""): Record<string, string | n
   const x = m.ecriture;
   return {
     ...(poste ? { "Poste": poste } : {}),
-    "Date de l'opération": jour(x.dateOperation), "Date de rattachement": jour(x.dateRattachement), "Tiers": x.tiers, "Libellé d'origine": x.libelle,
+    "Date de l'opération": jour(x.dateOperation), "Date de rattachement": jour(x.dateRattachement),
+    "Date de paiement ou d'encaissement": x.reglement?.dates.map(jour).join(", ") ?? "", "Paiement / encaissement": x.reglement?.texte ?? "", "Reste à payer ou à encaisser (€)": x.reglement?.reste ? e(x.reglement.reste) : "",
+    "Tiers": x.tiers, "Libellé d'origine": x.libelle,
     "Source": LIBELLES_SOURCE[x.source] ?? x.source, "Compte": m.compte, "Intitulé du compte": libelleCompte(m.compte), "Pièce / n° facture": x.piece,
     "HT (€)": e(x.ht), "TVA (€)": e(x.tva), "TTC (€)": e(x.ttc), "Débit (€)": e(m.debit), "Crédit (€)": e(m.credit), "Montant retenu (€)": e(m.retenu),
     "Financement": x.financement ?? "", "Statut": x.statut, "Fiabilité": LIBELLES_CONFIANCE[x.confiance], "Justification du classement": x.justification, "Proposition": x.proposition ?? "",

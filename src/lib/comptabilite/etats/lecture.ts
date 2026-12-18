@@ -1,6 +1,7 @@
 /** Lecture des sources et écritures de « Compte de résultat et bilan ». Pages complètes ; toute erreur de lecture est remontée, jamais de somme partielle. */
 import { supabase } from "@/integrations/supabase/client";
 import { lireTableauBordComptable } from "../tableauBordComptableLecture";
+import { reglementsCdcVerses } from "../tableauBordComptable";
 import { analyserVirements, type TransactionVirement } from "../virementsSansFacture";
 import type {
   AnalyseCredit, ClassementEtat, EcritureManuelleEtat, FactureEtat, FactureFournisseurEtat, NoteFraisEtat, PaiementFournisseurEtat, RegleEtat, ReleveEtat, SourcesEtats, TransactionEtat,
@@ -24,7 +25,7 @@ export interface DonneesEtats { sources: SourcesEtats; exercices: ExerciceEnregi
 export async function lireSourcesEtats(): Promise<DonneesEtats> {
   const [base, factures, transactions, paiementsClients, apprenants, ff, fournisseurs, paiementsFournisseurs, notesFrais, releves, classements, regles, ecrituresManuelles, exercices] = await Promise.all([
     lireTableauBordComptable(),
-    toutLire<FactureEtat>("factures", "id,numero,date_emission,client_nom,type_financement,statut,montant_ht,montant_tva,montant_ttc,apprenant_id,type_prestation"),
+    toutLire<FactureEtat>("factures", "id,numero,date_emission,client_nom,type_financement,statut,montant_ht,montant_tva,montant_ttc,apprenant_id,type_prestation,date_paiement"),
     toutLire<TransactionEtat>("transactions_bancaires", "id,date_operation,libelle,montant,banque,reference,categorie,fournisseur_client,justificatif_id,source,releve_id,created_at,updated_at"),
     toutLire<SourcesEtats["paiementsClients"][number]>("facture_paiements", "id,facture_id,date_paiement,montant,moyen_paiement"),
     toutLire<SourcesEtats["apprenants"][number]>("apprenants", "id,nom,prenom,formation_choisie,type_apprenant"),
@@ -53,6 +54,7 @@ export async function lireSourcesEtats(): Promise<DonneesEtats> {
       factures, traces: base.traces, paiementsClients, apprenants, transactions, analysesCredits,
       facturesFournisseurs: ff.map(f => ({ ...f, fournisseur: noms.get(f.fournisseur_id ?? "") ?? "Fournisseur" })), paiementsFournisseurs, notesFrais, releves,
       classements, regles, ecrituresManuelles,
+      reglementsCdc: reglementsCdcVerses(base.importsCdc).lignes.filter(l => l.type === "FACTURE").map(l => ({ numero: l.numero, date: l.dateReglement, montant: l.montant })),
     },
   };
 }

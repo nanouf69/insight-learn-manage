@@ -121,6 +121,21 @@ export function calculerEtats(journal: Journal, exercice: Exercice): Etats {
   };
 }
 
+/**
+ * Factures de l'exercice ni payées ni encaissées à ce jour (ou en partie seulement) : produits facturés restant à encaisser et
+ * charges facturées restant à payer. Le montant retenu est le reste dû de chaque facture. Information : ces factures sont déjà comptées
+ * dans les produits et les charges (comptabilité d'engagement), rien n'est ajouté une seconde fois.
+ */
+export function restesARegler(journal: Journal, x: Exercice): { produits: Chiffre; charges: Chiffre } {
+  const de = (source: Ecriture["source"], compte: string, vide: string) => chiffre(journal.ecritures
+    .filter(e => e.source === source && dansPeriode(e, x) && (e.reglement?.etat === "non_regle" || e.reglement?.etat === "partiel") && (e.reglement.reste ?? 0) > 0)
+    .map(e => { const l = e.lignes.find(y => y.compte === compte) ?? e.lignes[0]; return { ecriture: e, compte: l.compte, debit: l.debit, credit: l.credit, retenu: e.reglement!.reste! }; }), vide);
+  return {
+    produits: de("facture", "411", "Toutes les factures clients de la période ont un encaissement retrouvé ou enregistré."),
+    charges: de("fournisseur", "401", "Toutes les factures fournisseurs de la période ont un paiement retrouvé ou déclaré."),
+  };
+}
+
 /** Exercice précédent de même durée ; proposé seulement s'il contient des écritures. */
 export function exercicePrecedent(x: Exercice): Exercice {
   const veille = new Date(Date.parse(x.debut) - 86_400_000).toISOString().slice(0, 10);

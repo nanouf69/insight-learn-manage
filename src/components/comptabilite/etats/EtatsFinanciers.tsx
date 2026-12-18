@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { construireJournal } from "@/lib/comptabilite/etats/journal";
-import { aDesEcritures, aDesOperationsBancaires, calculerEtats, exercicePrecedent, type Chiffre, type Etats, type Exercice } from "@/lib/comptabilite/etats/etats";
+import { aDesEcritures, aDesOperationsBancaires, calculerEtats, exercicePrecedent, restesARegler, type Chiffre, type Etats, type Exercice } from "@/lib/comptabilite/etats/etats";
 import { feuillesExport } from "@/lib/comptabilite/etats/exportEtats";
 import { ajouterExercice, lireSourcesEtats } from "@/lib/comptabilite/etats/lecture";
 import PanneauEcritures, { euros, jourFr, type Ouverture } from "./PanneauEcritures";
@@ -45,6 +45,7 @@ export default function EtatsFinanciers() {
   }, [q.data]);
   const valide = DATE.test(exercice.debut) && DATE.test(exercice.fin) && DATE.test(exercice.arrete) && exercice.debut < exercice.fin && exercice.arrete >= exercice.debut && exercice.arrete <= exercice.fin;
   const etats = useMemo(() => (journal?.journal && valide ? calculerEtats(journal.journal, exercice) : null), [journal, exercice, valide]);
+  const restes = useMemo(() => (journal?.journal && valide ? restesARegler(journal.journal, exercice) : null), [journal, exercice, valide]);
   const precedent = useMemo(() => {
     if (!journal?.journal || !valide) return null;
     const x = exercicePrecedent(exercice);
@@ -139,6 +140,22 @@ export default function EtatsFinanciers() {
 
             <TabsContent value="resultat" className="space-y-4">
               <CompteResultat etats={etats} precedent={precedent} ouvrir={ouvrir} libelle={libelleExercice} />
+              {restes && (
+                <Card data-testid="restes-a-regler">
+                  <CardHeader><CardTitle className="text-lg">Factures de l'exercice non encaissées ou non payées à ce jour</CardTitle>
+                    <CardDescription>Ces factures sont déjà comptées dans les produits et les charges ci-dessus (date de facture) : elles ne s'ajoutent pas au résultat. Le montant est le reste dû ; cliquez pour la liste. Un paiement non retrouvé en banque ni enregistré compte comme non réglé.</CardDescription></CardHeader>
+                  <CardContent className="grid gap-3 sm:grid-cols-2">
+                    <div className="rounded-md border-l-4 border-l-destructive bg-destructive/10 p-3 text-sm">
+                      <p className="font-semibold text-destructive">Produits facturés NON ENCAISSÉS — {restes.produits.mouvements.length} facture(s)</p>
+                      <Montant titre="Produits facturés non encaissés (reste dû)" chiffre={restes.produits} ouvrir={ouvrir} sousTitre="Exercice N" gras />
+                    </div>
+                    <div className="rounded-md border-l-4 border-l-destructive bg-destructive/10 p-3 text-sm">
+                      <p className="font-semibold text-destructive">Charges facturées NON PAYÉES — {restes.charges.mouvements.length} facture(s)</p>
+                      <Montant titre="Charges facturées non payées (reste dû)" chiffre={restes.charges} ouvrir={ouvrir} sousTitre="Exercice N" gras />
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
               <Constats etats={etats} ouvrir={ouvrir} chiffre={chiffreConstat} />
             </TabsContent>
             <TabsContent value="bilan" className="space-y-4">

@@ -17,6 +17,13 @@ import {
 export type Confiance = "certaine" | "moyenne" | "a_verifier";
 export type SourceEcriture = "facture" | "banque" | "caisse" | "fournisseur" | "ouverture" | "inventaire";
 export interface LigneEcriture { compte: string; debit: number; credit: number }
+/**
+ * Date de paiement (charge) ou d'encaissement (produit) d'une écriture, pour l'affichage seul : jamais utilisée dans un calcul.
+ *  - « regle » : prouvé par le relevé bancaire (ou des espèces enregistrées) ; « declare » : date connue par le relevé de la Caisse des Dépôts
+ *    ou un paiement enregistré, sans mouvement retrouvé en banque ; « partiel » : une partie seulement ; « sans_date » : marquée payée sans date ;
+ *  - « non_regle » : facture ni payée ni encaissée à ce jour ; « sans_objet » : avoir, ouverture, inventaire.
+ */
+export interface Reglement { nature: "paiement" | "encaissement"; etat: "regle" | "declare" | "partiel" | "sans_date" | "non_regle" | "sans_objet"; dates: string[]; texte: string; reste: number | null }
 export interface Ecriture {
   id: string; source: SourceEcriture;
   dateOperation: string; dateRattachement: string;
@@ -27,13 +34,14 @@ export interface Ecriture {
   lien: { type: "facture" | "transaction"; id: string } | null;
   /** Proposition de classement pour une opération en attente. */
   proposition: string | null;
+  reglement: Reglement | null;
   lignes: LigneEcriture[];
 }
 
 export interface FactureEtat {
   id: string; numero: string | null; date_emission: string | null; client_nom: string | null; type_financement: string | null; statut: string | null;
   montant_ht: number | string | null; montant_tva: number | string | null; montant_ttc: number | string | null;
-  apprenant_id?: string | null; type_prestation?: string | null;
+  apprenant_id?: string | null; type_prestation?: string | null; date_paiement?: string | null;
 }
 export interface TransactionEtat {
   id: string; date_operation: string | null; libelle: string | null; montant: number | string | null; banque: string | null; reference?: string | null;
@@ -58,6 +66,8 @@ export interface SourcesEtats {
   facturesFournisseurs: FactureFournisseurEtat[]; paiementsFournisseurs: PaiementFournisseurEtat[];
   notesFrais: NoteFraisEtat[]; releves: ReleveEtat[];
   classements: ClassementEtat[]; regles: RegleEtat[]; ecrituresManuelles: EcritureManuelleEtat[];
+  /** Règlements « Versé » des relevés de la Caisse des Dépôts (n° de facture exact), pour la date d'encaissement des factures CPF. */
+  reglementsCdc?: { numero: string; date: string; montant: number }[];
 }
 
 export interface Constat { cle: string; niveau: "rouge" | "orange"; titre: string; nb: number; montant: number | null; consequence: string; ecritureIds?: string[] }
@@ -141,11 +151,11 @@ const finDeMois = (moisAnnee: string | null | undefined) => {
 export function construireJournal(s: SourcesEtats): Journal {
   const ecritures: Ecriture[] = [];
   const constats: Constat[] = [];
-  const ajouter = (e: Omit<Ecriture, "ht" | "tva" | "ttc" | "financement" | "lien" | "proposition"> & Partial<Ecriture>) => {
+  const ajouter = (e: Omit<Ecriture, "ht" | "tva" | "ttc" | "financement" | "lien" | "proposition" | "reglement"> & Partial<Ecriture>) => {
     const lignes = e.lignes.filter(l => l.debit !== 0 || l.credit !== 0);
     const d = lignes.reduce((t, l) => t + l.debit, 0), c = lignes.reduce((t, l) => t + l.credit, 0);
     if (d !== c) throw new Error(`Écriture non équilibrée (${e.id}) : débit ${d} ≠ crédit ${c}`);
-    if (lignes.length) ecritures.push({ ht: null, tva: null, ttc: null, financement: null, lien: null, proposition: null, ...e, lignes });
+    if (lignes.length) ecritures.push({ ht: null, tva: null, ttc: null, financement: null, lien: null, proposition: null, reglement: null, ...e, lignes });
   };
   const constat = (c: Constat) => { if (c.nb > 0) constats.push(c); };
 
@@ -182,15 +192,20 @@ export function construireJournal(s: SourcesEtats): Journal {
   constat({ cle: "factures_tva_incoherente", niveau: "orange", titre: "Factures dont le HT saisi diffère de TTC − TVA", nb: tvaIncoherente.length, montant: null, consequence: "Le produit retenu est TTC − TVA ; à confirmer sur la facture.", ecritureIds: tvaIncoherente.map(id => `facture:${id}`) });
 
   // 2. Règlements clients en espèces (jamais visibles en banque) : la créance est soldée par la caisse.
+  type Versement = { date: string; montant: number };
+  const pousser = (m: Map<string, Versement[]>, k: string, v: Versement) => m.set(k, [...(m.get(k) ?? []), v]);
+  const encBanque = new Map<string, Versement[]>(), encEspeces = new Map<string, Versement[]>(), payBanque = new Map<string, Versement[]>(), payDeclare = new Map<string, Versement[]>();
+  const fournisseursParId = new Map<string, FactureFournisseurEtat>();
   for (const p of s.paiementsClients) {
     const f = p.facture_id ? facturesParId.get(p.facture_id) : undefined, date = jour(p.date_paiement), m = centimes(p.montant);
     if (!f || !date || m <= 0 || sansAccents(p.moyen_paiement) !== "especes") continue;
     ajouter({
       id: `especes:${p.id}`, source: "caisse", dateOperation: date, dateRattachement: date, tiers: f.client_nom?.trim() || "Client", piece: f.numero ?? "",
-      libelle: `Règlement en espèces de la facture ${f.numero ?? ""}`, ttc: m, statut: "Paiement enregistré dans le CRM", confiance: "moyenne",
+      libelle: `Règlement en espèces de la facture ${f.numero ?? ""}`, ttc: m, reglement: { nature: "encaissement", etat: "regle", dates: [date], texte: `Reçu en espèces le ${fr(date)}`, reste: 0 }, statut: "Paiement enregistré dans le CRM", confiance: "moyenne",
       justification: "Paiement en espèces enregistré sur la facture ; le dépôt en banque n'est pas rapproché.", lien: { type: "facture", id: f.id },
       lignes: [{ compte: "531", debit: m, credit: 0 }, { compte: "411", debit: 0, credit: m }],
     });
+    pousser(encEspeces, f.id, { date, montant: m });
   }
 
   // 3. Banque.
@@ -230,6 +245,7 @@ export function construireJournal(s: SourcesEtats): Journal {
     if (montant <= 0) continue;
     const rattachement = jour(ff.date_facture) ?? finDeMois(ff.mois_annee);
     if (!rattachement) { ffSansDate.push(ff); continue; }
+    fournisseursParId.set(ff.id, ff);
     ajouter({
       id: `fournisseur:${ff.id}`, source: "fournisseur", dateOperation: jour(ff.date_facture) ?? rattachement, dateRattachement: rattachement,
       tiers: ff.fournisseur, libelle: `Facture fournisseur ${ff.numero_facture ?? ""} ${ff.mois_annee ? `(prestation ${ff.mois_annee})` : ""}`.replace(/\s+/g, " ").trim(), piece: ff.numero_facture ?? "",
@@ -247,11 +263,14 @@ export function construireJournal(s: SourcesEtats): Journal {
         const t = [...candidats].sort((a, b) => ecartJours(jour(a.date_operation)!, p.date) - ecartJours(jour(b.date_operation)!, p.date) || a.id.localeCompare(b.id))[0];
         pris.add(t.id);
         reglementFournisseur.set(t.id, { facture: ff });
+        pousser(payBanque, ff.id, { date: jour(t.date_operation)!, montant: p.montant });
       } else {
         nonRetrouves += 1; montantNonRetrouve += p.montant; idsNonRetrouves.push(`paiement-fournisseur:${p.id}`);
+        pousser(payDeclare, ff.id, { date: p.date, montant: p.montant });
         ajouter({
           id: `paiement-fournisseur:${p.id}`, source: "fournisseur", dateOperation: p.date, dateRattachement: p.date, tiers: ff.fournisseur, piece: ff.numero_facture ?? "",
           libelle: `Paiement déclaré de la facture fournisseur ${ff.numero_facture ?? ff.mois_annee ?? ""}`.trim(), ttc: p.montant, statut: "Paiement déclaré, non retrouvé en banque", confiance: "a_verifier",
+          reglement: { nature: "paiement", etat: "declare", dates: [p.date], texte: `Paiement déclaré le ${fr(p.date)} (non retrouvé en banque)`, reste: 0 },
           justification: candidats.length ? "Plusieurs sorties bancaires différentes de même montant à une date proche : aucune n'est choisie d'office."
             : "Aucune sortie bancaire de ce montant à une date proche (relevé non importé, ou paiement groupé).",
           proposition: "Rapprocher au débit bancaire correspondant, ou importer le relevé manquant",
@@ -271,6 +290,7 @@ export function construireJournal(s: SourcesEtats): Journal {
     const base = {
       id, source: "banque" as const, dateOperation: date, tiers: t.fournisseur_client?.trim() || "", libelle: (t.libelle ?? "").trim() || "Sans libellé",
       piece: (t.reference ?? "").trim(), ttc: abs, statut: t.justificatif_id ? "Justificatif rattaché" : "Sans justificatif rattaché", lien: { type: "transaction" as const, id: t.id },
+      reglement: { nature: sortie ? "paiement" as const : "encaissement" as const, etat: "regle" as const, dates: [date], texte: `${sortie ? "Payé" : "Reçu"} le ${fr(date)} (relevé bancaire)`, reste: 0 },
     };
     const banqueLigne: LigneEcriture = sortie ? { compte: banque, debit: 0, credit: abs } : { compte: banque, debit: abs, credit: 0 };
     const contre = (compte: string, montant = abs): LigneEcriture => (sortie ? { compte, debit: montant, credit: 0 } : { compte, debit: 0, credit: montant });
@@ -316,6 +336,7 @@ export function construireJournal(s: SourcesEtats): Journal {
     if (!sortie) {
       const facture = analyse?.factureId ? facturesParId.get(analyse.factureId) : undefined;
       if (analyse?.resultat === "retrouvee" && facture) {
+        pousser(encBanque, facture.id, { date, montant: abs });
         poser([contre("411")], null, { tiers: facture.client_nom?.trim() || analyse.emetteur, piece: facture.numero ?? base.piece, confiance: "certaine", financement: estFactureCpf(facture) ? "CPF" : "Hors CPF", justification: `Encaissement de la facture ${facture.numero ?? ""} — ${analyse.motif} Il solde la créance : ce n'est pas un produit supplémentaire.` });
         continue;
       }
@@ -371,6 +392,51 @@ export function construireJournal(s: SourcesEtats): Journal {
       statut: "Saisie par un administrateur", confiance: "certaine", justification: lignes[0].type === "ouverture" ? "Balance d'ouverture saisie par un administrateur." : "Écriture d'inventaire saisie par un administrateur.",
       lignes: lignes.map(l => ({ compte: l.compte, debit: centimes(l.debit), credit: centimes(l.credit) })),
     });
+  }
+
+  // 4 bis. Date de paiement ou d'encaissement de chaque facture (affichage seul : aucune ligne comptable n'en dépend).
+  const cleNumero = (x: string | null | undefined) => (x ?? "").normalize("NFKC").trim().toUpperCase().replace(/\s+/g, "");
+  const cdcParNumero = new Map<string, Versement[]>();
+  for (const r of s.reglementsCdc ?? []) if (jour(r.date) && cleNumero(r.numero)) pousser(cdcParNumero, cleNumero(r.numero), { date: jour(r.date)!, montant: r.montant });
+  const crmParFacture = new Map<string, Versement[]>();
+  for (const p of s.paiementsClients) if (p.facture_id && jour(p.date_paiement) && centimes(p.montant) > 0 && sansAccents(p.moyen_paiement) !== "especes") pousser(crmParFacture, p.facture_id, { date: jour(p.date_paiement)!, montant: centimes(p.montant) });
+  const jours = (v: Versement[]) => [...new Set(v.map(x => x.date))].sort();
+  const liste = (v: Versement[]) => jours(v).map(fr).join(", ");
+  const somme = (v: Versement[]) => v.reduce((t, x) => t + x.montant, 0);
+  for (const e of ecritures) {
+    if (e.source === "facture" && e.lien) {
+      const f = facturesParId.get(e.lien.id), ttc = e.ttc ?? 0;
+      if (!f) continue;
+      if (ttc <= 0) { e.reglement = { nature: "encaissement", etat: "sans_objet", dates: [], texte: "Avoir : rien à encaisser", reste: null }; continue; }
+      const banque = [...(encBanque.get(f.id) ?? []), ...(encEspeces.get(f.id) ?? [])], especes = (encEspeces.get(f.id) ?? []).length > 0;
+      const cdc = cdcParNumero.get(cleNumero(f.numero)) ?? [], crm = crmParFacture.get(f.id) ?? [];
+      const [preuve, v] = banque.length ? ["banque", banque] as const : cdc.length ? ["cdc", cdc] as const : crm.length ? ["crm", crm] as const : ["aucune", [] as Versement[]] as const;
+      const reste = Math.max(0, ttc - somme(v));
+      if (preuve === "aucune") {
+        const saisie = jour(f.date_paiement);
+        e.reglement = saisie ? { nature: "encaissement", etat: "declare", dates: [saisie], texte: `Date de paiement saisie sur la facture : ${fr(saisie)} (encaissement non retrouvé en banque)`, reste: 0 }
+          : f.statut === "payee" ? { nature: "encaissement", etat: "sans_date", dates: [], texte: "Marquée payée dans le CRM — date d'encaissement non connue", reste: 0 }
+          : { nature: "encaissement", etat: "non_regle", dates: [], texte: "NON ENCAISSÉE à ce jour", reste: ttc };
+        continue;
+      }
+      const origine = preuve === "banque" ? (especes ? "banque et espèces" : "retrouvé en banque") : preuve === "cdc" ? "relevé de la Caisse des Dépôts ; virement non relié en banque" : "paiement enregistré dans le CRM, non retrouvé en banque";
+      const autres = preuve === "banque" ? crm.filter(p => !v.some(x => x.date === p.date)) : [];
+      e.reglement = reste > 0
+        ? { nature: "encaissement", etat: "partiel", dates: jours(v), reste, texte: `ENCAISSÉE EN PARTIE : ${euros(somme(v))} le ${liste(v)} (${origine}) — reste ${euros(reste)} non encaissé${autres.length ? ` ; autre(s) paiement(s) enregistré(s) dans le CRM le ${liste(autres)}, non retrouvé(s) en banque` : ""}` }
+        : { nature: "encaissement", etat: preuve === "banque" ? "regle" : "declare", dates: jours(v), reste: 0, texte: `Encaissée le ${liste(v)} (${origine})` };
+    } else if (e.source === "fournisseur" && e.id.startsWith("fournisseur:")) {
+      const ff = fournisseursParId.get(e.id.slice("fournisseur:".length)), montant = e.ttc ?? 0;
+      if (!ff) continue;
+      const banque = payBanque.get(ff.id) ?? [], declares = payDeclare.get(ff.id) ?? [], tous = [...banque, ...declares];
+      const reste = Math.max(0, montant - somme(tous));
+      const detail = [banque.length ? `le ${liste(banque)} (sortie retrouvée en banque)` : "", declares.length ? `paiement déclaré le ${liste(declares)} (non retrouvé en banque)` : ""].filter(Boolean).join(" ; ");
+      e.reglement = !tous.length
+        ? (ff.statut === "paye" ? { nature: "paiement", etat: "sans_date", dates: [], texte: "Marquée payée — date de paiement non connue", reste: 0 } : { nature: "paiement", etat: "non_regle", dates: [], texte: "NON PAYÉE à ce jour", reste: montant })
+        : reste > 0 ? { nature: "paiement", etat: "partiel", dates: jours(tous), reste, texte: `PAYÉE EN PARTIE : ${euros(somme(tous))} ${detail} — reste ${euros(reste)} non payé` }
+        : { nature: "paiement", etat: banque.length && !declares.length ? "regle" : "declare", dates: jours(tous), reste: 0, texte: banque.length ? `Payée ${detail}` : `Payée : ${detail}` };
+    } else if (e.source === "ouverture" || e.source === "inventaire") {
+      e.reglement = { nature: "paiement", etat: "sans_objet", dates: [], texte: "Écriture saisie : pas de paiement", reste: null };
+    }
   }
 
   // 5. Constats sur les sources elles-mêmes.
