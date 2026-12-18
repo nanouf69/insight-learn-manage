@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 import { toast } from "sonner";
-import { Download, ExternalLink, Link2, Undo2 } from "lucide-react";
+import { Download, ExternalLink, FilePlus2, Link2, Undo2 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -10,9 +10,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { annulerRapprochementVirement, rapprocherVirement } from "@/lib/comptabilite/rapprochementVirements";
+import { annulerRapprochementVirement, lireFacturesProches, rapprocherVirement, virementDejaRapproche } from "@/lib/comptabilite/rapprochementVirements";
+import { deposerVirementAFacturer, doublonsPossibles, preparerFactureDepuisVirement, type DoublonPossible, type VirementAFacturer } from "@/lib/comptabilite/factureDepuisVirement";
 import {
-  filtrerVirements, LIBELLES_RESULTAT, lignesExportVirements, resumerVirements,
+  estFactureAFaire, filtrerVirements, LIBELLES_RESULTAT, lignesExportVirements, resumerVirements,
   type FactureVirement, type FiltreResultat, type ResultatVirement, type VirementAnalyse,
 } from "@/lib/comptabilite/virementsSansFacture";
 
@@ -27,15 +28,20 @@ const STYLE: Record<ResultatVirement, string> = {
   retrouvee: "bg-emerald-600 text-white", non_commercial: "bg-muted text-muted-foreground",
 };
 const FILTRES: { valeur: FiltreResultat; libelle: string }[] = [
-  { valeur: "sans_facture", libelle: "Sans facture (à vérifier + non retrouvée)" }, { valeur: "tous", libelle: "Tous les virements" },
+  { valeur: "sans_facture", libelle: "Sans facture (facture à faire + à vérifier)" }, { valeur: "tous", libelle: "Tous les virements" },
   ...ORDRE.map(r => ({ valeur: r as FiltreResultat, libelle: LIBELLES_RESULTAT[r] })),
 ];
 
 interface Props {
   lignes: VirementAnalyse[]; factures: FactureVirement[]; nbLignesImportees: number; enLecture?: boolean; onChange: () => void;
+  /** Ouvre le formulaire de facturation existant (remplaçable dans les tests). */
+  ouvrirFormulaire?: (url: string) => void;
 }
+const URL_FORMULAIRE_FACTURE = "/?section=factures";
+type Creation = { virement: VirementAFacturer; etat: "controle" | "pret" | "bloque"; doublons: DoublonPossible[]; message?: string; verifie: boolean };
 
-export default function VirementsSansFacture({ lignes, factures, nbLignesImportees, enLecture, onChange }: Props) {
+export default function VirementsSansFacture({ lignes, factures, nbLignesImportees, enLecture, onChange, ouvrirFormulaire = url => window.location.assign(url) }: Props) {
+  const [creation, setCreation] = useState<Creation | null>(null);
   const [annee, setAnnee] = useState("toutes");
   const [filtre, setFiltre] = useState<FiltreResultat>("sans_facture");
   const [limite, setLimite] = useState(PAS);
@@ -88,6 +94,29 @@ export default function VirementsSansFacture({ lignes, factures, nbLignesImporte
       toast.error(`Rapprochement refusé : ${(e as Error).message}`);
     } finally { setEnvoi(false); }
   };
+  // Dernier contrôle des doublons, relu sur le serveur, avant d'ouvrir le formulaire de facturation existant.
+  const creer = async (v: VirementAnalyse) => {
+    const virement = preparerFactureDepuisVirement(v);
+    if (!virement) { toast.error("Ce virement n'est pas une facture à faire confirmée."); return; }
+    setCreation({ virement, etat: "controle", doublons: [], verifie: false });
+    try {
+      const [dejaLie, proches] = await Promise.all([virementDejaRapproche(virement.transactionIds), lireFacturesProches(virement.montant, virement.apprenantId)]);
+      if (dejaLie) {
+        setCreation({ virement, etat: "bloque", doublons: [], verifie: false, message: "Ce virement est déjà rapproché à une facture : aucune nouvelle facture à créer." });
+        onChange(); return;
+      }
+      setCreation({ virement, etat: "pret", doublons: doublonsPossibles(virement, proches), verifie: false });
+    } catch (e) {
+      setCreation({ virement, etat: "bloque", doublons: [], verifie: false, message: `Contrôle des doublons impossible (${(e as Error).message}) : la création est suspendue, réessayez.` });
+    }
+  };
+  const ouvrirCreation = () => {
+    if (!creation || creation.etat !== "pret" || (creation.doublons.length > 0 && !creation.verifie)) return;
+    try { deposerVirementAFacturer(creation.virement); } catch { toast.error("Impossible de transmettre le virement au formulaire."); return; }
+    setCreation(null);
+    ouvrirFormulaire(URL_FORMULAIRE_FACTURE);
+  };
+  const aFaire = resume.non_retrouvee;
   const annuler = async (v: VirementAnalyse) => {
     if (!v.lienManuelId || !window.confirm("Annuler ce rapprochement manuel ? La facture et le virement ne sont pas modifiés.")) return;
     try { await annulerRapprochementVirement(v.lienManuelId); toast.success("Rapprochement manuel annulé"); onChange(); }
@@ -115,9 +144,14 @@ export default function VirementsSansFacture({ lignes, factures, nbLignesImporte
             >
               <div className="text-sm text-muted-foreground">{LIBELLES_RESULTAT[r]}</div>
               <div className={`text-xl font-semibold tabular-nums ${r === "non_retrouvee" ? "text-destructive" : ""}`}>{euros(resume[r].montant)}</div>
-              <div className="text-sm">{resume[r].nb} virement{resume[r].nb > 1 ? "s" : ""}</div>
+              <div className={`text-sm ${r === "non_retrouvee" ? "font-semibold text-destructive" : ""}`}>{resume[r].nb} virement{resume[r].nb > 1 ? "s" : ""}</div>
             </button>
           ))}
+        </div>
+
+        <div role="status" data-testid="factures-a-faire" className="rounded-lg border-2 border-destructive bg-destructive/10 p-3 text-destructive">
+          <span className="text-lg font-bold">FACTURE À FAIRE : <span className="tabular-nums">{aFaire.nb}</span> encaissement{aFaire.nb > 1 ? "s" : ""} — total <span className="tabular-nums">{euros(aFaire.montant)}</span></span>
+          <span className="block text-sm">Encaissements commerciaux dont l'absence de facture est confirmée après toutes les recherches. Les cas ambigus restent en orange « à vérifier ».</span>
         </div>
 
         <div className="flex flex-wrap items-end gap-3">
@@ -156,7 +190,8 @@ export default function VirementsSansFacture({ lignes, factures, nbLignesImporte
               </TableHeader>
               <TableBody>
                 {affichees.slice(0, limite).map(v => (
-                  <TableRow key={v.id} data-testid="virement-ligne">
+                  <TableRow key={v.id} data-testid="virement-ligne" data-facture-a-faire={estFactureAFaire(v) || undefined}
+                    className={estFactureAFaire(v) ? "border-l-4 border-l-destructive bg-destructive/10 text-destructive hover:bg-destructive/15" : v.resultat === "a_verifier" ? "border-l-4 border-l-amber-500" : ""}>
                     <TableCell className="whitespace-nowrap align-top">{jour(v.date)}</TableCell>
                     <TableCell className="whitespace-nowrap text-right align-top font-medium tabular-nums">{euros(v.montant)}</TableCell>
                     <TableCell className="align-top text-sm">{v.emetteur}<span className="block text-xs text-muted-foreground">{v.banque}</span></TableCell>
@@ -167,7 +202,7 @@ export default function VirementsSansFacture({ lignes, factures, nbLignesImporte
                     </TableCell>
                     <TableCell className="min-w-[18rem] align-top text-sm">
                       <Badge variant="outline" className={`border-transparent ${STYLE[v.resultat]}`}>{LIBELLES_RESULTAT[v.resultat]}</Badge>
-                      <span className="mt-1 block text-muted-foreground">{v.motif}</span>
+                      <span className={`mt-1 block ${estFactureAFaire(v) ? "" : "text-muted-foreground"}`}>{v.motif}</span>
                     </TableCell>
                     <TableCell className="min-w-[14rem] align-top text-sm">
                       {v.candidats.length === 0 ? "—" : v.candidats.map(c => (
@@ -187,9 +222,16 @@ export default function VirementsSansFacture({ lignes, factures, nbLignesImporte
                           <Undo2 className="h-4 w-4" /> Annuler
                         </Button>
                       ) : v.resultat !== "retrouvee" ? (
-                        <Button variant="outline" size="sm" className="gap-1" onClick={() => ouvrir(v)} disabled={enLecture} aria-label={`Rapprocher le virement du ${jour(v.date)} de ${euros(v.montant)}`}>
+                        <div className="flex flex-col gap-1">
+                        {estFactureAFaire(v) && (
+                          <Button variant="destructive" size="sm" className="gap-1" onClick={() => creer(v)} disabled={enLecture} aria-label={`Créer la facture du virement du ${jour(v.date)} de ${euros(v.montant)}`}>
+                            <FilePlus2 className="h-4 w-4" /> Créer la facture
+                          </Button>
+                        )}
+                        <Button variant="outline" size="sm" className="gap-1 text-foreground" onClick={() => ouvrir(v)} disabled={enLecture} aria-label={`Rapprocher le virement du ${jour(v.date)} de ${euros(v.montant)}`}>
                           <Link2 className="h-4 w-4" /> Rapprocher
                         </Button>
+                        </div>
                       ) : null}
                     </TableCell>
                   </TableRow>
@@ -214,7 +256,8 @@ export default function VirementsSansFacture({ lignes, factures, nbLignesImporte
         <p className="text-xs text-muted-foreground">
           Un montant seul ou un nom porté par plusieurs factures ne rapproche jamais d'office : ces virements restent « à vérifier » avec leurs candidats.
           Une facture rejetée, à la corbeille ou connue seulement de la Caisse des Dépôts ne prouve pas qu'il n'y a pas de facture.
-          Le rapprochement manuel enregistre seulement le lien entre le virement et la facture : aucune facture, aucun paiement ni rapprochement existant n'est modifié, et aucune facture n'est créée.
+          Le rapprochement manuel enregistre seulement le lien entre le virement et la facture : aucune facture, aucun paiement ni rapprochement existant n'est modifié.
+          « Créer la facture » ouvre le formulaire de facturation habituel, prérempli avec le montant encaissé, la date de paiement, la référence et l'apprenant s'il est connu ; rien n'est créé sans votre validation, la TVA, la prestation et l'identité ne sont jamais déduites, et la date d'émission n'est jamais antérieure au jour de création.
         </p>
       </CardContent>
 
@@ -255,6 +298,60 @@ export default function VirementsSansFacture({ lignes, factures, nbLignesImporte
                 <Button variant="outline" onClick={() => setCible(null)} disabled={envoi}>Fermer</Button>
                 <Button onClick={confirmer} disabled={!factureChoisie || envoi}>
                   {factureChoisie ? `Rapprocher à la facture ${factureChoisie.numero ?? ""}` : "Choisissez une facture"}
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!creation} onOpenChange={o => { if (!o) setCreation(null); }}>
+        <DialogContent className="max-w-2xl">
+          {creation && (
+            <>
+              <DialogHeader>
+                <DialogTitle>Créer la facture de ce virement</DialogTitle>
+                <DialogDescription>
+                  {jour(creation.virement.datePaiement)} — {euros(creation.virement.montant)} — {creation.virement.libelle}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-3 text-sm">
+                <ul className="space-y-1 rounded-md border p-3">
+                  <li><strong>Montant encaissé :</strong> {euros(creation.virement.montant)}</li>
+                  <li><strong>Date de paiement :</strong> {jour(creation.virement.datePaiement)} ({creation.virement.banque})</li>
+                  <li><strong>Référence :</strong> {creation.virement.reference || "aucune référence dans le libellé"}</li>
+                  <li><strong>Apprenant :</strong> {creation.virement.apprenantNom ?? "non identifié — à choisir dans le formulaire"}</li>
+                  <li><strong>Date d'émission :</strong> la date du jour de création, jamais antérieure</li>
+                  <li><strong>Prestation et TVA :</strong> à saisir dans le formulaire, rien n'est déduit du virement</li>
+                </ul>
+                {creation.etat === "controle" && <p role="status">Dernier contrôle des doublons en cours…</p>}
+                {creation.etat === "bloque" && <p role="alert" className="font-semibold text-destructive">{creation.message}</p>}
+                {creation.etat === "pret" && creation.doublons.length === 0 && (
+                  <p role="status" className="text-emerald-700">Dernier contrôle : aucune facture existante de même montant à une date proche{creation.virement.apprenantId ? " ni au nom de cet apprenant" : ""}.</p>
+                )}
+                {creation.etat === "pret" && creation.doublons.length > 0 && (
+                  <div role="alert" className="space-y-2 rounded-md border border-amber-500 bg-amber-50 p-3 text-amber-950">
+                    <p className="font-semibold">Attention : {creation.doublons.length} facture{creation.doublons.length > 1 ? "s existent déjà et pourraient" : " existe déjà et pourrait"} correspondre à ce virement.</p>
+                    <ul className="max-h-40 space-y-1 overflow-y-auto">
+                      {creation.doublons.map(d => (
+                        <li key={d.facture.id}>
+                          <a href={lienFacture(d.facture.id)} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">{d.facture.numero ?? "—"}</a>
+                          {" "}— {d.facture.client_nom ?? "—"} — {euros(Math.round(Number(d.facture.montant_ttc ?? 0) * 100))} — {jour(d.facture.date_emission)} ({d.raison})
+                        </li>
+                      ))}
+                    </ul>
+                    <label className="flex items-start gap-2 font-medium">
+                      <input type="checkbox" className="mt-1 h-4 w-4" checked={creation.verifie} onChange={e => setCreation(c => (c ? { ...c, verifie: e.target.checked } : c))} />
+                      J'ai vérifié : aucune de ces factures ne correspond à ce virement.
+                    </label>
+                    <p>Si l'une d'elles correspond, fermez et utilisez « Rapprocher » au lieu de créer une facture.</p>
+                  </div>
+                )}
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setCreation(null)}>Fermer</Button>
+                <Button variant="destructive" onClick={ouvrirCreation} disabled={creation.etat !== "pret" || (creation.doublons.length > 0 && !creation.verifie)}>
+                  Ouvrir le formulaire de facturation
                 </Button>
               </DialogFooter>
             </>

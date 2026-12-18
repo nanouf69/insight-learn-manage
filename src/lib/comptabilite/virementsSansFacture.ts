@@ -16,7 +16,7 @@ import {
 export type ResultatVirement = "retrouvee" | "a_verifier" | "non_retrouvee" | "non_commercial";
 export const LIBELLES_RESULTAT: Record<ResultatVirement, string> = {
   retrouvee: "Facture retrouvée", a_verifier: "Rapprochement à vérifier",
-  non_retrouvee: "Facture non retrouvée après contrôles", non_commercial: "Virement non commercial",
+  non_retrouvee: "FACTURE À FAIRE", non_commercial: "Virement non commercial",
 };
 export interface CandidatFacture {
   factureId: string; numero: string; date: string | null; client: string; montant: number; etat: string; raison: string;
@@ -28,6 +28,8 @@ export interface VirementAnalyse {
   resultat: ResultatVirement; motif: string; candidats: CandidatFacture[];
   /** Rapprochement manuel actif (annulable) ; null sinon. */
   lienManuelId: string | null;
+  /** Seul apprenant du CRM nommé exactement (nom et prénom) par le libellé d'un virement « facture à faire » ; null sinon. */
+  apprenant: { id: string; nom: string } | null;
 }
 export type TransactionVirement = TransactionTableau & { id: string; categorie?: string | null; fournisseur_client?: string | null };
 export type FactureVirement = FactureTableau & { numero_dossier_cpf?: string | null };
@@ -153,7 +155,7 @@ export function analyserVirements(s: SourcesVirements): VirementAnalyse[] {
     nom: "Le libellé porte le nom de l'apprenant ou du client d'une seule facture, sans dépasser son montant.",
   } as const;
 
-  const classer = (t: TransactionVirement): Pick<VirementAnalyse, "resultat" | "motif" | "candidats" | "lienManuelId"> => {
+  const classer = (t: TransactionVirement): Pick<VirementAnalyse, "resultat" | "motif" | "candidats" | "lienManuelId"> & { apprenant?: VirementAnalyse["apprenant"] } => {
     const date = t.date_operation!.slice(0, 10), montant = centimes(t.montant);
     const trouve = (f: FactureTableau, motif: string, lienManuelId: string | null = null) =>
       ({ resultat: "retrouvee" as const, motif, candidats: [candidat(f, motif)], lienManuelId });
@@ -162,6 +164,11 @@ export function analyserVirements(s: SourcesVirements): VirementAnalyse[] {
 
     const lien = liens.get(cleCopie(t));
     const factureLien = lien ? parId.get(lien.facture_id) : undefined;
+    // Entièrement rapproché seulement si la facture couvre le montant reçu ; sinon le reste demeure à vérifier.
+    if (lien && factureLien && centimes(factureLien.montant_ttc) < montant) return {
+      resultat: "a_verifier", lienManuelId: lien.id, candidats: [candidat(factureLien, "rapprochement manuel partiel")],
+      motif: `Rapprochement manuel partiel du ${jour(lien.cree_le)} : la facture couvre ${euros(centimes(factureLien.montant_ttc))} sur ${euros(montant)} reçus ; ${euros(montant - centimes(factureLien.montant_ttc))} restent sans facture.`,
+    };
     if (lien && factureLien) return trouve(factureLien, `Rapprochement manuel du ${jour(lien.cree_le)}${lien.note ? ` — ${lien.note}` : ""}.`, lien.id);
     const parJustificatif = t.justificatif_id ? parId.get(justifs.get(t.justificatif_id) ?? "") : undefined;
     if (parJustificatif) return trouve(parJustificatif, "Justificatif rattaché à cette facture dans le rapprochement bancaire.");
@@ -218,12 +225,14 @@ export function analyserVirements(s: SourcesVirements): VirementAnalyse[] {
     }
     // Apprenants du CRM nommés par le libellé (nom et prénom), y compris avec une faute de frappe sur le nom.
     const nommes: string[] = [];
+    const exacts = new Map<string, string>();
     for (const ap of s.apprenants ?? []) {
       const nom = mots(ap.nom), prenom = mots(ap.prenom);
       if (!nom.some(m => m.length >= 4) || !prenom.length || !prenom.every(m => libelle.has(m))) continue;
       const exact = nom.every(m => libelle.has(m));
       const proche = !exact && nom.every(m => libelle.has(m) || (m.length >= 6 && [...libelle].some(l => distance(l, m) === 1)));
       if (!exact && !proche) continue;
+      if (exact) exacts.set(ap.id, [ap.prenom, ap.nom].filter(Boolean).join(" "));
       nommes.push(`${[ap.nom, ap.prenom].filter(Boolean).join(" ")}${proche ? " (orthographe différente)" : ""}`);
       for (const f of s.factures) if (f.apprenant_id === ap.id) ajouter(f, proche ? "apprenant au nom proche (orthographe différente)" : "facture de cet apprenant");
     }
@@ -241,17 +250,20 @@ export function analyserVirements(s: SourcesVirements): VirementAnalyse[] {
       return aVerifier("Aucun nom ni numéro ne désigne une facture ; seules des factures de même montant existent (un montant seul ne prouve rien).",
         memeMontant.map(f => candidat(f, "même montant, date proche")));
     }
-    return absent(`Recherché par n° de facture, n° de dossier, nom/prénom, raison sociale, paiement enregistré, montant et date : aucune facture désignée${memeMontant.length ? ` (${memeMontant.length} factures de même montant sur la période, aucune identifiable)` : ""}.${nommes.length ? `${mentionApprenant} Aucune facture à son nom.` : ""}`);
+    const seul = exacts.size === 1 ? [...exacts.entries()][0] : null;
+    return { apprenant: seul ? { id: seul[0], nom: seul[1] } : null, ...absent(`Recherché par n° de facture, n° de dossier, nom/prénom, raison sociale, paiement enregistré, montant et date : aucune facture désignée${memeMontant.length ? ` (${memeMontant.length} factures de même montant sur la période, aucune identifiable)` : ""}.${nommes.length ? `${mentionApprenant} Aucune facture à son nom.` : ""}`) };
   };
 
   return uniques.map(t => ({
     id: t.id, ids: copies.get(cleCopie(t)) ?? [t.id], date: t.date_operation!.slice(0, 10), annee: Number(t.date_operation!.slice(0, 4)),
     montant: centimes(t.montant), banque: t.banque?.trim() || "—", emetteur: emetteurVirement(t), libelle: (t.libelle ?? "").trim() || "—",
-    references: referencesVirement(t), ...classer(t),
+    references: referencesVirement(t), apprenant: null, ...classer(t),
   })).sort((a, b) => b.date.localeCompare(a.date) || b.montant - a.montant || a.id.localeCompare(b.id));
 }
 
 export type FiltreResultat = "sans_facture" | "tous" | ResultatVirement;
+/** « Facture à faire » : encaissement commercial dont l'absence de facture est confirmée après toutes les recherches. Jamais les cas ambigus. */
+export const estFactureAFaire = (v: VirementAnalyse) => v.resultat === "non_retrouvee";
 export const estSansFacture = (v: VirementAnalyse) => v.resultat === "a_verifier" || v.resultat === "non_retrouvee";
 export function filtrerVirements(lignes: VirementAnalyse[], annee: number | null, filtre: FiltreResultat): VirementAnalyse[] {
   return lignes.filter(v => (annee === null || v.annee === annee)

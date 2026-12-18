@@ -3,6 +3,8 @@ import { useState, useEffect, useRef, useMemo, useDeferredValue } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { reserveNumeroFacture } from "@/lib/comptabilite/numeroFacture";
+import { aujourdhuiParis, ecartAvecEncaisse, emissionAntidatee, reprendreVirementAFacturer, type VirementAFacturer } from "@/lib/comptabilite/factureDepuisVirement";
+import { idFactureParNumero, rapprocherVirement, virementDejaRapproche } from "@/lib/comptabilite/rapprochementVirements";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -273,6 +275,29 @@ export function FactureForm() {
   }, []);
 
   const DRAFT_KEY = 'facture_draft_v1';
+
+  // « Facture à faire » : virement reçu sans facture, transmis par la Vue d'ensemble. Seules ses données prouvées préremplissent le formulaire.
+  const [virementSource, setVirementSource] = useState<VirementAFacturer | null>(null);
+  const [virementOperation, setVirementOperation] = useState("");
+  const [enregistrementCompta, setEnregistrementCompta] = useState(false);
+  useEffect(() => {
+    const v = reprendreVirementAFacturer();
+    if (!v) return;
+    setVirementSource(v);
+    setVirementOperation(crypto.randomUUID());
+    setData(prev => ({
+      ...prev,
+      date: aujourdhuiParis(),
+      typeFinanceur: v.apprenantId ? "particulier" : prev.typeFinanceur,
+      selectedApprenantId: v.apprenantId ?? prev.selectedApprenantId,
+      acquittee: true,
+      datePaiement: v.datePaiement,
+      moyenPaiement: "virement",
+      notes: `Virement reçu le ${v.datePaiement.slice(8, 10)}/${v.datePaiement.slice(5, 7)}/${v.datePaiement.slice(0, 4)} (${v.banque}) — ${(v.montant / 100).toFixed(2)} € — ${v.libelle}`,
+    }));
+  }, []);
+  const euroVirement = (c: number) => `${(c / 100).toFixed(2).replace(".", ",")} €`;
+  const jourVirement = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 
   // Toujours partir d'une facture vierge — ne pas restaurer les anciens brouillons.
   // Le numéro de facture définitif n'est attribué qu'au moment de la comptabilisation.
@@ -820,6 +845,7 @@ export function FactureForm() {
   };
 
   const handleSaveToAccounting = async () => {
+    if (enregistrementCompta) return;
     // Blocage absolu : une facture ne peut pas être validée sans apprenant rattaché.
     if (!data.selectedApprenantId) {
       toast.error("Veuillez sélectionner un apprenant avant de valider la facture");
@@ -834,7 +860,24 @@ export function FactureForm() {
       toast.error("Veuillez ajouter au moins une prestation");
       return;
     }
+    if (virementSource) {
+      // Facture créée après coup pour un virement déjà reçu : jamais antidatée, jamais sans montant ni date de paiement.
+      if (emissionAntidatee(data.date)) {
+        toast.error("La date de facturation ne peut pas être antérieure à aujourd'hui pour une facture créée depuis un virement reçu.");
+        return;
+      }
+      if (calculerTotalTTC() <= 0) {
+        toast.error("Saisissez la prestation et son montant : le virement ne les fournit pas.");
+        return;
+      }
+    }
+    setEnregistrementCompta(true);
     try {
+      if (virementSource && await virementDejaRapproche(virementSource.transactionIds)) {
+        toast.error("Ce virement vient d'être rapproché à une facture : aucune nouvelle facture n'a été créée.");
+        setVirementSource(null);
+        return;
+      }
       const montantHT = calculerTotalHT();
       const montantTVA = calculerTotalTVA();
       const montantTTC = calculerTotalTTC();
@@ -881,6 +924,21 @@ export function FactureForm() {
       }
       if (error) throw error;
 
+      // Association de la facture au virement d'origine : seul un lien est enregistré, la facture reste telle que validée.
+      if (virementSource) {
+        try {
+          const factureId = await idFactureParNumero(numeroDefinitif);
+          if (!factureId) throw new Error("facture créée introuvable à la relecture");
+          await rapprocherVirement(virementSource.transactionId, factureId, virementOperation, "Facture créée depuis le virement reçu");
+          const ecart = ecartAvecEncaisse(virementSource, montantTTC);
+          if (ecart < 0) toast.warning(`Facture associée au virement, mais elle couvre ${euroVirement(virementSource.montant + ecart)} sur ${euroVirement(virementSource.montant)} reçus : le virement reste « à vérifier ».`);
+          else toast.success("Facture associée au virement : il n'apparaît plus en « facture à faire ».");
+        } catch (lienErreur: any) {
+          toast.error(`Facture N°${numeroDefinitif} créée, mais l'association au virement a échoué (${lienErreur?.message ?? lienErreur}). Utilisez « Rapprocher » dans la Vue d'ensemble ; ne recréez pas la facture.`, { duration: 20000 });
+        }
+        setVirementSource(null);
+      }
+
       toast.success(`Facture N°${numeroDefinitif} enregistrée en comptabilité — nouvelle facture vierge`);
       setFactureValidee(numeroDefinitif);
 
@@ -905,6 +963,8 @@ export function FactureForm() {
     } catch (e: any) {
       console.error(e);
       toast.error(`Erreur lors de l'enregistrement : ${e.message ?? e}`);
+    } finally {
+      setEnregistrementCompta(false);
     }
   };
 
@@ -941,6 +1001,16 @@ export function FactureForm() {
                 <AlertDialogDescription>
                   Êtes-vous sûr de valider la facture{data.numeroInterne ? ` N°${data.numeroInterne}` : ""} d'un montant de{" "}
                   <strong>{calculerTotalTTC().toFixed(2)} € TTC</strong> ? Elle sera enregistrée en comptabilité.
+                  {virementSource && (
+                    <span className="mt-2 block" data-testid="confirmation-virement">
+                      Elle sera associée au virement de <strong>{euroVirement(virementSource.montant)}</strong> reçu le {jourVirement(virementSource.datePaiement)}, avec la date de facturation du {jourVirement(data.date || "")}.
+                      {ecartAvecEncaisse(virementSource, calculerTotalTTC()) !== 0 && (
+                        <strong className="block text-destructive">
+                          Attention : le total de la facture ({calculerTotalTTC().toFixed(2)} €) est différent du montant encaissé ({euroVirement(virementSource.montant)}).
+                        </strong>
+                      )}
+                    </span>
+                  )}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -961,6 +1031,25 @@ export function FactureForm() {
           <Button onClick={handleExport}><Download className="w-4 h-4 mr-2" />Télécharger PDF</Button>
         </div>
       </div>
+
+      {virementSource && (
+        <Card className="border-2 border-destructive bg-destructive/10" data-testid="facture-depuis-virement">
+          <CardContent className="space-y-2 py-4 text-sm">
+            <p className="text-lg font-bold text-destructive">FACTURE À FAIRE — virement reçu sans facture</p>
+            <ul className="space-y-1">
+              <li><strong>Montant encaissé :</strong> {euroVirement(virementSource.montant)} — à reporter sur la prestation (total actuel : {calculerTotalTTC().toFixed(2)} €)</li>
+              <li><strong>Date de paiement :</strong> {jourVirement(virementSource.datePaiement)} ({virementSource.banque}) — déjà reportée dans « Acquittement »</li>
+              <li><strong>Référence :</strong> {virementSource.reference || "aucune"} — <span className="break-words">{virementSource.libelle}</span></li>
+              <li><strong>Apprenant :</strong> {virementSource.apprenantNom ? `${virementSource.apprenantNom} (nommé par le virement, modifiable)` : "non identifié par le virement — à choisir ci-dessous"}</li>
+            </ul>
+            <p>
+              À compléter par vous : l'apprenant ou le client, la prestation, son prix et sa TVA — rien n'est déduit du virement. La date de facturation est celle d'aujourd'hui et ne peut pas être antérieure.
+              L'association au virement se fait à « Enregistrer en comptabilité » ; un brouillon n'est pas associé.
+            </p>
+            <Button variant="outline" size="sm" onClick={() => setVirementSource(null)}>Ne plus associer cette facture au virement</Button>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Confirmation visuelle : facture validée */}
       {factureValidee && (

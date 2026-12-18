@@ -110,7 +110,7 @@ describe("Virements reçus sans facture associée — classement", () => {
     expect(filtrerVirements(r, 2026, "retrouvee")).toHaveLength(0);
     const export_ = lignesExportVirements(filtrerVirements(r, 2026, "tous"));
     expect(export_).toHaveLength(750);
-    expect(export_[0]).toMatchObject({ "Montant (€)": 10, "Résultat": "Facture non retrouvée après contrôles" });
+    expect(export_[0]).toMatchObject({ "Montant (€)": 10, "Résultat": "FACTURE À FAIRE" });
   });
   it("ne modifie aucune des données reçues", () => {
     const p = sources({ factures: [f("x", "20260601001", "Zoe BERTHELOT", 200)], transactions: [t("BERTHELOT Zoe", "2026-06-05", 200)], paiements: [{ facture_id: "x", date_paiement: "2026-06-05", montant: 200 }] });
