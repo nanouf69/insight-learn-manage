@@ -61,8 +61,9 @@ export async function inscrireDansSessionFC(p: {
 
 /** Message à afficher à l'administrateur ; null quand il n'y a rien à dire. */
 export function messageInscriptionFC(r: ResultatInscriptionFC): { type: "success" | "error" | "warning"; texte: string } | null {
-  if (r.etat === "sans_objet" || (r.etat === "deja_inscrit" && r.autresSessions.length === 0)) return null;
+  if (r.etat === "sans_objet") return null;
   if (r.etat === "inscrit" || r.etat === "deja_inscrit") {
+    if (r.etat === "deja_inscrit" && r.autresSessions.length === 0) return null;
     const autres = r.autresSessions.length ? ` Il reste aussi inscrit dans : ${r.autresSessions.join(" ; ")} — retirez-le à la main si ce n'est plus voulu.` : "";
     return r.etat === "inscrit"
       ? { type: r.autresSessions.length ? "warning" : "success", texte: `Ajouté à la session « ${r.session.nom} ».${autres}` }

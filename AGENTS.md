@@ -62,4 +62,3 @@
 - Default modules: forms alias canonical modules-config lists; repairs add missing only, revalidated per learner, JSON backup; why: stale copies.
 - Survey reminders: max one per learner (enquete_satisfaction_relances PK), server recheck, run by qualiopi-collecte cron; why: no double/late reminder.
 - Relevés: EB 35–38 progress = submitted subjects × duration, ≤99.9 until 6/6 (examensBlancsProgression.ts; rebuild calcul.bundle.js); gel fixes only via corriger_releve_gel_bug_v2 / _eb_v3; inserts re-checked by trg_releve_calcul_double_controle (P0560); why: never force 0, no unverified taux.
-- FC dates on a learner fiche (create/edit forms) enroll the learner through inscriptionSessionFC into the existing "Formation Continue <track> - <dates>" session, add-only: never creates a session, never removes another enrollment, and reports missing/duplicate/full sessions; why: saved dates alone left learners out of their session.
