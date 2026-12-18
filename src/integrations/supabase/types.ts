@@ -3207,6 +3207,174 @@ export type Database = {
           },
         ]
       }
+      compta_classements: {
+        Row: {
+          annule_le: string | null
+          annule_par: string | null
+          cree_le: string
+          cree_par: string
+          date_rattachement: string | null
+          id: string
+          justificatif_id: string | null
+          lignes: NonNullable<Json>
+          note: string | null
+          operation_id: string
+          regle_id: string | null
+          transaction_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          annule_le?: string | null
+          annule_par?: string | null
+          cree_le?: string
+          cree_par: string
+          date_rattachement?: string | null
+          id?: string
+          justificatif_id?: string | null
+          lignes: NonNullable<Json>
+          note?: string | null
+          operation_id: string
+          regle_id?: string | null
+          transaction_id: string
+        }
+        Update: {
+          annule_le?: string | null
+          annule_par?: string | null
+          cree_le?: string
+          cree_par?: string
+          date_rattachement?: string | null
+          id?: string
+          justificatif_id?: string | null
+          lignes?: NonNullable<Json>
+          note?: string | null
+          operation_id?: string
+          regle_id?: string | null
+          transaction_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compta_classements_regle_id_fkey"
+            columns: ["regle_id"]
+            isOneToOne: false
+            referencedRelation: "compta_regles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      compta_ecritures_manuelles: {
+        Row: {
+          annule_le: string | null
+          annule_par: string | null
+          compte: string
+          credit: number
+          cree_le: string
+          cree_par: string
+          date_ecriture: string
+          debit: number
+          id: string
+          libelle: string
+          operation_id: string
+          piece_id: string
+          piece_justificative: string | null
+          type: string
+        }
+        ComputedFields: never
+        Insert: {
+          annule_le?: string | null
+          annule_par?: string | null
+          compte: string
+          credit?: number
+          cree_le?: string
+          cree_par: string
+          date_ecriture: string
+          debit?: number
+          id?: string
+          libelle: string
+          operation_id: string
+          piece_id: string
+          piece_justificative?: string | null
+          type: string
+        }
+        Update: {
+          annule_le?: string | null
+          annule_par?: string | null
+          compte?: string
+          credit?: number
+          cree_le?: string
+          cree_par?: string
+          date_ecriture?: string
+          debit?: number
+          id?: string
+          libelle?: string
+          operation_id?: string
+          piece_id?: string
+          piece_justificative?: string | null
+          type?: string
+        }
+        Relationships: []
+      }
+      compta_exercices: {
+        Row: {
+          cree_le: string
+          cree_par: string
+          debut: string
+          fin: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          cree_le?: string
+          cree_par: string
+          debut: string
+          fin: string
+          id?: string
+        }
+        Update: {
+          cree_le?: string
+          cree_par?: string
+          debut?: string
+          fin?: string
+          id?: string
+        }
+        Relationships: []
+      }
+      compta_regles: {
+        Row: {
+          annule_le: string | null
+          annule_par: string | null
+          compte: string
+          cree_le: string
+          cree_par: string
+          id: string
+          libelle_cle: string
+          note: string | null
+          sens: number
+        }
+        ComputedFields: never
+        Insert: {
+          annule_le?: string | null
+          annule_par?: string | null
+          compte: string
+          cree_le?: string
+          cree_par: string
+          id?: string
+          libelle_cle: string
+          note?: string | null
+          sens: number
+        }
+        Update: {
+          annule_le?: string | null
+          annule_par?: string | null
+          compte?: string
+          cree_le?: string
+          cree_par?: string
+          id?: string
+          libelle_cle?: string
+          note?: string | null
+          sens?: number
+        }
+        Relationships: []
+      }
       comptes_test_techniques: {
         Row: {
           apprenant_id: string
@@ -13109,6 +13277,39 @@ export type Database = {
         }
         Returns: string
       }
+      compta_classement_annuler: { Args: { p_id: string }; Returns: boolean }
+      compta_classer: {
+        Args: {
+          p_date_rattachement?: string
+          p_justificatif_id?: string
+          p_lignes: Json
+          p_note?: string
+          p_operation_id: string
+          p_regle_cle?: string
+          p_transaction_id: string
+        }
+        Returns: string
+      }
+      compta_ecriture_annuler: {
+        Args: { p_piece_id: string }
+        Returns: boolean
+      }
+      compta_ecriture_enregistrer: {
+        Args: {
+          p_date: string
+          p_lignes: Json
+          p_operation_id: string
+          p_piece_justificative?: string
+          p_type: string
+        }
+        Returns: string
+      }
+      compta_exercice_ajouter: {
+        Args: { p_debut: string; p_fin: string }
+        Returns: string
+      }
+      compta_exiger_admin: { Args: Record<PropertyKey, never>; Returns: string }
+      compta_regle_annuler: { Args: { p_id: string }; Returns: boolean }
       confirmer_changement_mdp_effectue: {
         Args: Record<PropertyKey, never>
         Returns: boolean

@@ -2633,6 +2633,13 @@
       "when": 1797614063936,
       "tag": "0375_virements_factures_rapprochements",
       "breakpoints": true
+    },
+    {
+      "idx": 376,
+      "version": "7",
+      "when": 1797615951449,
+      "tag": "0376_compta_etats_financiers",
+      "breakpoints": true
     }
   ]
 }
