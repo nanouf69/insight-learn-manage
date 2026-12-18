@@ -67,6 +67,16 @@ export const COMPTE_PAR_CATEGORIE: Record<string, { compte: string; reserve?: st
   compte_courant_associe: { compte: "455" },
 };
 export const SEUIL_IMMOBILISATION_CENTIMES = 50_000;
+/**
+ * Comptes cités par une proposition de classement, dans l'ordre : « « catégorie » (n décisions…) » donne le compte de la catégorie,
+ * sinon les numéros de compte écrits dans le texte. Sert seulement à préremplir le choix de l'administrateur, qui valide lui-même.
+ */
+export function comptesProposes(proposition: string | null | undefined): string[] {
+  if (!proposition) return [];
+  const cat = /^« (.+?) »/.exec(proposition)?.[1];
+  if (cat) return COMPTE_PAR_CATEGORIE[cat] ? [COMPTE_PAR_CATEGORIE[cat].compte] : [];
+  return [...new Set(proposition.match(/\b\d{2,5}\b/g) ?? [])].filter(c => COMPTES_CLASSEMENT.includes(c));
+}
 
 export type FamilleFormation = "TAXI" | "VTC" | "Passerelles" | "Formation continue" | "Autres formations" | "Non identifiée";
 export const COMPTE_VENTE: Record<FamilleFormation, string> = {

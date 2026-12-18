@@ -90,6 +90,21 @@ describe("Écran « Compte de résultat et bilan »", () => {
     expect(classer).not.toHaveBeenCalled();
   });
 
+  it("file « À vérifier » : la date de paiement est affichée et une proposition se valide en un clic, une seule fois", async () => {
+    lire.mockResolvedValue({ sources: { ...sources, transactions: [...sources.transactions, t("u", "2026-06-05", -120, "PRLV URSSAF RHONE")] }, exercices: [], nbLignesBancaires: 5 });
+    await afficher();
+    onglet(/À vérifier/);
+    const file = await screen.findByTestId("file-a-verifier");
+    for (const d of within(file).getAllByTestId("attente-date")) expect(d.textContent).toMatch(/^(Payé|Reçu) le \d{2}\/\d{2}\/\d{4}/);
+    const boutons = within(file).queryAllByTestId("valider-proposition");
+    expect(boutons.length).toBeGreaterThan(0);
+    classer.mockResolvedValue("id");
+    fireEvent.click(boutons[0]); fireEvent.click(boutons[0]);
+    await waitFor(() => expect(classer).toHaveBeenCalledTimes(1));
+    expect(boutons[0].textContent).toContain("645");
+    expect(classer.mock.calls[0][0]).toMatchObject({ transactionId: "u", lignes: [{ compte: "645", montant: "120.00" }], dateRattachement: null, regleCle: null });
+  });
+
   it("une erreur de lecture n'affiche aucun chiffre partiel", async () => {
     lire.mockRejectedValue(new Error("Lecture transactions_bancaires : refusée"));
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><EtatsFinanciers /></QueryClientProvider>);

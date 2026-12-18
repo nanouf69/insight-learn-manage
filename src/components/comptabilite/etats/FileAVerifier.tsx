@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import type { Ecriture, SourcesEtats } from "@/lib/comptabilite/etats/journal";
 import { cleLibelle } from "@/lib/comptabilite/etats/journal";
 import { annulerClassement, annulerRegle, classerOperation } from "@/lib/comptabilite/etats/lecture";
-import { COMPTES, COMPTES_CLASSEMENT, libelleCompte } from "@/lib/comptabilite/etats/planComptable";
+import { COMPTES, COMPTES_CLASSEMENT, comptesProposes, libelleCompte } from "@/lib/comptabilite/etats/planComptable";
 import { euros, jourFr } from "./PanneauEcritures";
 
 const centimes = (s: string) => Math.round(Number(s.replace(",", ".")) * 100);
@@ -48,8 +48,23 @@ export default function FileAVerifier({ ecritures, sources, enLecture, onChange 
   const transactions = useMemo(() => new Map(sources.transactions.map(t => [t.id, t])), [sources.transactions]);
 
   const ouvrir = (e: Ecriture) => {
+    const proposes = comptesProposes(e.proposition);
     setCible({ ecriture: e, operationId: crypto.randomUUID() });
-    setLignes([{ compte: "", montant: (montantDe(e) / 100).toFixed(2) }]); setRattachement(""); setNote(""); setRegle(false);
+    // Une proposition à un seul compte est préremplie ; elle n'est enregistrée qu'au clic sur « Valider le classement ».
+    setLignes([{ compte: proposes.length === 1 ? proposes[0] : "", montant: (montantDe(e) / 100).toFixed(2) }]); setRattachement(""); setNote(""); setRegle(false);
+  };
+  const dateReglement = (e: Ecriture) => `${e.reglement?.nature === "encaissement" ? "Reçu" : "Payé"} le ${jourFr(e.dateOperation)}`;
+  const [validation, setValidation] = useState<string | null>(null);
+  /** Validation directe de la proposition : même enregistrement que le classement manuel, à la date du paiement, annulable dans le journal. */
+  const validerProposition = async (e: Ecriture, compte: string) => {
+    if (!e.lien || validation) return;
+    setValidation(e.id);
+    try {
+      await classerOperation({ operationId: crypto.randomUUID(), transactionId: e.lien.id, lignes: [{ compte, montant: (montantDe(e) / 100).toFixed(2) }], dateRattachement: null, note: "Proposition validée", regleCle: null });
+      toast.success(`Classé en ${compte} — ${libelleCompte(compte)}, ${dateReglement(e).toLowerCase()}`);
+      onChange();
+    } catch (x) { toast.error(`Classement refusé : ${(x as Error).message}`); }
+    finally { setValidation(null); }
   };
   const total = lignes.reduce((t, l) => t + (Number.isFinite(centimes(l.montant)) ? centimes(l.montant) : 0), 0);
   const attendu = cible ? montantDe(cible.ecriture) : 0;
@@ -102,18 +117,25 @@ export default function FileAVerifier({ ecritures, sources, enLecture, onChange 
           {affichees.length === 0 ? <p className="py-4 text-sm text-muted-foreground">Aucune opération de cette nature sur la période.</p> : (
             <div className="overflow-x-auto">
               <Table>
-                <TableHeader><TableRow><TableHead>Date</TableHead><TableHead className="text-right">Montant</TableHead><TableHead>Libellé complet</TableHead><TableHead>Motif</TableHead><TableHead>Proposition</TableHead><TableHead /></TableRow></TableHeader>
+                <TableHeader><TableRow><TableHead>Date de paiement ou de réception</TableHead><TableHead className="text-right">Montant</TableHead><TableHead>Libellé complet</TableHead><TableHead>Motif</TableHead><TableHead>Proposition</TableHead><TableHead /></TableRow></TableHeader>
                 <TableBody>
                   {affichees.slice(0, limite).map(e => (
                     <TableRow key={e.id} className="align-top text-sm" data-testid="attente-ligne">
-                      <TableCell className="whitespace-nowrap">{jourFr(e.dateOperation)}</TableCell>
+                      <TableCell className="whitespace-nowrap font-medium" data-testid="attente-date">{e.source === "banque" ? dateReglement(e) : (e.reglement?.texte ?? jourFr(e.dateOperation))}</TableCell>
                       <TableCell className="whitespace-nowrap text-right font-medium tabular-nums">{euros(montantDe(e))}</TableCell>
                       <TableCell className="min-w-[14rem]"><span className="break-words">{e.libelle}</span>
                         <span className="block text-xs text-muted-foreground">{e.tiers ? `${e.tiers} — ` : ""}{e.lien?.type === "transaction" ? (transactions.get(e.lien.id)?.banque ?? "") : "Facture fournisseur"} — {e.statut}</span>
                         {e.lien?.type === "transaction" && <a className="inline-flex items-center gap-1 text-xs text-primary underline underline-offset-4" target="_blank" rel="noopener noreferrer" href={`/?section=comptabilite&onglet=rapprochement&transaction=${encodeURIComponent(e.lien.id)}`}>Ouvrir dans le rapprochement<ExternalLink className="h-3 w-3" /></a>}
                       </TableCell>
                       <TableCell className="min-w-[16rem] text-muted-foreground">{e.justification}</TableCell>
-                      <TableCell className="min-w-[10rem]">{e.proposition ? <Badge variant="outline" className="whitespace-normal border-amber-500 text-amber-800">{e.proposition}</Badge> : "—"}</TableCell>
+                      <TableCell className="min-w-[14rem] space-y-1">{e.proposition ? <Badge variant="outline" className="whitespace-normal border-amber-500 text-amber-800">{e.proposition}</Badge> : "—"}
+                        {e.lien?.type === "transaction" && comptesProposes(e.proposition).map(c => (
+                          <Button key={c} size="sm" className="block h-auto whitespace-normal py-1 text-left" disabled={enLecture || !!validation} onClick={() => validerProposition(e, c)} data-testid="valider-proposition"
+                            aria-label={`Valider la proposition ${c} pour l'opération du ${jourFr(e.dateOperation)} de ${euros(montantDe(e))}`}>
+                            {validation === e.id ? "Enregistrement…" : <>Valider : {c} — {libelleCompte(c)}<span className="block text-xs font-normal opacity-90">{dateReglement(e)}</span></>}
+                          </Button>
+                        ))}
+                      </TableCell>
                       <TableCell>{e.lien?.type === "transaction" && <Button size="sm" variant="outline" disabled={enLecture} onClick={() => ouvrir(e)} aria-label={`Classer l'opération du ${jourFr(e.dateOperation)} de ${euros(montantDe(e))}`}>Classer</Button>}</TableCell>
                     </TableRow>
                   ))}
@@ -162,10 +184,15 @@ export default function FileAVerifier({ ecritures, sources, enLecture, onChange 
           {cible && <>
             <DialogHeader>
               <DialogTitle>Classer cette opération</DialogTitle>
-              <DialogDescription>{jourFr(cible.ecriture.dateOperation)} — {euros(attendu)} — {cible.ecriture.libelle}</DialogDescription>
+              <DialogDescription><strong>{dateReglement(cible.ecriture)}</strong> — {euros(attendu)} — {cible.ecriture.libelle}</DialogDescription>
             </DialogHeader>
             <div className="space-y-3 text-sm">
               {cible.ecriture.proposition && <p className="rounded-md border border-amber-500/60 bg-amber-50 p-2 text-amber-950">Proposition (à confirmer par la pièce) : {cible.ecriture.proposition}</p>}
+              {comptesProposes(cible.ecriture.proposition).length > 1 && lignes.length === 1 && (
+                <div className="flex flex-wrap gap-2">{comptesProposes(cible.ecriture.proposition).map(c => (
+                  <Button key={c} size="sm" variant={lignes[0].compte === c ? "default" : "outline"} onClick={() => setLignes(x => [{ ...x[0], compte: c }])}>{c} — {libelleCompte(c)}</Button>
+                ))}</div>
+              )}
               {lignes.map((l, i) => (
                 <div key={i} className="flex flex-wrap items-end gap-2">
                   <div className="min-w-[16rem] flex-1 space-y-1">

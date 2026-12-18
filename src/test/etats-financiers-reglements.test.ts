@@ -76,3 +76,21 @@ describe("États financiers — date de paiement ou d'encaissement", () => {
     expect(ligne["Reste à payer ou à encaisser (€)"]).toBe(400);
   });
 });
+
+describe("File « À vérifier » — proposition validable", () => {
+  it("comptes proposés lus dans la proposition, jamais devinés", async () => {
+    const { comptesProposes } = await import("@/lib/comptabilite/etats/planComptable");
+    expect(comptesProposes("Cotisations sociales (645)")).toEqual(["645"]);
+    expect(comptesProposes("Sous-traitance ou règlement d'une facture fournisseur (611 / 401)")).toEqual(["611", "401"]);
+    expect(comptesProposes("Impôts et taxes (635) ou impôt sur les bénéfices (444) selon l'avis")).toEqual(["635", "444"]);
+    expect(comptesProposes("« urssaf » (2 décision(s) sur 3 pour ce libellé)")).toEqual(["645"]);
+    expect(comptesProposes("Rapprocher à la facture dans « Virements reçus sans facture associée »")).toEqual([]);
+    expect(comptesProposes(null)).toEqual([]);
+  });
+  it("une sortie en attente porte sa date de paiement et sa proposition", () => {
+    const j = construireJournal(sources({ transactions: [t("u", "2026-06-05", -120, "PRLV URSSAF RHONE")] }));
+    const e = j.ecritures.find(x => x.id === "banque:u")!;
+    expect(e.reglement).toMatchObject({ nature: "paiement", dates: ["2026-06-05"] });
+    expect(e.proposition).toBe("Cotisations sociales (645)");
+  });
+});
