@@ -13,7 +13,7 @@ describe("Date de réception bancaire — affichage seul", () => {
     const r = lire([t("VIR SEPA RECU CPF 391000000001 202600001")]);
     expect(r.lignes[0].datesBanque).toEqual(["2026-02-20"]);
     expect(r.total).toBe(original.total);
-    expect(r.lignes.map(({ datesBanque, datesBanqueDossier, ...l }) => l)).toEqual(original.lignes);
+    expect(r.lignes.map(({ datesBanque, datesBanqueDossier, datesBanqueAutres, ...l }) => l)).toEqual(original.lignes);
   });
   it("utilise un justificatif explicitement rattaché à la facture pour le hors CPF aussi", () => {
     expect(lire([t("Virement entreprise", "2026-02-21", { justificatif_id: "j" })], [{ id: "j", facture_id: "b" }]).lignes[1].datesBanque).toEqual(["2026-02-21"]);

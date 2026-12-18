@@ -9,6 +9,11 @@ import { numerosComposition, type Composition } from "@/lib/comptabilite/composi
 const euros = (c: number) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(c / 100);
 const jour = (d: string | null) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "—");
 const PAS = 200;
+const MENTIONS_HORS_CPF = {
+  numero: "Compte bancaire — n° de facture dans le libellé du virement",
+  paiement: "Compte bancaire — même date et même montant que le paiement enregistré",
+  nom: "Compte bancaire — nom dans le libellé du virement",
+} as const;
 
 export interface OuvertureComposition { composition: Composition; montantClique: number; toutAfficher?: boolean }
 export type OuvrirDetail = (composer: () => Composition, montantClique: number, toutAfficher?: boolean) => void;
@@ -95,7 +100,8 @@ export default function PanneauComposition({ ouverture, onFermer }: { ouverture:
                         <TableCell className="text-sm min-w-[12rem]">
                           {!!l.datesBanque?.length && l.datesBanque.map(d => <div key={d}><time dateTime={d}>{jour(d)}</time><span className="block text-xs text-muted-foreground">Compte bancaire</span></div>)}
                           {l.datesBanqueDossier?.map(d => <div key={`${d.date}-${d.nature}`}><time dateTime={d.date}>{jour(d.date)}</time><span className="block text-xs text-muted-foreground">{d.nature === "acompte" ? "Compte bancaire — acompte (virement au n° de dossier)" : "Compte bancaire — virement au n° de dossier"}</span></div>)}
-                          {!l.datesBanque?.length && !l.datesBanqueDossier?.length && <span className="text-destructive font-semibold">{l.datesBanque == null ? "Date bancaire non vérifiée" : "Date bancaire non retrouvée"}</span>}
+                          {l.datesBanqueAutres?.map(d => <div key={`${d.date}-${d.preuve}`}><time dateTime={d.date}>{jour(d.date)}</time><span className="block text-xs text-muted-foreground">{MENTIONS_HORS_CPF[d.preuve]}</span></div>)}
+                          {!l.datesBanque?.length && !l.datesBanqueDossier?.length && !l.datesBanqueAutres?.length && <span className="text-destructive font-semibold">{l.datesBanque == null ? "Date bancaire non vérifiée" : "Date bancaire non retrouvée"}</span>}
                         </TableCell>
                         {avecReglement && <TableCell className="text-sm text-muted-foreground min-w-[14rem]">{l.reglement ?? "—"}</TableCell>}
                       </TableRow>
@@ -104,7 +110,7 @@ export default function PanneauComposition({ ouverture, onFermer }: { ouverture:
                 </Table>
               )}
             </div>
-            <p className="mt-2 text-xs text-muted-foreground">Uniquement les dates de crédits retrouvés sur vos relevés bancaires et reliés à cette facture. Un virement qui porte seulement le n° de dossier (acompte compris) est repris quand ce dossier correspond à une seule facture. Les dates de règlement de la Caisse des Dépôts et les paiements déclarés ne remplacent jamais une date bancaire manquante. « Date bancaire non retrouvée » ne signifie pas que la facture est impayée.</p>
+            <p className="mt-2 text-xs text-muted-foreground">Uniquement les dates de crédits retrouvés sur vos relevés bancaires et reliés à cette facture. Un virement qui porte seulement le n° de dossier (acompte compris) est repris quand ce dossier correspond à une seule facture. Pour les autres financements, le virement est repris quand son libellé porte le n° de la facture, quand il a la même date et le même montant qu’un paiement enregistré sur la facture, ou quand il porte le nom de l’apprenant ou du client d’une seule facture. Les dates de règlement de la Caisse des Dépôts et les paiements déclarés ne remplacent jamais une date bancaire manquante. « Date bancaire non retrouvée » ne signifie pas que la facture est impayée.</p>
             {c.lignes.length > limite && (
               <div className="mt-3 flex justify-center gap-2">
                 <Button variant="outline" size="sm" onClick={() => setLimite(l => l + PAS * 5)}>Afficher plus ({c.lignes.length - limite} restantes)</Button>

@@ -7,6 +7,7 @@ import type { AvanceCpf, FactureCpfAttente, SyntheseCpfAttente, VersementCpfPrev
 import {
   classificateurHorsCpf, nomsApprenantsFacture, type CategorieHorsCpf, type ContexteFinanceurs,
 } from "./financeursHorsCpf";
+import { datesBanqueHorsCpf, type DateBanqueHorsCpf, type SourcesHorsCpf } from "./datesBanqueHorsCpf";
 import {
   centimes, estFactureCpf, facturesRetenues, PREMIERE_ANNEE_TABLEAU,
   type FactureTableau, type MouvementEncaisse, type SyntheseEncaisse, type TransactionTableau,
@@ -29,6 +30,8 @@ export interface LigneComposition {
   /** Crédits bancaires dont le libellé porte seulement le n° de dossier CPF (acompte ou virement sans n° de facture),
    * retenus uniquement quand ce dossier correspond à une seule facture CPF. */
   datesBanqueDossier?: { date: string; nature: "acompte" | "dossier" }[];
+  /** Crédits bancaires des factures hors CPF, avec la preuve qui les relie à la facture (n°, paiement enregistré ou nom). */
+  datesBanqueAutres?: DateBanqueHorsCpf[];
   datesEncaisse?: { date: string; source: "Relevé CDC — versé" | "Paiement enregistré" }[];
 }
 export interface Composition {
@@ -72,6 +75,7 @@ export function avecDatesReceptionBanque(
   c: Composition, factures: (FactureTableau & { numero_dossier_cpf?: string | null })[], transactions: TransactionTableau[] | null,
   justificatifs: { id: string; facture_id: string | null }[] | null,
   lignesCdc: { dossier: string; numero: string; type: string }[] = [],
+  horsCpf?: SourcesHorsCpf,
 ): Composition {
   if (!transactions || !justificatifs) return { ...c, lignes: c.lignes.map(l => ({ ...l, datesBanque: null })) };
   const parNumero = new Map<string, string[]>();
@@ -114,8 +118,10 @@ export function avecDatesReceptionBanque(
     const liste = dates.get(cible) ?? new Set<string>();
     liste.add(t.date_operation!); dates.set(cible, liste);
   }
+  const autres = horsCpf ? datesBanqueHorsCpf(factures, transactions, justificatifs, horsCpf) : new Map<string, DateBanqueHorsCpf[]>();
   return { ...c, lignes: c.lignes.map(l => ({
     ...l,
+    datesBanqueAutres: l.factureId ? (autres.get(l.factureId) ?? []).filter(d => !dates.get(l.factureId!)?.has(d.date)) : [],
     datesBanque: l.factureId ? [...(dates.get(l.factureId) ?? [])].sort() : l.datesBanque ?? [],
     datesBanqueDossier: l.factureId ? [...(datesDossier.get(l.factureId) ?? [])].map(([date, nature]) => ({ date, nature })).sort((a, b) => a.date.localeCompare(b.date)) : [],
   })) };
