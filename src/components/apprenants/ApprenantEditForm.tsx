@@ -1,4 +1,5 @@
 import { datesVtcAVenir, datesTaxiAVenir, sessionsAVenir, SESSIONS_VTC, SESSIONS_TAXI } from "@/lib/sessionsCatalogue";
+import { inscrireDansSessionFC, messageInscriptionFC } from "@/lib/inscriptionSessionFC";
 import { DEFAULT_MODULES_BY_TYPE as CANONICAL_DEFAULT_MODULES_BY_TYPE } from "@/components/cours-en-ligne/modules-config";
 import { useState, useEffect, useRef } from "react";
 import { filterFutureExamDates, filterFutureDateStrings } from "@/lib/filterPastDates";
@@ -601,6 +602,14 @@ export function ApprenantEditForm({ apprenant, open, onOpenChange }: ApprenantEd
       if (error) throw error;
 
       toast.success("Apprenant modifié avec succès");
+
+      // Formation continue : les dates renseignées placent l'apprenant dans la session concernée (ajout seul).
+      const inscriptionFC = messageInscriptionFC(await inscrireDansSessionFC({
+        apprenantId: apprenant.id, formation: updateData.formation_choisie, dates: updateData.date_examen_pratique,
+        modeFinancement: updateData.mode_financement, montant: updateData.montant_ttc,
+      }));
+      if (inscriptionFC) toast[inscriptionFC.type](inscriptionFC.texte, { duration: 12000 });
+      queryClient.invalidateQueries({ queryKey: ['sessions'] });
 
       // Accès : le serveur vérifie à chaque modification (déclencheur
       // trg_zz_acces_auto_apres_modification) et envoie les accès s'il n'y a pas de compte.

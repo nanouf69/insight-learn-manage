@@ -17,6 +17,7 @@ import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { autoAssignToSession } from "@/hooks/useAutoAssignSession";
+import { inscrireDansSessionFC, messageInscriptionFC } from "@/lib/inscriptionSessionFC";
 import { parseDateRange } from "@/lib/parseDateRange";
 import { Checkbox } from "@/components/ui/checkbox";
 import { MODULES_DATA } from "@/components/cours-en-ligne/formations-data";
@@ -422,6 +423,15 @@ export function ApprenantForm() {
             ? ` et assigné à la nouvelle session "${result.sessionName}"`
             : ` et assigné à la session "${result.sessionName}"`;
         }
+      }
+
+      // Formation continue : les dates renseignées placent l'apprenant dans la session concernée (ajout seul).
+      if (newApprenant) {
+        const inscriptionFC = messageInscriptionFC(await inscrireDansSessionFC({
+          apprenantId: newApprenant.id, formation: formData.formation_choisie, dates: formData.date_examen_pratique,
+          modeFinancement: (formData as any).mode_financement, montant: formData.montant_ttc,
+        }));
+        if (inscriptionFC) toast[inscriptionFC.type](inscriptionFC.texte, { duration: 12000 });
       }
 
       // Auto-envoi des emails (pré-information + bienvenue)
