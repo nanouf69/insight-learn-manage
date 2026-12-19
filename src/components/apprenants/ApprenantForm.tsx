@@ -18,6 +18,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { autoAssignToSession } from "@/hooks/useAutoAssignSession";
 import { inscrireDansSessionFC, messageInscriptionFC } from "@/lib/inscriptionSessionFC";
+import { toast as sonner } from "sonner";
+import { bilanMails, creerApprenantIdempotent, envoyerMailInscription, mailBienvenue, mailPreInfo, nouvelleCleInscription, reprendreMailInscription, typePreInfo, type FicheMail, type ResultatMail } from "@/lib/inscriptionApprenant";
 import { parseDateRange } from "@/lib/parseDateRange";
 import { Checkbox } from "@/components/ui/checkbox";
 import { MODULES_DATA } from "@/components/cours-en-ligne/formations-data";
@@ -306,6 +308,7 @@ export function ApprenantForm() {
   };
 
   const resetForm = () => {
+    cleInscriptionRef.current = nouvelleCleInscription();
     setCivilite("");
     setPrenom("");
     setNom("");
@@ -338,6 +341,8 @@ export function ApprenantForm() {
 
   // Ref pour éviter les doubles soumissions
   const submitInProgressRef = useRef(false);
+  // Clé stable de cette inscription : gardée d'une tentative à l'autre, renouvelée seulement après un enregistrement confirmé.
+  const cleInscriptionRef = useRef(nouvelleCleInscription());
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -394,149 +399,106 @@ export function ApprenantForm() {
       modules_autorises: modulesAutorises.length > 0 ? modulesAutorises : null,
     };
 
+    // 1) Inscription : seule cette étape peut échouer en « Erreur » ou « Doublon ».
+    let newApprenant: any;
+    let dejaEnregistree = false;
     try {
-      const { data: newApprenant, error } = await supabase
-        .from('apprenants')
-        .insert(formData)
-        .select()
-        .single();
-
-      if (error) throw error;
-
-      // Refresh immediately after persisted insertion, independently of mail/session side effects.
-      actualiserListesApprenants(queryClient);
-
-      // Auto-assign to session if client (not prospect)
-      let sessionInfo = "";
-      if (typeApprenant === "client" && newApprenant) {
-        const result = await autoAssignToSession(
-          newApprenant.id,
-          formData.type_apprenant,
-          formData.creneau_horaire,
-          formData.date_formation_catalogue,
-          formData.montant_ttc,
-          formData.formation_choisie
-        );
-        
-        if (result.success && result.sessionName) {
-          sessionInfo = result.created 
-            ? ` et assigné à la nouvelle session "${result.sessionName}"`
-            : ` et assigné à la session "${result.sessionName}"`;
-        }
-      }
-
-      // Formation continue : les dates renseignées placent l'apprenant dans la session concernée (ajout seul).
-      if (newApprenant) {
-        const inscriptionFC = messageInscriptionFC(await inscrireDansSessionFC({
-          apprenantId: newApprenant.id, formation: formData.formation_choisie, dates: formData.date_examen_pratique,
-          modeFinancement: (formData as any).mode_financement, montant: formData.montant_ttc,
-        }));
-        if (inscriptionFC) toast[inscriptionFC.type](inscriptionFC.texte, { duration: 12000 });
-      }
-
-      // Auto-envoi des emails (pré-information + bienvenue)
-      let emailPreInfoSent = false;
-      let emailBienvenueSent = false;
-      if (newApprenant && formData.email) {
-        const ONBOARDING_URL = "https://insight-learn-manage.lovable.app/bienvenue";
-        
-        // Déterminer le type de pré-info (vtc, taxi, ta, va)
-        const baseType = typeApprenantFormation.replace(/-e$/, '').replace(/-e-presentiel$/, '');
-        const preInfoType = ['vtc', 'taxi', 'ta', 'va'].includes(baseType) ? baseType : null;
-
-        // Déterminer le label de formation pour le mail de bienvenue
-        const formationLabels: Record<string, string> = {
-          'vtc': 'VTC', 'vtc-e': 'VTC (E-learning)', 'vtc-e-presentiel': 'VTC (E-learning + Présentiel)',
-          'taxi': 'TAXI', 'taxi-e': 'TAXI (E-learning)', 'taxi-e-presentiel': 'TAXI (E-learning + Présentiel)',
-          'ta': 'Passerelle TA (VTC→TAXI)', 'ta-e': 'Passerelle TA (E-learning)', 'ta-e-presentiel': 'Passerelle TA (E-learning + Présentiel)',
-          'va': 'Passerelle VA (TAXI→VTC)', 'va-e': 'Passerelle VA (E-learning)', 'va-e-presentiel': 'Passerelle VA (E-learning + Présentiel)',
-        };
-        const formationLabel = formationLabels[typeApprenantFormation] || typeApprenantFormation.toUpperCase();
-
-        const isFormationContinue = isFormationContinueVtcTaxi(
-          selectedFormation,
-          secondFormation,
-          formData.formation_choisie,
-          formData.type_apprenant,
-        );
-
-        // 1) Email pré-information — jamais pour formation continue VTC/TAXI
-        if (preInfoType && !isFormationContinue) {
-          try {
-            const templateId = `pre-information-${preInfoType}-sans-date`;
-            const { data: tpl } = await supabase
-              .from('email_templates')
-              .select('subject_template, body_template')
-              .eq('id', templateId)
-              .single();
-            
-            if (tpl) {
-              const vars: Record<string, string> = {
-                '{{prenom}}': formData.prenom,
-                '{{nom}}': formData.nom,
-                '{{email}}': formData.email,
-                '{{apprenant_id}}': newApprenant.id,
-                '{{formation}}': formData.formation_choisie || '',
-                '{{date_debut}}': formData.date_debut_formation || '',
-              };
-              let subject = tpl.subject_template;
-              let body = tpl.body_template;
-              for (const [key, val] of Object.entries(vars)) {
-                subject = subject.split(key).join(val);
-                body = body.split(key).join(val);
-              }
-              await supabase.functions.invoke('sync-outlook-emails', {
-                body: { action: 'send', apprenantId: newApprenant.id, userEmail: 'contact@ftransport.fr', to: formData.email, subject, body },
-              });
-              emailPreInfoSent = true;
-            }
-          } catch (err) {
-            console.error('Erreur envoi email pré-information:', err);
-          }
-        }
-
-        // 2) Email de bienvenue (onboarding)
-        try {
-          const bienvenueSubject = `Bienvenue chez Ftransport - ${formData.prenom} ${formData.nom}`;
-          const bienvenueBody = `<p>Bonjour ${formData.prenom} ${formData.nom},</p>
-<p>Nous avons le plaisir de vous confirmer votre inscription à la formation <strong>${formationLabel}</strong>.</p>
-<p>🚨 <strong style="color: #dc2626;">IMPORTANT : Afin de valider définitivement votre inscription à l'examen, merci de cliquer sur le lien ci-dessous et de suivre les étapes. Sans cela, vous ne serez pas inscrit à l'examen.</strong></p>
-<p>👉 <strong><a href="${ONBOARDING_URL}">CLIQUEZ ICI POUR COMPLÉTER VOTRE DOSSIER D'INSCRIPTION</a></strong></p>
-<p>⚠️ <strong>Ce dossier est OBLIGATOIRE. Sans celui-ci complété, vous ne pourrez pas effectuer votre formation.</strong></p>
-<p>Pour toute question :<br>📞 04 28 29 60 91<br>📧 contact@ftransport.fr</p>
-<p>Cordialement,<br><strong>L'équipe Ftransport</strong><br>86 Route de Genas, 69003 Lyon</p>`;
-
-          await supabase.functions.invoke('sync-outlook-emails', {
-            body: { action: 'send', apprenantId: newApprenant.id, userEmail: 'contact@ftransport.fr', to: formData.email, subject: bienvenueSubject, body: bienvenueBody },
-          });
-          emailBienvenueSent = true;
-        } catch (err) {
-          console.error('Erreur envoi email bienvenue:', err);
-        }
-      }
-
-      const emailInfoParts: string[] = [];
-      if (emailPreInfoSent) emailInfoParts.push("Pré-information");
-      if (emailBienvenueSent) emailInfoParts.push("Bienvenue");
-      const emailInfo = emailInfoParts.length > 0 ? ` — Emails envoyés : ${emailInfoParts.join(" + ")} ✉️` : "";
-      toast({
-        title: "Apprenant ajouté",
-        description: `${formData.prenom} ${formData.nom} a été ajouté en tant que ${typeApprenant === "prospect" ? "prospect" : "client"}${sessionInfo}.${emailInfo}`,
-      });
-      resetForm();
-      setOpen(false);
+      const creation = await creerApprenantIdempotent(formData, cleInscriptionRef.current);
+      newApprenant = creation.apprenant;
+      dejaEnregistree = creation.reprise;
     } catch (error: any) {
-      // Vérifier si c'est une erreur de doublon
-      const isDuplicate = error.code === '23505' || error.message?.includes('apprenants_nom_prenom_unique');
-      
+      const isDuplicate = !error?.incertain && (error.code === '23505' || error.message?.includes('apprenants_nom_prenom_unique'));
       toast({
-        title: isDuplicate ? "Doublon détecté" : "Erreur",
-        description: isDuplicate 
+        title: isDuplicate ? "Doublon détecté" : error?.incertain ? "Enregistrement à confirmer" : "Erreur",
+        description: isDuplicate
           ? `Un apprenant avec le nom "${formData.nom}" et le prénom "${formData.prenom}" existe déjà.`
           : (error.message || "Erreur lors de l'ajout de l'apprenant"),
         variant: "destructive",
       });
+      setIsLoading(false);
+      submitInProgressRef.current = false;
+      return;
+    }
+
+    // 2) L'inscription est enregistrée : plus rien ci-dessous ne peut la présenter comme une erreur.
+    const aReprendre: string[] = [];
+    let sessionInfo = "";
+    let mails: ResultatMail[] = [];
+    try {
+      actualiserListesApprenants(queryClient);
+
+      if (typeApprenant === "client") {
+        try {
+          const result = await autoAssignToSession(
+            newApprenant.id, formData.type_apprenant, formData.creneau_horaire,
+            formData.date_formation_catalogue, formData.montant_ttc, formData.formation_choisie
+          );
+          if (result.success && result.sessionName) {
+            sessionInfo = result.created
+              ? ` et assigné à la nouvelle session "${result.sessionName}"`
+              : ` et assigné à la session "${result.sessionName}"`;
+          }
+        } catch (err: any) {
+          aReprendre.push(`Session : l'affectation automatique a échoué (${err?.message ?? err}).`);
+        }
+      }
+
+      // Formation continue : les dates renseignées placent l'apprenant dans la session concernée (ajout seul).
+      try {
+        const inscriptionFC = messageInscriptionFC(await inscrireDansSessionFC({
+          apprenantId: newApprenant.id, formation: formData.formation_choisie, dates: formData.date_examen_pratique,
+          modeFinancement: (formData as any).mode_financement, montant: formData.montant_ttc,
+        }));
+        if (inscriptionFC?.type === "success") sessionInfo += ` — ${inscriptionFC.texte}`;
+        else if (inscriptionFC) aReprendre.push(`Session : ${inscriptionFC.texte}`);
+      } catch (err: any) {
+        aReprendre.push(`Session : l'ajout à la session de formation continue a échoué (${err?.message ?? err}).`);
+      }
+
+      // Mails (pré-information + bienvenue) : clé stable par fiche, le serveur n'envoie qu'une fois.
+      if (formData.email) {
+        const fiche: FicheMail = { id: newApprenant.id, prenom: formData.prenom, nom: formData.nom, email: formData.email,
+          type_apprenant: typeApprenantFormation, formation_choisie: formData.formation_choisie, date_debut_formation: formData.date_debut_formation };
+        const isFormationContinue = isFormationContinueVtcTaxi(selectedFormation, secondFormation, formData.formation_choisie, formData.type_apprenant);
+        // Pré-information — jamais pour formation continue VTC/TAXI
+        if (typePreInfo(fiche) && !isFormationContinue) {
+          try {
+            const preInfo = await mailPreInfo(fiche);
+            if (preInfo) mails.push(await envoyerMailInscription({ nature: "preinfo", fiche, mail: preInfo }));
+          } catch (err: any) {
+            mails.push({ nature: "preinfo", statut: "echec", erreur: err?.message ?? String(err) });
+          }
+        }
+        mails.push(await envoyerMailInscription({ nature: "bienvenue", fiche, mail: mailBienvenue(fiche) }));
+      }
+    } catch (err: any) {
+      aReprendre.push(`Suite de l'inscription interrompue : ${err?.message ?? err}`);
     } finally {
+      const bilan = bilanMails(mails, !!formData.email);
+      toast({
+        title: dejaEnregistree ? "Apprenant déjà enregistré" : "Apprenant ajouté",
+        description: `${formData.prenom} ${formData.nom} ${dejaEnregistree ? "était déjà enregistré par la tentative précédente : aucune seconde fiche n'a été créée" : `a été ajouté en tant que ${typeApprenant === "prospect" ? "prospect" : "client"}`}${sessionInfo}.${bilan.texte ? ` — ${bilan.texte}` : ""}`,
+      });
+      for (const texte of aReprendre) sonner.warning(`Inscription enregistrée. ${texte}`, { duration: 20000 });
+      const ficheReprise: FicheMail = { id: newApprenant.id, prenom: formData.prenom, nom: formData.nom, email: formData.email,
+        type_apprenant: typeApprenantFormation, formation_choisie: formData.formation_choisie, date_debut_formation: formData.date_debut_formation };
+      for (const m of bilan.aReprendre) {
+        const nomMail = m.nature === "bienvenue" ? "de bienvenue" : "de pré-information";
+        sonner.error(`Inscription enregistrée, mais le mail ${nomMail} ${m.statut === "echec" ? "n'est pas parti" : "a un résultat inconnu"}.${m.erreur ? ` (${m.erreur})` : ""} Reprise possible aussi depuis la fiche, rubrique E-mails.`, {
+          duration: 60000,
+          action: {
+            label: m.statut === "echec" ? "Renvoyer ce mail" : "Vérifier / renvoyer",
+            onClick: async () => {
+              const r = await reprendreMailInscription(m.nature, ficheReprise, q => window.confirm(q));
+              if (r.statut === "envoye") sonner.success(`Mail ${nomMail} envoyé.`);
+              else if (r.statut === "deja_envoye") sonner.success(`Mail ${nomMail} : déjà parti, rien n'a été renvoyé.`);
+              else sonner.error(`Mail ${nomMail} toujours non confirmé${r.erreur ? ` : ${r.erreur}` : ""}.`, { duration: 20000 });
+            },
+          },
+        });
+      }
+      resetForm();
+      setOpen(false);
       setIsLoading(false);
       submitInProgressRef.current = false;
     }

@@ -8159,6 +8159,49 @@ export type Database = {
         }
         Relationships: []
       }
+      notifications_inscription: {
+        Row: {
+          apprenant_id: string | null
+          cle: string
+          cree_le: string
+          destinataire: string
+          email_accuse_id: string | null
+          erreur: string | null
+          maj_le: string
+          nature: string
+          statut: string
+          sujet: string
+          tentatives: number
+        }
+        ComputedFields: never
+        Insert: {
+          apprenant_id?: string | null
+          cle: string
+          cree_le?: string
+          destinataire: string
+          email_accuse_id?: string | null
+          erreur?: string | null
+          maj_le?: string
+          nature: string
+          statut?: string
+          sujet: string
+          tentatives?: number
+        }
+        Update: {
+          apprenant_id?: string | null
+          cle?: string
+          cree_le?: string
+          destinataire?: string
+          email_accuse_id?: string | null
+          erreur?: string | null
+          maj_le?: string
+          nature?: string
+          statut?: string
+          sujet?: string
+          tentatives?: number
+        }
+        Relationships: []
+      }
       onboarding_invitations: {
         Row: {
           apprenant_id: string

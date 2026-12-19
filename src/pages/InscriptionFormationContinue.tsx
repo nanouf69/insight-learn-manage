@@ -3,6 +3,7 @@ import { filterFutureByFin } from "@/lib/filterPastDates";
 import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { savePublicFormDocument } from "@/lib/savePublicFormDocument";
+import { creerApprenantIdempotent, nouvelleCleInscription } from "@/lib/inscriptionApprenant";
 import { CheckCircle, FileText, AlertTriangle } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -60,6 +61,7 @@ export default function InscriptionFormationContinue() {
   const [cgvAccepted, setCgvAccepted] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
+  const [cleInscription] = useState(nouvelleCleInscription);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fullDates, setFullDates] = useState<Record<string, boolean>>({});
@@ -121,7 +123,7 @@ export default function InscriptionFormationContinue() {
   const canSubmit = prenom.trim() && nom.trim() && adresse.trim() && telephone.trim() && email.trim() && dateFormation && signature && cgvAccepted && !fullDates[dateFormation] && financeurValid;
 
   const handleSubmit = async () => {
-    if (!canSubmit) return;
+    if (!canSubmit || submitting) return;
     setSubmitting(true);
     setError(null);
 
@@ -183,9 +185,8 @@ export default function InscriptionFormationContinue() {
       }
 
       // 2. Create apprenant (organismes will be saved via edge function)
-      const { data: apprenant, error: insertErr } = await supabase
-        .from("apprenants")
-        .insert({
+      // Clé stable : une nouvelle tentative après une étape en échec retrouve la même fiche au lieu d'en créer une seconde.
+      const { apprenant } = await creerApprenantIdempotent({
           prenom: prenom.trim(),
           nom: nom.trim().toUpperCase(),
           adresse: adresse.trim(),
@@ -204,11 +205,7 @@ export default function InscriptionFormationContinue() {
           date_debut_formation: selectedDate.value,
           date_fin_formation: selectedDate.fin,
           date_formation_catalogue: selectedDate.label,
-        })
-        .select()
-        .single();
-
-      if (insertErr) throw insertErr;
+        }, cleInscription);
 
       // 4. Link apprenant to session
       const { error: linkErr } = await supabase
@@ -223,7 +220,8 @@ export default function InscriptionFormationContinue() {
           date_fin: selectedDate.fin,
         });
 
-      if (linkErr) {
+      // 23505 : déjà inscrit dans cette session par la tentative précédente.
+      if (linkErr && linkErr.code !== "23505") {
         console.error("Erreur liaison session_apprenants:", linkErr);
         throw new Error("Erreur lors de l'inscription à la session. Veuillez réessayer.");
       }

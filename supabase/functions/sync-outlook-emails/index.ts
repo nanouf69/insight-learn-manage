@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { sendBrandedEmail } from "../_shared/send-branded-email.ts";
+import { cleValide, envoyerAvecCle, type DepotNotifications, type LigneNotification, type ResultatNotification } from "./notification.ts";
 import { fetchEmails } from "./graph.ts";
 
 const corsHeaders = {
@@ -332,18 +333,81 @@ Deno.serve(async (req) => {
       let success = false;
       let deliveryError: string | null = null;
       let accuseId: string | null = null;
+      const transport = () => sendBrandedEmail({
+        to,
+        subject,
+        html: bodyWithSignature,
+        replyTo: userEmail !== "contact@ftransport.fr" ? userEmail : undefined,
+        attachments,
+      });
+      // Mail d'inscription à clé stable : une clé = un seul mail (double clic, nouvelle tentative, délai réseau).
+      const cleNotification = reqBody?.cleNotification;
+      if (cleNotification !== undefined && cleNotification !== null) {
+        if (!cleValide(cleNotification)) {
+          return new Response(JSON.stringify({ success: false, statut: "echec", error: "Clé de notification invalide" }),
+            { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        }
+        const table = () => supabase.from("notifications_inscription");
+        const depot: DepotNotifications = {
+          reserver: async (l) => {
+            const { data, error } = await table().insert(l).select().maybeSingle();
+            if (error?.code === "23505") return null;
+            if (error) throw new Error(`Journal des mails : ${error.message}`);
+            return data as LigneNotification;
+          },
+          lire: async (cle) => {
+            const { data, error } = await table().select("*").eq("cle", cle).maybeSingle();
+            if (error) throw new Error(`Journal des mails : ${error.message}`);
+            return (data as LigneNotification) ?? null;
+          },
+          basculer: async (cle, attendu, vers) => {
+            const { data, error } = await table().update({ ...vers, maj_le: new Date().toISOString() })
+              .eq("cle", cle).eq("statut", attendu.statut).eq("tentatives", attendu.tentatives).select("cle");
+            if (error) throw new Error(`Journal des mails : ${error.message}`);
+            return (data ?? []).length === 1;
+          },
+          traceEnvoi: async (destinataire, sujet, depuisIso) => {
+            const { data, error } = await supabase.from("email_accuses").select("statut, provider_message_id, failed_at")
+              .ilike("destinataire", destinataire).eq("sujet", sujet).gte("created_at", depuisIso).limit(50);
+            if (error) throw new Error(`Journal des envois : ${error.message}`);
+            const lignes = data ?? [];
+            if (lignes.some((l) => l.provider_message_id && !l.failed_at)) return "envoye";
+            return lignes.length > 0 && lignes.every((l) => l.failed_at || l.statut === "echec") ? "echec" : "aucune";
+          },
+        };
+        let r: ResultatNotification;
+        try {
+          r = await envoyerAvecCle({ cle: cleNotification, apprenantId: apprenantId || null, destinataire: to, sujet: subject, reprise: reqBody?.reprise === true }, depot, transport);
+        } catch (e) {
+          // Journal indisponible : rien n'est envoyé sans réservation préalable.
+          r = { statut: "echec", erreur: e instanceof Error ? e.message : String(e) };
+        }
+        console.log(`[notification] ${cleNotification} -> ${r.statut}`);
+        if (r.statut !== "envoye") {
+          const dejaEnvoye = r.statut === "deja_envoye";
+          if (r.statut === "echec" || r.statut === "inconnu") {
+            await supabase.from("alertes_systeme").insert({
+              type: "email_error",
+              titre: r.statut === "echec" ? `Échec envoi email à ${to}` : `Envoi email à ${to} : résultat inconnu`,
+              message: r.erreur || `L'envoi de l'email "${subject}" à ${to} n'a pas abouti.`,
+              details: `Destinataire: ${to}\nObjet: ${subject}\nClé: ${cleNotification}\nDate: ${new Date().toISOString()}`,
+            });
+          }
+          return new Response(
+            JSON.stringify({ success: dejaEnvoye, skipped: dejaEnvoye, statut: r.statut, error: dejaEnvoye ? null : (r as { erreur: string }).erreur }),
+            { headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        }
+        accuseId = r.accuseId ?? null;
+        success = true;
+      } else {
       try {
-        accuseId = await sendBrandedEmail({
-          to,
-          subject,
-          html: bodyWithSignature,
-          replyTo: userEmail !== "contact@ftransport.fr" ? userEmail : undefined,
-          attachments,
-        });
+        accuseId = await transport();
         success = true;
       } catch (error) {
         deliveryError = error instanceof Error ? error.message : String(error);
         console.error("Branded email error:", deliveryError);
+      }
       }
 
       if (success && !deliveryError) {
@@ -375,7 +439,7 @@ Deno.serve(async (req) => {
       }
 
       return new Response(
-        JSON.stringify({ success: success && !deliveryError, error: deliveryError, archived: true }),
+        JSON.stringify({ success: success && !deliveryError, statut: success && !deliveryError ? "envoye" : "echec", error: deliveryError, archived: true }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }

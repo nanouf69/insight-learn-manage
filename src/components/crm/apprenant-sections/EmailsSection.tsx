@@ -1,6 +1,7 @@
 import { useState, useRef, type ChangeEvent } from "react";
 import { apercuTexteEmail } from "@/lib/apercuTexteEmail";
 import { EmailVersSmsDialog } from './EmailVersSmsDialog';
+import { MailsInscriptionAReprendre } from './MailsInscriptionAReprendre';
 import { Mail, Send, Inbox, Clock, Plus, Search, RefreshCw, Loader2, FileText, Forward, Paperclip, X, RotateCcw, Download, Phone, Trash2, Copy } from "lucide-react";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -1302,6 +1303,7 @@ export function EmailsSection({ apprenant }: EmailsSectionProps) {
         </div>
       </CardHeader>
       <CardContent>
+        <MailsInscriptionAReprendre apprenant={apprenant as any} />
         {/* Stats */}
         <div className="grid grid-cols-3 gap-4 mb-6">
           <div className="text-center p-3 bg-muted/50 rounded-lg">

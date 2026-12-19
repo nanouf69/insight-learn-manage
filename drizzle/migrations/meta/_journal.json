@@ -2647,6 +2647,13 @@
       "when": 1797617508078,
       "tag": "0377_rapport_activite_liste_manuelle",
       "breakpoints": true
+    },
+    {
+      "idx": 378,
+      "version": "7",
+      "when": 1797669643916,
+      "tag": "0378_notifications_inscription",
+      "breakpoints": true
     }
   ]
 }
