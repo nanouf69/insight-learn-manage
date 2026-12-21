@@ -1907,13 +1907,14 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
   const [bulkResendingCredentials, setBulkResendingCredentials] = useState(false);
 
 
-  const sendCredentialsToApprenant = async (apprenant: any): Promise<boolean> => {
+  // debloquer : seulement pour un envoi individuel ; un envoi groupé ne rouvre jamais un compte désactivé.
+  const sendCredentialsToApprenant = async (apprenant: any, debloquer = false): Promise<boolean> => {
     if (!apprenant?.email) {
       toast({ title: "Email manquant", description: `${apprenant?.prenom || ''} ${apprenant?.nom || ''} n'a pas d'adresse email.`, variant: "destructive" });
       return false;
     }
     const { data, error } = await supabase.functions.invoke("resend-credentials", {
-      body: { apprenant_id: apprenant.id, reset_password: false },
+      body: { apprenant_id: apprenant.id, reset_password: false, debloquer },
     });
     if (error) throw error;
     // La fonction journalise elle-même l'email envoyé : ne rien tracer si l'envoi a échoué,
@@ -1927,7 +1928,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
   const handleSendCredentials = async (apprenant: any) => {
     setSendingCredentialsFor(apprenant.id);
     try {
-      const ok = await sendCredentialsToApprenant(apprenant);
+      const ok = await sendCredentialsToApprenant(apprenant, true);
       if (ok) {
         toast({ title: "Identifiants envoyés", description: `Email envoyé à ${apprenant.email}` });
         queryClient.invalidateQueries({ queryKey: ['identifiants-sent'] });
@@ -7211,7 +7212,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
                     setResendingCredentials(true);
                     try {
                       const { data, error } = await supabase.functions.invoke("resend-credentials", {
-                        body: { apprenant_id: accountDialogApprenant.id, mode: "reset_link" },
+                        body: { apprenant_id: accountDialogApprenant.id, debloquer: true, mode: "reset_link" },
                       });
                       if (error) throw error;
                       if (!(data as any)?.emailSent) throw new Error((data as any)?.message || "Envoi email impossible");
@@ -7237,7 +7238,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
                     setResendingCredentials(true);
                     try {
                       const { data, error } = await supabase.functions.invoke("resend-credentials", {
-                        body: { apprenant_id: accountDialogApprenant.id, mode: "temp_password" },
+                        body: { apprenant_id: accountDialogApprenant.id, debloquer: true, mode: "temp_password" },
                       });
                       if (error) throw error;
                        const newPassword = String((data as any)?.password || "");
@@ -7284,7 +7285,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
                     setResendingCredentials(true);
                     try {
                       const { data, error } = await supabase.functions.invoke("resend-credentials", {
-                        body: { apprenant_id: accountDialogApprenant.id, mode: "reset_link" },
+                        body: { apprenant_id: accountDialogApprenant.id, debloquer: true, mode: "reset_link" },
                       });
                       if (error) throw error;
                       if (!(data as any)?.emailSent) throw new Error((data as any)?.message || "Envoi email impossible");
@@ -7310,7 +7311,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
                     setResendingCredentials(true);
                     try {
                       const { data, error } = await supabase.functions.invoke("resend-credentials", {
-                        body: { apprenant_id: accountDialogApprenant.id, mode: "temp_password" },
+                        body: { apprenant_id: accountDialogApprenant.id, debloquer: true, mode: "temp_password" },
                       });
                       if (error) throw error;
                        const newPassword = String((data as any)?.password || "");

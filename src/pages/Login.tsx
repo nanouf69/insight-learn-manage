@@ -4,6 +4,7 @@ import { Eye, EyeOff, Loader2, ArrowLeft, KeyRound } from 'lucide-react';
 import { estErreurStockagePlein } from "@/lib/diagnosticStockageLocal";
 import { reessayerConnexionStockagePlein } from "@/lib/recuperationConnexionStockagePlein";
 import { supabase } from '@/integrations/supabase/client';
+import { demanderLienMotDePasse, MESSAGE_LIEN_DEMANDE } from '@/lib/motDePasseOublie';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -153,11 +154,8 @@ export default function Login() {
     e.preventDefault();
     setLoading(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(forgotEmail.trim(), {
-        redirectTo: `${window.location.origin}/reset-password`,
-      });
-      if (error) throw error;
-      toast({ title: "📧 Email envoyé", description: "Vérifiez votre boîte mail pour réinitialiser votre mot de passe" });
+      await demanderLienMotDePasse(forgotEmail);
+      toast({ title: "📧 Demande envoyée", description: MESSAGE_LIEN_DEMANDE });
       setMode('login');
     } catch (error: unknown) {
       toast({ title: "Erreur", description: getErrorMessage(error, "Impossible d'envoyer l'email"), variant: "destructive" });

@@ -2,6 +2,7 @@ import { blocPrerequisMail } from '../_shared/prerequisMail.ts';
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { sendBrandedEmail } from "../_shared/send-branded-email.ts";
+import { reactiverSiDesactive, depsReactivation } from "../_shared/reactivationCompte.ts";
 import { redactForHistory, HISTORY_ACCESS_NOTE, generateSetPasswordLink, setPasswordBlock, generateEasyPassphrase, refusLienTropRecent } from "../_shared/credential-secrets.ts";
 import { MOTS_PHRASE_DE_PASSE } from "../_shared/passphrase-words.ts";
 import { changerEmail } from "../_shared/changementEmail.ts";
@@ -137,6 +138,20 @@ serve(async (req) => {
     }
     const targetEmail = sync.email;
     apprenant.email = sync.email;
+
+    // Compte désactivé à la main : l'envoi des accès par un administrateur le réactive (jamais un compte fermé après attestation).
+    const reactivation = await reactiverSiDesactive(depsReactivation(supabaseAdmin), {
+      apprenantId: apprenant_id, userId: apprenant.auth_user_id, acteur: claims.claims.sub,
+      archiveAt: apprenant.compte_cours_archive_at ?? null, archivePar: apprenant.compte_cours_archive_par ?? null,
+      emailsBloques: apprenant.emails_bloques === true, autorise: body.debloquer === true,
+    });
+    if (reactivation.etat === "refus") {
+      return new Response(
+        JSON.stringify({ error: reactivation.message, code: reactivation.code }),
+        { status: reactivation.http, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+    const compteDebloque = reactivation.etat === "debloque";
 
     let tempPassword: string | null = null;
     let resetLink: string | null = null;
@@ -301,13 +316,14 @@ serve(async (req) => {
         password: tempPassword || undefined,
         email: apprenant.email,
         emailSent,
-        message: emailSent
+        compte_debloque: compteDebloque,
+        message: (compteDebloque ? "Compte réactivé. " : "") + (emailSent
           ? mode === "temp_password"
             ? `Mot de passe temporaire envoyé à ${apprenant.email}`
             : `Lien sécurisé envoyé à ${apprenant.email}`
           : mode === "temp_password"
             ? `Mot de passe temporaire appliqué mais l'email n'a pas pu être envoyé`
-            : `L'email n'a pas pu être envoyé`,
+            : `L'email n'a pas pu être envoyé`),
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );

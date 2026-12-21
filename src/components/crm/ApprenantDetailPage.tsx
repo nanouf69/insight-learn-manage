@@ -660,7 +660,7 @@ export default function ApprenantDetailPage({ apprenantId, onBack }: ApprenantDe
                   setResendingCredentials(true);
                   try {
                     const { data, error } = await supabase.functions.invoke("resend-credentials", {
-                      body: { apprenant_id: apprenantId, mode: "reset_link" },
+                      body: { apprenant_id: apprenantId, debloquer: true, mode: "reset_link" },
                     });
                     if (error) throw error;
                     if (!(data as any)?.emailSent) throw new Error((data as any)?.message || "Envoi email impossible");
@@ -915,7 +915,7 @@ export default function ApprenantDetailPage({ apprenantId, onBack }: ApprenantDe
                       setResendingCredentials(true);
                       try {
                         const { data, error } = await supabase.functions.invoke("resend-credentials", {
-                          body: { apprenant_id: apprenantId, mode: "reset_link" },
+                          body: { apprenant_id: apprenantId, debloquer: true, mode: "reset_link" },
                         });
                         if (error) throw new Error(await readEdgeFunctionError(error));
                         if (!(data as any)?.emailSent) throw new Error((data as any)?.message || "Envoi email impossible");
@@ -939,7 +939,7 @@ export default function ApprenantDetailPage({ apprenantId, onBack }: ApprenantDe
                       setResendingCredentials(true);
                       try {
                         const { data, error } = await supabase.functions.invoke("resend-credentials", {
-                          body: { apprenant_id: apprenantId, mode: "temp_password" },
+                          body: { apprenant_id: apprenantId, debloquer: true, mode: "temp_password" },
                         });
                         if (error) throw new Error(await readEdgeFunctionError(error));
                         const newPassword = String((data as any)?.password || "");
@@ -1082,7 +1082,7 @@ export default function ApprenantDetailPage({ apprenantId, onBack }: ApprenantDe
                       setResendingCredentials(true);
                       try {
                         const { data, error } = await supabase.functions.invoke("resend-credentials", {
-                          body: { apprenant_id: apprenantId, mode: "reset_link" },
+                          body: { apprenant_id: apprenantId, debloquer: true, mode: "reset_link" },
                         });
                         if (error) throw error;
                         if (!(data as any)?.emailSent) throw new Error((data as any)?.message || "Envoi email impossible");
@@ -1107,7 +1107,7 @@ export default function ApprenantDetailPage({ apprenantId, onBack }: ApprenantDe
                       setResendingCredentials(true);
                       try {
                         const { data, error } = await supabase.functions.invoke("resend-credentials", {
-                          body: { apprenant_id: apprenantId, mode: "temp_password" },
+                          body: { apprenant_id: apprenantId, debloquer: true, mode: "temp_password" },
                         });
                         if (error) throw error;
                         const newPassword = String((data as any)?.password || "");
@@ -1157,7 +1157,7 @@ export default function ApprenantDetailPage({ apprenantId, onBack }: ApprenantDe
                       setResendingCredentials(true);
                       try {
                         const { data, error } = await supabase.functions.invoke("resend-credentials", {
-                          body: { apprenant_id: apprenantId, mode: "reset_link" },
+                          body: { apprenant_id: apprenantId, debloquer: true, mode: "reset_link" },
                         });
                         if (error) throw error;
                         if (!(data as any)?.emailSent) throw new Error((data as any)?.message || "Envoi email impossible");
@@ -1182,7 +1182,7 @@ export default function ApprenantDetailPage({ apprenantId, onBack }: ApprenantDe
                       setResendingCredentials(true);
                       try {
                         const { data, error } = await supabase.functions.invoke("resend-credentials", {
-                          body: { apprenant_id: apprenantId, mode: "temp_password" },
+                          body: { apprenant_id: apprenantId, debloquer: true, mode: "temp_password" },
                         });
                         if (error) throw error;
                         const newPassword = String((data as any)?.password || "");

@@ -12,7 +12,7 @@ describe("Modification du mot de passe sans ancien mot de passe", () => {
   });
 
   it("passe par un lien sécurisé envoyé par email, jamais par une connexion avec l'ancien", () => {
-    expect(login).toContain("resetPasswordForEmail");
+    expect(login).toContain("demanderLienMotDePasse");
     const blocChangement = login.slice(login.indexOf("handleChangePassword"), login.indexOf("handleForgotPassword"));
     expect(blocChangement).not.toContain("signInWithPassword");
   });

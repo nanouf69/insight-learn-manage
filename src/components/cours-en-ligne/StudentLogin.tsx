@@ -1,3 +1,4 @@
+import { demanderLienMotDePasse, MESSAGE_LIEN_DEMANDE } from "@/lib/motDePasseOublie";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -113,14 +114,8 @@ const StudentLogin = ({ onLogin }: StudentLoginProps) => {
     e.preventDefault();
     setLoading(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: `${window.location.origin}/reset-password`,
-      });
-      if (error) throw error;
-      toast({
-        title: "📧 Email envoyé",
-        description: "Cliquez sur le lien reçu pour choisir votre nouveau mot de passe",
-      });
+      await demanderLienMotDePasse(email);
+      toast({ title: "📧 Demande envoyée", description: MESSAGE_LIEN_DEMANDE });
       setMode("login");
     } catch (error: any) {
       toast({
@@ -137,14 +132,8 @@ const StudentLogin = ({ onLogin }: StudentLoginProps) => {
     e.preventDefault();
     setLoading(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(forgotEmail.trim(), {
-        redirectTo: `${window.location.origin}/reset-password`,
-      });
-      if (error) throw error;
-      toast({
-        title: "📧 Email envoyé",
-        description: "Vérifiez votre boîte mail pour réinitialiser votre mot de passe",
-      });
+      await demanderLienMotDePasse(forgotEmail);
+      toast({ title: "📧 Demande envoyée", description: MESSAGE_LIEN_DEMANDE });
       setMode("login");
     } catch (error: any) {
       toast({
