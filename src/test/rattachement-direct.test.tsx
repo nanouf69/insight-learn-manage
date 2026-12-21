@@ -156,11 +156,16 @@ describe("Rattachement direct — fenêtre « Charges classées par analogie »"
     expect(classer).not.toHaveBeenCalled();
   });
 
-  it("« Valider le rattachement » : un clic, un seul enregistrement même en double clic, ligne marquée et annulable, chiffres rafraîchis", async () => {
+  it("« Valider le rattachement » : un clic, un seul enregistrement même en double clic, ligne retirée de la liste, réaffichable et annulable, chiffres rafraîchis", async () => {
     const { ligne } = ouvrir();
     const bouton = within(ligne("LOGICIEL")).getByTestId("valider-rattachement");
     fireEvent.click(bouton); fireEvent.click(bouton);
-    await waitFor(() => expect(within(ligne("LOGICIEL")).getByTestId("rattachement-fait")).toBeInTheDocument());
+    const avant = screen.getAllByTestId("panneau-ligne").length;
+    await waitFor(() => expect(screen.getAllByTestId("panneau-ligne")).toHaveLength(avant - 1));
+    expect(screen.queryByTestId("rattachement-fait")).toBeNull();
+    expect(screen.getByTestId("panneau-classees").textContent).toMatch(/1 opération classée retirée de la liste/);
+    fireEvent.click(within(screen.getByTestId("panneau-classees")).getByRole("button", { name: /Les afficher/ }));
+    expect(screen.getAllByTestId("panneau-ligne")).toHaveLength(avant);
     expect(classer).toHaveBeenCalledTimes(1);
     expect(classer.mock.calls[0][0]).toMatchObject({ transactionId: "l4", lignes: [{ compte: "651", montant: "25.00" }], dateRattachement: null, regleCle: null });
     expect(within(ligne("LOGICIEL")).getByTestId("rattachement-fait").textContent).toMatch(/Classé en 651.*rattaché au 05\/04\/2026.*Justificatif toujours manquant.*HT et TVA non renseignés/);
@@ -217,7 +222,10 @@ describe("Rattachement direct — fenêtre « Charges classées par analogie »"
     fireEvent.click(within(recap).getByTestId("confirmer-selection"));
     await waitFor(() => expect(classer).toHaveBeenCalledTimes(2));
     expect(classer.mock.calls.map(c => c[0].transactionId).sort()).toEqual(["l4", "r4"]);
-    await waitFor(() => expect(screen.getAllByTestId("rattachement-fait")).toHaveLength(2));
+    await waitFor(() => expect(screen.getByTestId("panneau-classees").textContent).toMatch(/2 opérations classées retirées de la liste/));
+    expect(screen.queryByTestId("rattachement-fait")).toBeNull();
+    fireEvent.click(within(screen.getByTestId("panneau-classees")).getByRole("button", { name: /Les afficher/ }));
+    expect(screen.getAllByTestId("rattachement-fait")).toHaveLength(2);
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 });

@@ -87,7 +87,9 @@ export function useRattachements(mouvements: Mouvement[], actions: ActionsPannea
     else if (ko) toast.error(`${ko} rattachement(s) refusé(s) : le motif est affiché sur chaque ligne`);
     actions.onChange();
   };
-  return { propositions, etatDe, changer, valider, annuler, selection, setSelection, selectionnable, edition, setEdition, recap, setRecap, lot, validerLot, actif: propositions.size > 0, enLecture: !!actions?.enLecture };
+  /** Lignes déjà classées dans cette fenêtre : retirées de la liste au fur et à mesure, réaffichables pour annuler. */
+  const faits = useMemo(() => new Set(Object.keys(etats).filter(k => etats[k].fait)), [etats]);
+  return { faits, propositions, etatDe, changer, valider, annuler, selection, setSelection, selectionnable, edition, setEdition, recap, setRecap, lot, validerLot, actif: propositions.size > 0, enLecture: !!actions?.enLecture };
 }
 type Rattachements = ReturnType<typeof useRattachements>;
 

@@ -34,16 +34,18 @@ export default function PanneauEcritures({ ouverture, onFermer, actions }: { ouv
   const [tri, setTri] = useState<{ cle: Tri; sens: 1 | -1 }>({ cle: "date", sens: 1 });
   const [limite, setLimite] = useState(PAS);
   const [seulNonRegle, setSeulNonRegle] = useState(false);
-  useEffect(() => { setRecherche(""); setLimite(PAS); setSeulNonRegle(false); setTri({ cle: "date", sens: 1 }); }, [ouverture]);
+  const [voirClassees, setVoirClassees] = useState(false);
+  useEffect(() => { setRecherche(""); setLimite(PAS); setSeulNonRegle(false); setVoirClassees(false); setTri({ cle: "date", sens: 1 }); }, [ouverture]);
   const lignes = useMemo(() => {
     if (!ouverture) return [];
     const q = net(recherche).trim();
     const valeur = (m: Mouvement) => tri.cle === "date" ? m.ecriture.dateOperation : tri.cle === "rattachement" ? m.ecriture.dateRattachement : tri.cle === "reglement" ? (m.ecriture.reglement?.dates[0] ?? (NON_REGLE(m) ? "9999" : "0000")) : tri.cle === "tiers" ? net(m.ecriture.tiers) : tri.cle === "compte" ? m.compte : m.retenu;
     return ouverture.chiffre.mouvements
+      .filter(m => voirClassees || !r.faits.has(m.ecriture.id))
       .filter(m => !seulNonRegle || NON_REGLE(m))
       .filter(m => !q || net(`${m.ecriture.tiers} ${m.ecriture.libelle} ${m.ecriture.piece} ${m.compte} ${m.ecriture.justification} ${jourFr(m.ecriture.dateOperation)} ${m.ecriture.reglement?.texte ?? ""}`).includes(q))
       .sort((a, b) => { const x = valeur(a), y = valeur(b); return (x < y ? -1 : x > y ? 1 : 0) * tri.sens || a.ecriture.id.localeCompare(b.ecriture.id); });
-  }, [ouverture, recherche, tri, seulNonRegle]);
+  }, [ouverture, recherche, tri, seulNonRegle, voirClassees, r.faits]);
   if (!ouverture) return null;
   const total = lignes.reduce((t, m) => t + m.retenu, 0);
   const filtre = lignes.length !== ouverture.chiffre.mouvements.length;
@@ -91,6 +93,12 @@ export default function PanneauEcritures({ ouverture, onFermer, actions }: { ouv
                 {filtre ? `${lignes.length} écriture(s) filtrée(s) — sous-total ` : `${lignes.length} écriture(s) — total `}<strong className="tabular-nums">{euros(total)}</strong>
               </span>
             </div>
+            {r.faits.size > 0 && (
+              <div className="flex flex-wrap items-center gap-2 rounded-md border border-emerald-600/40 bg-emerald-50 px-2 py-1 text-sm text-emerald-900" data-testid="panneau-classees">
+                <span><strong>{r.faits.size}</strong> opération{r.faits.size > 1 ? "s" : ""} classée{r.faits.size > 1 ? "s" : ""} {voirClassees ? "affichée" : "retirée"}{r.faits.size > 1 ? "s" : ""} {voirClassees ? "dans" : "de"} la liste.</span>
+                <Button variant="outline" size="sm" className="h-7" onClick={() => setVoirClassees(v => !v)}>{voirClassees ? "Les masquer" : "Les afficher (pour annuler)"}</Button>
+              </div>
+            )}
             {r.actif && <BarreRattachement r={r} visibles={lignes.map(m => m.ecriture.id)} />}
             <div className="min-h-0 flex-1 overflow-auto rounded-md border">
               <Table>
