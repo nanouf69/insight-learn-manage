@@ -5,7 +5,7 @@
  */
 import type { Ecriture, FactureFournisseurEtat, SourcesEtats } from "./journal";
 import { centimes, sansAccents } from "./sourcesCommunes";
-import { ATTENTE_ENCAISSEMENTS, ATTENTE_SORTIES, COMPTE_PAR_CATEGORIE, comptesProposes, libelleCompte } from "./planComptable";
+import { ATTENTE_ENCAISSEMENTS, ATTENTE_SORTIES, COMPTE_PAR_CATEGORIE, compteDeCategorie, comptesProposes, libelleCompte } from "./planComptable";
 
 export interface FactureCompatible { id: string; fournisseur: string; numero: string; date: string | null; montant: number }
 export interface PropositionRattachement {
@@ -79,8 +79,8 @@ export function propositionRattachement(e: Ecriture, sources: SourcesEtats, ecri
 
 export const choixParDefaut = (p: PropositionRattachement): ChoixRattachement => ({ compte: p.compte, categorie: p.categorie, date: p.datePaiement, factureId: null });
 /** Choisir une catégorie préremplit son compte ; choisir un compte à la main retire la catégorie si elle ne lui correspond plus. */
-export const avecCategorie = (c: ChoixRattachement, categorie: string): ChoixRattachement => ({ ...c, categorie, compte: COMPTE_PAR_CATEGORIE[categorie]?.compte ?? c.compte, factureId: null });
-export const avecCompte = (c: ChoixRattachement, compte: string): ChoixRattachement => ({ ...c, compte, categorie: c.categorie && COMPTE_PAR_CATEGORIE[c.categorie]?.compte === compte ? c.categorie : null, factureId: null });
+export const avecCategorie = (c: ChoixRattachement, categorie: string): ChoixRattachement => ({ ...c, categorie, compte: compteDeCategorie(categorie)?.compte ?? c.compte, factureId: null });
+export const avecCompte = (c: ChoixRattachement, compte: string): ChoixRattachement => ({ ...c, compte, categorie: c.categorie && compteDeCategorie(c.categorie)?.compte === compte ? c.categorie : null, factureId: null });
 /** Confirmer la facture fournisseur : le paiement solde la dette (401), la charge reste comptée une seule fois, par la facture. */
 export const avecFacture = (c: ChoixRattachement, f: FactureCompatible): ChoixRattachement => ({ ...c, compte: "401", categorie: null, factureId: f.id });
 

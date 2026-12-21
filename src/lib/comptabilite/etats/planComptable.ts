@@ -67,6 +67,16 @@ export const COMPTE_PAR_CATEGORIE: Record<string, { compte: string; reserve?: st
   compte_courant_associe: { compte: "455" },
   dons: { compte: "6238", reserve: "don versé : bénéficiaire, reçu fiscal et caractère déductible non vérifiés ; aucune réduction d'impôt ni TVA retenue d'office" },
 };
+/**
+ * Catégories proposées seulement au classement manuel (colonne Actions) : jamais lues par le journal, donc aucune opération
+ * déjà catégorisée n'est reclassée d'office. « Paiement CPF » solde la créance client (411) : le produit est compté par la facture.
+ */
+export const CLASSEMENT_MANUEL: Record<string, { compte: string; libelle: string; reserve: string }> = {
+  cpf: { compte: "411", libelle: "🎓 Paiement CPF", reserve: "paiement CPF : règle la créance de la facture (411), jamais compté une seconde fois en produit ; facture concernée non vérifiée ici" },
+};
+/** Compte d'une catégorie pour le classement manuel : catégories validées du rapprochement, puis catégories manuelles. */
+export const compteDeCategorie = (categorie: string | null | undefined): { compte: string; reserve?: string } | undefined =>
+  categorie ? COMPTE_PAR_CATEGORIE[categorie] ?? CLASSEMENT_MANUEL[categorie] : undefined;
 export const SEUIL_IMMOBILISATION_CENTIMES = 50_000;
 /**
  * Comptes cités par une proposition de classement, dans l'ordre : « « catégorie » (n décisions…) » donne le compte de la catégorie,

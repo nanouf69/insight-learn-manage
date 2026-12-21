@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import type { Ecriture, SourcesEtats } from "@/lib/comptabilite/etats/journal";
 import type { Mouvement } from "@/lib/comptabilite/etats/etats";
 import { annulerClassement, classerOperation } from "@/lib/comptabilite/etats/lecture";
-import { COMPTES, COMPTES_CLASSEMENT, COMPTE_PAR_CATEGORIE, libelleCompte } from "@/lib/comptabilite/etats/planComptable";
+import { CLASSEMENT_MANUEL, COMPTES, COMPTES_CLASSEMENT, compteDeCategorie, libelleCompte } from "@/lib/comptabilite/etats/planComptable";
 import { CATEGORIES, getCat } from "@/lib/comptabilite/categoriesRapprochement";
 import {
   avecCategorie, avecCompte, avecFacture, choixParDefaut, demandeClassement, erreurChoix, propositionRattachement,
@@ -20,7 +20,8 @@ import {
 const euros = (c: number) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(c / 100);
 const jourFr = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 const aujourdhui = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-const CATEGORIES_CLASSANTES = CATEGORIES.filter(c => COMPTE_PAR_CATEGORIE[c.value]);
+const libelleCategorie = (v: string) => CLASSEMENT_MANUEL[v]?.libelle ?? getCat(v).label;
+const CATEGORIES_CLASSANTES = CATEGORIES.filter(c => compteDeCategorie(c.value)).map(c => ({ ...c, label: CLASSEMENT_MANUEL[c.value]?.libelle ?? c.label }));
 
 export interface ActionsPanneau { sources: SourcesEtats; ecritures: Ecriture[]; enLecture?: boolean; onChange: () => void }
 interface Etat { choix: ChoixRattachement; operationId: string; modifie: boolean; envoi: boolean; fait: { classementId: string; texte: string } | null; erreur: string | null; tranche: boolean }
@@ -110,7 +111,7 @@ export function CelluleRattachement({ id, r }: { id: string; r: Rattachements })
           aria-label={`Sélectionner l'opération du ${jourFr(p.datePaiement)} de ${euros(p.montant)}`} />
         <span>
           <span className={`block font-semibold ${c.compte ? "" : "text-destructive"}`} data-testid="rattachement-compte">{c.compte ? `${c.compte} — ${libelleCompte(c.compte)}` : "Compte à choisir ci-dessous"}</span>
-          <span className="block" data-testid="rattachement-categorie">{c.factureId ? "Règlement d'une facture fournisseur" : c.categorie ? `Catégorie : ${getCat(c.categorie).label}` : "Sans catégorie"}{!e.modifie && p.origine === "analogie" && ` (${p.decisions} décisions identiques)`}</span>
+          <span className="block" data-testid="rattachement-categorie">{c.factureId ? "Règlement d'une facture fournisseur" : c.categorie ? `Catégorie : ${libelleCategorie(c.categorie)}` : "Sans catégorie"}{!e.modifie && p.origine === "analogie" && ` (${p.decisions} décisions identiques)`}</span>
           {p.origine === "attente" && <span className="block text-amber-800" data-testid="rattachement-indication">{p.indication ? `Proposition : ${p.indication}` : "Aucune proposition : opération non classée."}</span>}
           <span className="block" data-testid="rattachement-date">Rattaché au <strong>{jourFr(c.date)}</strong>{c.date === p.datePaiement ? " (date du paiement)" : ` (payé le ${jourFr(p.datePaiement)})`}</span>
         </span>
@@ -146,8 +147,9 @@ export function CelluleRattachement({ id, r }: { id: string; r: Rattachements })
         <div className="space-y-1 rounded border p-1.5" data-testid="rattachement-edition">
           <Select value={c.categorie ?? ""} onValueChange={v => r.changer(id, avecCategorie(c, v))}>
             <SelectTrigger className="h-8 text-xs" aria-label="Catégorie"><SelectValue placeholder="Catégorie (facultative)" /></SelectTrigger>
-            <SelectContent className="max-h-72">{CATEGORIES_CLASSANTES.map(k => <SelectItem key={k.value} value={k.value}>{k.label} → {COMPTE_PAR_CATEGORIE[k.value].compte}</SelectItem>)}</SelectContent>
+            <SelectContent className="max-h-72">{CATEGORIES_CLASSANTES.map(k => <SelectItem key={k.value} value={k.value}>{k.label} → {compteDeCategorie(k.value)!.compte}</SelectItem>)}</SelectContent>
           </Select>
+          {c.categorie && CLASSEMENT_MANUEL[c.categorie] && <p className="text-[11px] text-amber-700" data-testid="rattachement-reserve-manuelle">{CLASSEMENT_MANUEL[c.categorie].reserve}</p>}
           <Select value={c.compte} onValueChange={v => r.changer(id, avecCompte(c, v))}>
             <SelectTrigger className="h-8 text-xs" aria-label="Compte du plan comptable"><SelectValue placeholder="Compte" /></SelectTrigger>
             <SelectContent className="max-h-72">{COMPTES_CLASSEMENT.map(k => <SelectItem key={k} value={k}>{k} — {COMPTES[k]}</SelectItem>)}</SelectContent>
@@ -189,7 +191,7 @@ export function BarreRattachement({ r, visibles }: { r: Rattachements; visibles:
               <thead className="sticky top-0 bg-background text-left"><tr><th className="p-1.5">Payé le</th><th className="p-1.5">Libellé</th><th className="p-1.5 text-right">Montant</th><th className="p-1.5">Compte</th><th className="p-1.5">Catégorie</th><th className="p-1.5">Rattaché au</th></tr></thead>
               <tbody>{[...r.selection].map(id => { const p = r.propositions.get(id)!, c = r.etatDe(id).choix; return (
                 <tr key={id} className="border-t align-top" data-testid="recap-ligne"><td className="whitespace-nowrap p-1.5">{jourFr(p.datePaiement)}</td><td className="p-1.5">{p.libelle}</td><td className="whitespace-nowrap p-1.5 text-right tabular-nums">{euros(p.montant)}</td>
-                  <td className="p-1.5">{c.compte} — {libelleCompte(c.compte)}</td><td className="p-1.5">{c.factureId ? "Facture fournisseur" : c.categorie ? getCat(c.categorie).label : "—"}</td><td className="whitespace-nowrap p-1.5">{jourFr(c.date)}</td></tr>
+                  <td className="p-1.5">{c.compte} — {libelleCompte(c.compte)}</td><td className="p-1.5">{c.factureId ? "Facture fournisseur" : c.categorie ? libelleCategorie(c.categorie) : "—"}</td><td className="whitespace-nowrap p-1.5">{jourFr(c.date)}</td></tr>
               ); })}</tbody>
             </table>
           </div>
