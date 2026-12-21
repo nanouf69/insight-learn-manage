@@ -41,7 +41,7 @@ describe("Identité d'expéditeur FTRANSPORT", () => {
     const accessBlock = source.slice(source.indexOf("const accessBlock"), source.indexOf("const emailBody"));
     const [blocTemp, blocLien] = accessBlock.split(/\n\s*:\s*/);
     // Corps du générateur de lien et du bloc « lien » dans le fichier partagé
-    const genLink = shared.slice(shared.indexOf("export async function generateSetPasswordLink"), shared.indexOf("export function redactForHistory"));
+    const genLink = shared.slice(shared.indexOf("async function lienAuth"), shared.indexOf("export function redactForHistory"));
     const sharedBloc = shared.slice(shared.indexOf("export function setPasswordBlock"));
 
     it("lien sécurisé : contient le lien personnel et aucun mot de passe", () => {

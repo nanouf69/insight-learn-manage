@@ -121,3 +121,6 @@ verify_jwt = false
 
 [functions.recevoir-document-site-public]
 verify_jwt = false
+
+[functions.lien-mot-de-passe]
+verify_jwt = false

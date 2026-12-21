@@ -158,7 +158,7 @@ serve(async (req) => {
       tempPassword = generated;
     } else {
       // Lien sécurisé : l'élève définit lui-même son mot de passe.
-      // Un nouveau lien annule le précédent : pas de second envoi juste après le premier (double clic, deux boutons).
+      // Pas de second mail juste après le premier (double clic, deux boutons).
       const { data: compte } = await supabaseAdmin.auth.admin.getUserById(apprenant.auth_user_id);
       const refus = refusLienTropRecent(compte?.user?.recovery_sent_at);
       if (refus) {

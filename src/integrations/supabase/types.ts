@@ -7681,6 +7681,37 @@ export type Database = {
           },
         ]
       }
+      liens_mot_de_passe: {
+        Row: {
+          cree_le: string
+          email: string
+          expire_le: string
+          id: string
+          jeton_hash: string
+          user_id: string
+          utilise_le: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          cree_le?: string
+          email: string
+          expire_le: string
+          id?: string
+          jeton_hash: string
+          user_id: string
+          utilise_le?: string | null
+        }
+        Update: {
+          cree_le?: string
+          email?: string
+          expire_le?: string
+          id?: string
+          jeton_hash?: string
+          user_id?: string
+          utilise_le?: string | null
+        }
+        Relationships: []
+      }
       live_participants: {
         Row: {
           apprenant_id: string | null

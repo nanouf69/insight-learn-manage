@@ -37,13 +37,9 @@ export function generateEasyPassphrase(words: readonly string[]): string {
   return parts.join("-");
 }
 
-/**
- * Durée unique du lien « Définir mon mot de passe ».
- * Source unique : sert au texte de l'e-mail. L'expiration réelle est appliquée
- * par le serveur d'authentification ; la page /reset-password affiche
- * « Lien expiré ou déjà utilisé » si le lien est refusé.
- */
-export const DUREE_LIEN_MOT_DE_PASSE_MINUTES = 60;
+import { DUREE_LIEN_MOT_DE_PASSE_MINUTES, PAGE_MOT_DE_PASSE, creerLien, depotLiens } from "./lienMotDePasse.ts";
+/** Durée unique du lien « Définir mon mot de passe » (48 h, appliquée par lienMotDePasse.ts) : sert aussi au texte du mail. */
+export { DUREE_LIEN_MOT_DE_PASSE_MINUTES };
 
 /** Texte lisible calculé depuis la durée unique (jamais écrit à la main). */
 export function dureeLienLisible(minutes: number = DUREE_LIEN_MOT_DE_PASSE_MINUTES): string {
@@ -54,7 +50,7 @@ export function dureeLienLisible(minutes: number = DUREE_LIEN_MOT_DE_PASSE_MINUT
   return `${minutes} minute${minutes > 1 ? "s" : ""}`;
 }
 
-/** Délai pendant lequel un second lien n'est pas émis : un nouveau lien annule le précédent, que l'élève vient de recevoir. */
+/** Délai pendant lequel un second mail de lien n'est pas émis (double clic, deux boutons) : évite les mails en double. */
 export const DELAI_ENTRE_LIENS_SECONDES = 120;
 
 /**
@@ -67,22 +63,43 @@ export function refusLienTropRecent(dernierEnvoi: string | null | undefined, mai
   const ecart = (maintenant.getTime() - t) / 1000;
   if (ecart < 0 || ecart >= DELAI_ENTRE_LIENS_SECONDES) return null;
   const heure = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }).format(new Date(t));
-  return `Un lien vient déjà d'être envoyé à ${heure}. Un nouvel envoi l'annulerait : il n'est pas renvoyé. Réessayez dans ${Math.ceil(DELAI_ENTRE_LIENS_SECONDES - ecart)} secondes si l'élève ne l'a pas reçu.`;
+  return `Un lien vient déjà d'être envoyé à ${heure}. Il n'est pas renvoyé en double. Réessayez dans ${Math.ceil(DELAI_ENTRE_LIENS_SECONDES - ecart)} secondes si l'élève ne l'a pas reçu.`;
 }
 
-/** Lien sécurisé (usage unique, durée limitée) pour définir son mot de passe. */
+/** Lien d'authentification réel (courte durée), fabriqué seulement au moment du clic ou pour vérifier le compte. */
+async function lienAuth(supabaseAdmin: any, email: string) {
+  const { data, error } = await supabaseAdmin.auth.admin.generateLink({
+    type: "recovery",
+    email,
+    options: { redirectTo: PAGE_MOT_DE_PASSE },
+  });
+  if (error || !data?.user?.id || !data?.properties?.action_link) {
+    throw new Error(error?.message || "Impossible de générer le lien sécurisé");
+  }
+  return { userId: data.user.id as string, lien: data.properties.action_link as string };
+}
+
+/** Au clic sur le lien du mail : adresse du compte relue, puis lien d'authentification frais. */
+export async function fabriquerLienAuth(supabaseAdmin: any, userId: string): Promise<string> {
+  const { data, error } = await supabaseAdmin.auth.admin.getUserById(userId);
+  const email = data?.user?.email;
+  if (error || !email) throw new Error("Compte introuvable");
+  return (await lienAuth(supabaseAdmin, email)).lien;
+}
+
+/**
+ * Lien sécurisé (usage unique, 48 h) pour définir son mot de passe.
+ * Le compte est vérifié auprès du serveur d'authentification ; le mail porte un jeton de l'application,
+ * jamais le lien d'authentification lui-même (limité à 24 h au plus). Aucun repli vers un lien plus court.
+ */
 export async function generateSetPasswordLink(
   supabaseAdmin: any,
   email: string,
 ): Promise<string> {
-  const { data, error } = await supabaseAdmin.auth.admin.generateLink({
-    type: "recovery",
-    email,
-    options: { redirectTo: `https://insight-learn-manage.lovable.app/reset-password` },
-  });
-  const link = data?.properties?.action_link;
-  if (error || !link) throw new Error(error?.message || "Impossible de générer le lien sécurisé");
-  return link;
+  const { userId } = await lienAuth(supabaseAdmin, email);
+  const base = (globalThis as any).Deno?.env?.get("SUPABASE_URL");
+  if (!base) throw new Error("Impossible de générer le lien sécurisé");
+  return await creerLien(depotLiens(supabaseAdmin), base, userId, email);
 }
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -101,6 +118,7 @@ export function redactForHistory(html: string, secrets: Array<string | null | un
   }
   // Filet de sécurité : tout lien de vérification / jeton résiduel.
   out = out.replace(/https?:\/\/[^\s"'<>]*\/auth\/v1\/verify[^\s"'<>]*/gi, SECRET_MASK);
+  out = out.replace(/https?:\/\/[^\s"'<>]*\/functions\/v1\/lien-mot-de-passe[^\s"'<>]*/gi, SECRET_MASK);
   out = out.replace(/([?&#](?:token|token_hash|access_token|refresh_token)=)[^\s"'<>&]+/gi, `$1${SECRET_MASK}`);
   return `<p><em>${HISTORY_ACCESS_NOTE}</em></p>` + out;
 }
@@ -116,7 +134,7 @@ export function setPasswordBlock(email: string, link: string): string {
       <div style="text-align: center; margin: 20px 0;">
         <a href="${link}" style="background-color: #10b981; color: #ffffff; text-decoration: none; padding: 14px 30px; border-radius: 8px; font-size: 16px; font-weight: bold; display: inline-block;">🔑 Définir mon mot de passe</a>
       </div>
-      <p style="color: #6b7280; font-size: 13px;">Vous avez reçu plusieurs e-mails comme celui-ci ? Seul le bouton du <strong>dernier e-mail reçu</strong> fonctionne : les précédents sont annulés.</p>
+      <p style="color: #6b7280; font-size: 13px;">Vous avez reçu plusieurs e-mails comme celui-ci ? Utilisez le bouton du <strong>dernier e-mail reçu</strong>.</p>
       <p style="color: #6b7280; font-size: 13px;">Lien expiré ? Sur la page de connexion, cliquez sur « Mot de passe oublié » pour en recevoir un nouveau.</p>
     </div>`;
 }

@@ -97,7 +97,7 @@ describe("Lien de mot de passe : un second envoi rapproché n'annule pas le lien
     expect(refusLienTropRecent(null, maintenant)).toBeNull();
     expect(refusLienTropRecent("pas une date", maintenant)).toBeNull();
   });
-  it("le mail prévient que seul le dernier e-mail reçu fonctionne", () => {
+  it("le mail indique d'utiliser le dernier e-mail reçu", () => {
     expect(setPasswordBlock("a@exemple.fr", "https://exemple.invalid/lien")).toContain("dernier e-mail reçu");
   });
 });

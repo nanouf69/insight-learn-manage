@@ -110,7 +110,7 @@ export default function ResetPassword() {
             <CardTitle className="text-2xl">Lien expiré ou déjà utilisé</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <p className="text-muted-foreground">Ce lien n'est plus valable. Si vous avez reçu plusieurs e-mails, seul le bouton du dernier e-mail reçu fonctionne. Sinon, allez sur la page de connexion et cliquez sur « Mot de passe oublié » pour en recevoir un nouveau.</p>
+            <p className="text-muted-foreground">Ce lien n'est plus valable. Si vous avez reçu plusieurs e-mails, utilisez le bouton du dernier e-mail reçu. Sinon, allez sur la page de connexion et cliquez sur « Mot de passe oublié » pour en recevoir un nouveau.</p>
             <Button className="w-full" onClick={() => navigate("/cours")}>
               Aller à la page de connexion
             </Button>
