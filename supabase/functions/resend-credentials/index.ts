@@ -2,7 +2,7 @@ import { blocPrerequisMail } from '../_shared/prerequisMail.ts';
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { sendBrandedEmail } from "../_shared/send-branded-email.ts";
-import { redactForHistory, HISTORY_ACCESS_NOTE, generateSetPasswordLink, setPasswordBlock, generateEasyPassphrase } from "../_shared/credential-secrets.ts";
+import { redactForHistory, HISTORY_ACCESS_NOTE, generateSetPasswordLink, setPasswordBlock, generateEasyPassphrase, refusLienTropRecent } from "../_shared/credential-secrets.ts";
 import { MOTS_PHRASE_DE_PASSE } from "../_shared/passphrase-words.ts";
 import { changerEmail } from "../_shared/changementEmail.ts";
 import { depsChangementEmail } from "../_shared/changementEmailDeps.ts";
@@ -158,6 +158,15 @@ serve(async (req) => {
       tempPassword = generated;
     } else {
       // Lien sécurisé : l'élève définit lui-même son mot de passe.
+      // Un nouveau lien annule le précédent : pas de second envoi juste après le premier (double clic, deux boutons).
+      const { data: compte } = await supabaseAdmin.auth.admin.getUserById(apprenant.auth_user_id);
+      const refus = refusLienTropRecent(compte?.user?.recovery_sent_at);
+      if (refus) {
+        return new Response(
+          JSON.stringify({ error: refus, code: "lien_deja_envoye" }),
+          { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
       try {
         resetLink = await generateSetPasswordLink(supabaseAdmin, targetEmail);
       } catch (linkErr: any) {

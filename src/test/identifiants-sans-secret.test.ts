@@ -85,3 +85,19 @@ describe("Les 3 services d'accès", () => {
     expect(F("auto-send-credentials")).not.toMatch(/updateUserById\([^)]*password/);
   });
 });
+
+import { refusLienTropRecent, DELAI_ENTRE_LIENS_SECONDES } from "../../supabase/functions/_shared/credential-secrets";
+describe("Lien de mot de passe : un second envoi rapproché n'annule pas le lien déjà envoyé", () => {
+  const maintenant = new Date("2026-12-21T17:28:31Z");
+  it("refuse un envoi 3 secondes après le précédent, avec l'heure de Paris", () => {
+    expect(refusLienTropRecent("2026-12-21T17:28:28Z", maintenant)).toMatch(/déjà d'être envoyé à 18:28.*117 secondes/);
+  });
+  it("permet l'envoi après le délai, sans date connue ou avec une date illisible", () => {
+    expect(refusLienTropRecent(new Date(maintenant.getTime() - DELAI_ENTRE_LIENS_SECONDES * 1000).toISOString(), maintenant)).toBeNull();
+    expect(refusLienTropRecent(null, maintenant)).toBeNull();
+    expect(refusLienTropRecent("pas une date", maintenant)).toBeNull();
+  });
+  it("le mail prévient que seul le dernier e-mail reçu fonctionne", () => {
+    expect(setPasswordBlock("a@exemple.fr", "https://exemple.invalid/lien")).toContain("dernier e-mail reçu");
+  });
+});

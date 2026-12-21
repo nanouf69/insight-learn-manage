@@ -54,6 +54,22 @@ export function dureeLienLisible(minutes: number = DUREE_LIEN_MOT_DE_PASSE_MINUT
   return `${minutes} minute${minutes > 1 ? "s" : ""}`;
 }
 
+/** Délai pendant lequel un second lien n'est pas émis : un nouveau lien annule le précédent, que l'élève vient de recevoir. */
+export const DELAI_ENTRE_LIENS_SECONDES = 120;
+
+/**
+ * Message de refus si un lien a été envoyé il y a moins de DELAI_ENTRE_LIENS_SECONDES (double clic, deux envois rapprochés) ;
+ * null si l'envoi est permis. Date inconnue ou illisible = envoi permis.
+ */
+export function refusLienTropRecent(dernierEnvoi: string | null | undefined, maintenant: Date = new Date()): string | null {
+  const t = dernierEnvoi ? Date.parse(dernierEnvoi) : NaN;
+  if (!Number.isFinite(t)) return null;
+  const ecart = (maintenant.getTime() - t) / 1000;
+  if (ecart < 0 || ecart >= DELAI_ENTRE_LIENS_SECONDES) return null;
+  const heure = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }).format(new Date(t));
+  return `Un lien vient déjà d'être envoyé à ${heure}. Un nouvel envoi l'annulerait : il n'est pas renvoyé. Réessayez dans ${Math.ceil(DELAI_ENTRE_LIENS_SECONDES - ecart)} secondes si l'élève ne l'a pas reçu.`;
+}
+
 /** Lien sécurisé (usage unique, durée limitée) pour définir son mot de passe. */
 export async function generateSetPasswordLink(
   supabaseAdmin: any,
@@ -100,6 +116,7 @@ export function setPasswordBlock(email: string, link: string): string {
       <div style="text-align: center; margin: 20px 0;">
         <a href="${link}" style="background-color: #10b981; color: #ffffff; text-decoration: none; padding: 14px 30px; border-radius: 8px; font-size: 16px; font-weight: bold; display: inline-block;">🔑 Définir mon mot de passe</a>
       </div>
+      <p style="color: #6b7280; font-size: 13px;">Vous avez reçu plusieurs e-mails comme celui-ci ? Seul le bouton du <strong>dernier e-mail reçu</strong> fonctionne : les précédents sont annulés.</p>
       <p style="color: #6b7280; font-size: 13px;">Lien expiré ? Sur la page de connexion, cliquez sur « Mot de passe oublié » pour en recevoir un nouveau.</p>
     </div>`;
 }
