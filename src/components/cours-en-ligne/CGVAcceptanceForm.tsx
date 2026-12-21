@@ -64,7 +64,7 @@ Frais d'annulation (paiement personnel) :
     titre: "Obligations et force majeure",
     contenu: `FTRANSPORT est tenue à une obligation de moyen et non de résultat. En cas d'échec à l'examen théorique, le stagiaire devra s'acquitter des frais d'examen définis par la CMA. Aucun retour en classe ne sera possible, sauf décision du gérant.
 
-En cas d'échec à l'examen pratique : frais d'examen CMA + location du véhicule (environ 200 € TTC).
+En cas d'échec à l'examen pratique : frais d'examen CMA + location du véhicule (environ 220 € TTC).
 
 FTRANSPORT ne pourra être tenue responsable en cas d'inexécution résultant d'un événement fortuit ou de force majeure (maladie, grèves, désastres naturels, etc.).
 

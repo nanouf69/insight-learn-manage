@@ -509,7 +509,7 @@ serve(async (req) => {
                   <h3 style="color: #991b1b; margin-top: 0;">💰 Frais d'examen en cas d'échec (à votre charge) :</h3>
                   <p>Examen complet CMA TAXI/VTC : 241 € en 2026 ; 246 € à partir du 1er janvier 2027. Les tarifs de repassage et de mobilité professionnelle sont distincts.</p>
                   <p style="margin: 5px 0;">• <strong>Examen théorique :</strong> environ 240 €</p>
-                  <p style="margin: 5px 0;">• <strong>Examen pratique :</strong> environ 200 €</p>
+                  <p style="margin: 5px 0;">• <strong>Examen pratique :</strong> environ 220 €</p>
                 </div>
 
                 ${blocPrerequisMail(fullApprenant as any)}

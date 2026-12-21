@@ -1435,7 +1435,7 @@ ${FRAIS_EXAMEN_CMA_INFORMATION}`,
 
 💰 Frais d'examen en cas d'échec (à votre charge) :
 • Examen théorique : environ 240€
-• Examen pratique : environ 200€
+• Examen pratique : environ 220€
 
 📋 Les examens sont organisés par la Chambre des Métiers et de l'Artisanat. Vérifiez bien votre inscription.
 
@@ -1498,7 +1498,7 @@ L'épreuve pratique comprend une phase de conduite en circulation d'une durée m
 📌 Note minimale requise : 12/20
 
 💰 En cas d'échec à l'examen pratique :
-• Frais d'examen CMA à la charge de l'élève : environ 200€
+• Frais d'examen CMA à la charge de l'élève : environ 220€
 • Frais de location de voiture à la charge de l'élève : environ 80€`,
       actif: true,
     },
@@ -1744,7 +1744,7 @@ const INTRODUCTION_ELEARNING_DATA: ModuleData = {
     { id: 101, titre: "Questionnaire Projet Professionnel", description: "Évaluation de votre motivation et de votre projet professionnel.", actif: true, checklistType: "projet-professionnel" },
     { id: 102, titre: "Conditions Générales de Vente", description: "Veuillez lire et accepter les CGV avant de continuer.", actif: true, checklistType: "cgv" },
     { id: 1, titre: "Bienvenue sur la plateforme", description: `Cette plateforme est dédiée aux futurs chauffeurs VTC et TAXIS. Vous devez réussir deux épreuves :\n• L'épreuve d'admissibilité (théorie avec 7 matières) — minimum 10/20\n• L'épreuve d'admission (pratique) — minimum 12/20\nLe tout sans note éliminatoire.\n\n${FRAIS_EXAMEN_CMA_INFORMATION}`, actif: true },
-    { id: 2, titre: "Informations importantes", description: "💰 Frais d'examen en cas d'échec (à votre charge) :\n• Examen théorique : environ 240€\n• Examen pratique : environ 200€\n\n📋 Les examens sont organisés par la CMA.\n📞 Contactez-nous le jour des résultats de l'examen théorique.", actif: true },
+    { id: 2, titre: "Informations importantes", description: "💰 Frais d'examen en cas d'échec (à votre charge) :\n• Examen théorique : environ 240€\n• Examen pratique : environ 220€\n\n📋 Les examens sont organisés par la CMA.\n📞 Contactez-nous le jour des résultats de l'examen théorique.", actif: true },
     { id: 3, titre: "Contenu de l'examen — Épreuves communes", description: `L'examen se compose d'épreuves théoriques d'admissibilité (QCM + QRC) et d'une épreuve pratique d'admission.
 
 📝 ÉPREUVES COMMUNES TAXI & VTC :
@@ -1788,7 +1788,7 @@ L'épreuve pratique comprend une phase de conduite en circulation d'une durée m
 📌 Note minimale requise : 12/20
 
 💰 En cas d'échec à l'examen pratique :
-• Frais d'examen CMA à la charge de l'élève : environ 200€
+• Frais d'examen CMA à la charge de l'élève : environ 220€
 • Frais de location de voiture à la charge de l'élève : environ 80€`, actif: true },
     { id: 7, titre: "Programme — Épreuves théoriques", description: `📋 PROGRAMME DE FORMATION
 
@@ -1842,7 +1842,7 @@ const INTRODUCTION_TA_PRESENTIEL_DATA: ModuleData = {
     { id: 0, titre: "Test de compétences avant formation", description: "Répondez aux questions.", actif: true, checklistType: "competences" },
     { id: 100, titre: "Analyse du besoin – Fiche client", description: "Complétez cette fiche.", actif: true, checklistType: "analyse-besoin" },
     { id: 101, titre: "Questionnaire Projet Professionnel", description: "Évaluation de votre motivation et de votre projet professionnel.", actif: true, checklistType: "projet-professionnel" },
-    { id: 1, titre: "Bienvenue — Passerelle TA", description: `Cette formation passerelle vous permet d'obtenir votre carte TAXI en complétant vos compétences VTC.\n\nVous devez réussir l'examen théorique sur 2 matières spécifiques TAXI, puis l'épreuve pratique.\n\n${FRAIS_EXAMEN_CMA_PASSERELLE_INFORMATION}\n\n💰 Frais d'examen en cas d'échec :\n• Examen théorique : environ 240€\n• Examen pratique : environ 200€`, actif: true },
+    { id: 1, titre: "Bienvenue — Passerelle TA", description: `Cette formation passerelle vous permet d'obtenir votre carte TAXI en complétant vos compétences VTC.\n\nVous devez réussir l'examen théorique sur 2 matières spécifiques TAXI, puis l'épreuve pratique.\n\n${FRAIS_EXAMEN_CMA_PASSERELLE_INFORMATION}\n\n💰 Frais d'examen en cas d'échec :\n• Examen théorique : environ 240€\n• Examen pratique : environ 220€`, actif: true },
     { id: 2, titre: "Contenu de l'examen — Épreuves spécifiques TAXI", description: `L'examen passerelle TA se compose de 2 épreuves théoriques d'admissibilité (QCM + QRC) et d'une épreuve pratique d'admission.
 
 📝 ÉPREUVES SPÉCIFIQUES TAXI :
@@ -1876,7 +1876,7 @@ Un candidat admissible peut se présenter 3 fois à l'épreuve pratique dans un 
 📌 Note minimale requise : 12/20
 
 💰 En cas d'échec à l'examen pratique :
-• Frais d'examen CMA à la charge de l'élève : environ 200€
+• Frais d'examen CMA à la charge de l'élève : environ 220€
 • Frais de location de voiture à la charge de l'élève : environ 80€`, actif: true },
     { id: 102, titre: "CGV et Reglement Interieur", description: "Veuillez lire et signer les CGV et le reglement interieur.", actif: true, checklistType: "cgv-reglement" as const },
     { id: 3, titre: "Planning et contact", description: "🏢 FTRANSPORT — 86 Route de Genas, 69003 Lyon\n📞 04 28 29 60 91\n⏰ 9h-12h / 13h-17h", actif: true },
@@ -1899,7 +1899,7 @@ const INTRODUCTION_TA_ELEARNING_DATA: ModuleData = {
     { id: 100, titre: "Analyse du besoin – Fiche client", description: "Complétez cette fiche.", actif: true, checklistType: "analyse-besoin" },
     { id: 101, titre: "Questionnaire Projet Professionnel", description: "Évaluation de votre motivation et de votre projet professionnel.", actif: true, checklistType: "projet-professionnel" },
     { id: 102, titre: "Conditions Générales de Vente", description: "Veuillez lire et accepter les CGV avant de continuer.", actif: true, checklistType: "cgv" },
-    { id: 1, titre: "Bienvenue — Passerelle TA (E-learning)", description: `Formation passerelle TAXI en e-learning.\n\n2 matières : Réglementation nationale TAXI + Réglementation locale\n\n${FRAIS_EXAMEN_CMA_PASSERELLE_INFORMATION}\n\n💰 Frais d'examen en cas d'échec :\n• Examen théorique : environ 240€\n• Examen pratique : environ 200€`, actif: true },
+    { id: 1, titre: "Bienvenue — Passerelle TA (E-learning)", description: `Formation passerelle TAXI en e-learning.\n\n2 matières : Réglementation nationale TAXI + Réglementation locale\n\n${FRAIS_EXAMEN_CMA_PASSERELLE_INFORMATION}\n\n💰 Frais d'examen en cas d'échec :\n• Examen théorique : environ 240€\n• Examen pratique : environ 220€`, actif: true },
     { id: 2, titre: "Contenu de l'examen — Épreuves spécifiques TAXI", description: `L'examen passerelle TA se compose de 2 épreuves théoriques d'admissibilité (QCM + QRC) et d'une épreuve pratique d'admission.
 
 📝 ÉPREUVES SPÉCIFIQUES TAXI :
@@ -1932,7 +1932,7 @@ Un candidat admissible peut se présenter 3 fois à l'épreuve pratique dans un 
 📌 Note minimale requise : 12/20
 
 💰 En cas d'échec à l'examen pratique :
-• Frais d'examen CMA à la charge de l'élève : environ 200€
+• Frais d'examen CMA à la charge de l'élève : environ 220€
 • Frais de location de voiture à la charge de l'élève : environ 80€`, actif: true },
     { id: 3, titre: "Contact", description: "🏢 FTRANSPORT — 86 Route de Genas, 69003 Lyon\n📞 04 28 29 60 91\n📧 contact@ftransport.fr", actif: true },
   ],
@@ -1952,7 +1952,7 @@ const INTRODUCTION_VA_PRESENTIEL_DATA: ModuleData = {
     { id: 0, titre: "Test de compétences avant formation", description: "Répondez aux questions.", actif: true, checklistType: "competences" },
     { id: 100, titre: "Analyse du besoin – Fiche client", description: "Complétez cette fiche.", actif: true, checklistType: "analyse-besoin" },
     { id: 101, titre: "Questionnaire Projet Professionnel", description: "Évaluation de votre motivation et de votre projet professionnel.", actif: true, checklistType: "projet-professionnel" },
-    { id: 1, titre: "Bienvenue — Passerelle VA", description: `Cette formation passerelle vous permet d'obtenir votre carte VTC en complétant vos compétences TAXI.\n\nVous devez réussir l'examen théorique sur 2 matières spécifiques VTC, puis l'épreuve pratique.\n\n${FRAIS_EXAMEN_CMA_PASSERELLE_INFORMATION}\n\n💰 Frais d'examen en cas d'échec :\n• Examen théorique : environ 240€\n• Examen pratique : environ 200€`, actif: true },
+    { id: 1, titre: "Bienvenue — Passerelle VA", description: `Cette formation passerelle vous permet d'obtenir votre carte VTC en complétant vos compétences TAXI.\n\nVous devez réussir l'examen théorique sur 2 matières spécifiques VTC, puis l'épreuve pratique.\n\n${FRAIS_EXAMEN_CMA_PASSERELLE_INFORMATION}\n\n💰 Frais d'examen en cas d'échec :\n• Examen théorique : environ 240€\n• Examen pratique : environ 220€`, actif: true },
     { id: 2, titre: "Contenu de l'examen — Épreuves spécifiques VTC", description: `L'examen passerelle VA se compose de 2 épreuves théoriques d'admissibilité (QCM + QRC) et d'une épreuve pratique d'admission.
 
 📝 ÉPREUVES SPÉCIFIQUES VTC :
@@ -1986,7 +1986,7 @@ Un candidat admissible peut se présenter 3 fois à l'épreuve pratique dans un 
 📌 Note minimale requise : 12/20
 
 💰 En cas d'échec à l'examen pratique :
-• Frais d'examen CMA à la charge de l'élève : environ 200€
+• Frais d'examen CMA à la charge de l'élève : environ 220€
 • Frais de location de voiture à la charge de l'élève : environ 80€`, actif: true },
     { id: 102, titre: "CGV et Reglement Interieur", description: "Veuillez lire et signer les CGV et le reglement interieur.", actif: true, checklistType: "cgv-reglement" as const },
     { id: 3, titre: "Planning et contact", description: "🏢 FTRANSPORT — 86 Route de Genas, 69003 Lyon\n📞 04 28 29 60 91\n⏰ 9h-12h / 13h-17h", actif: true },
@@ -2008,7 +2008,7 @@ const INTRODUCTION_VA_ELEARNING_DATA: ModuleData = {
     { id: 100, titre: "Analyse du besoin – Fiche client", description: "Complétez cette fiche.", actif: true, checklistType: "analyse-besoin" },
     { id: 101, titre: "Questionnaire Projet Professionnel", description: "Évaluation de votre motivation et de votre projet professionnel.", actif: true, checklistType: "projet-professionnel" },
     { id: 102, titre: "Conditions Générales de Vente", description: "Veuillez lire et accepter les CGV avant de continuer.", actif: true, checklistType: "cgv" },
-    { id: 1, titre: "Bienvenue — Passerelle VA (E-learning)", description: `Formation passerelle VTC en e-learning.\n\n2 matières : Développement Commercial + Réglementation spécifique VTC\n\n${FRAIS_EXAMEN_CMA_PASSERELLE_INFORMATION}\n\n💰 Frais d'examen en cas d'échec :\n• Examen théorique : environ 240€\n• Examen pratique : environ 200€`, actif: true },
+    { id: 1, titre: "Bienvenue — Passerelle VA (E-learning)", description: `Formation passerelle VTC en e-learning.\n\n2 matières : Développement Commercial + Réglementation spécifique VTC\n\n${FRAIS_EXAMEN_CMA_PASSERELLE_INFORMATION}\n\n💰 Frais d'examen en cas d'échec :\n• Examen théorique : environ 240€\n• Examen pratique : environ 220€`, actif: true },
     { id: 2, titre: "Contenu de l'examen — Épreuves spécifiques VTC", description: `L'examen passerelle VA se compose de 2 épreuves théoriques d'admissibilité (QCM + QRC) et d'une épreuve pratique d'admission.
 
 📝 ÉPREUVES SPÉCIFIQUES VTC :
@@ -2040,7 +2040,7 @@ Un candidat admissible peut se présenter 3 fois à l'épreuve pratique dans un 
 📌 Note minimale requise : 12/20
 
 💰 En cas d'échec à l'examen pratique :
-• Frais d'examen CMA à la charge de l'élève : environ 200€
+• Frais d'examen CMA à la charge de l'élève : environ 220€
 • Frais de location de voiture à la charge de l'élève : environ 80€`, actif: true },
     { id: 3, titre: "Contact", description: "🏢 FTRANSPORT — 86 Route de Genas, 69003 Lyon\n📞 04 28 29 60 91\n📧 contact@ftransport.fr", actif: true },
   ],
