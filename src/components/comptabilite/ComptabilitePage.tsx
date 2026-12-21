@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import EtatsFinanciers from "./etats/EtatsFinanciers";
+import RechercheReleves from "./RechercheReleves";
 import { useSearchParams } from "react-router-dom";
 import { JustificatifsTab } from "./JustificatifsTab";
 import { NotesFraisTab } from "./NotesFraisTab";
@@ -192,7 +193,7 @@ export function ComptabilitePage() {
   const [filterAnnee, setFilterAnnee] = useState<string>("all");
   const [filterTypeFlux, setFilterTypeFlux] = useState<"all" | "ventes" | "achats">("all");
   const [filterDoublons, setFilterDoublons] = useState(false);
-  const [activeTab, setActiveTab] = useState(factureCibleId ? "factures" : ["paiements-personnels", "rapprochement", "justificatifs", "import-dossiers", "etats-financiers"].includes(searchParams.get("onglet") ?? "") ? searchParams.get("onglet") ?? "overview" : "overview");
+  const [activeTab, setActiveTab] = useState(factureCibleId ? "factures" : ["paiements-personnels", "rapprochement", "justificatifs", "import-dossiers", "etats-financiers", "recherche-releves"].includes(searchParams.get("onglet") ?? "") ? searchParams.get("onglet") ?? "overview" : "overview");
   useEffect(() => {
     if (!factureCibleId) return;
     setActiveTab("factures");
@@ -1464,6 +1465,9 @@ export function ComptabilitePage() {
             <FolderOpen className="h-4 w-4" /> Relevés de comptes
             <Badge className="ml-1 h-5 px-1.5 text-[10px]">{releves.length}</Badge>
           </TabsTrigger>
+          <TabsTrigger value="recherche-releves" className="gap-2 whitespace-normal text-left">
+            <Search className="h-4 w-4 shrink-0" /> Rechercher dans les relevés
+          </TabsTrigger>
           <TabsTrigger value="justificatifs" className="gap-2">
             <Receipt className="h-4 w-4" /> Justificatifs
           </TabsTrigger>
@@ -2658,6 +2662,9 @@ export function ComptabilitePage() {
             onModifier={(id) => { const f = brouillonsImportes.find(b => b.id === id); if (f) openEditFacture(f); }}
             onChange={fetchFactures}
           />
+        </TabsContent>
+        <TabsContent value="recherche-releves" className="min-w-0 space-y-6">
+          <RechercheReleves />
         </TabsContent>
         <TabsContent value="etats-financiers" className="min-w-0 space-y-6">
           <EtatsFinanciers />
