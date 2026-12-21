@@ -12,7 +12,8 @@ import { Label } from "@/components/ui/label";
 import type { Ecriture, SourcesEtats } from "@/lib/comptabilite/etats/journal";
 import { cleLibelle } from "@/lib/comptabilite/etats/journal";
 import { annulerClassement, annulerRegle, classerOperation } from "@/lib/comptabilite/etats/lecture";
-import { COMPTES, COMPTES_CLASSEMENT, comptesProposes, libelleCompte } from "@/lib/comptabilite/etats/planComptable";
+import { COMPTES, COMPTES_CLASSEMENT, libelleCompte } from "@/lib/comptabilite/etats/planComptable";
+import { comptesProposesAvecIntitule } from "@/lib/comptabilite/etats/intitulesConnus";
 import { euros, jourFr } from "./PanneauEcritures";
 
 const centimes = (s: string) => Math.round(Number(s.replace(",", ".")) * 100);
@@ -48,7 +49,7 @@ export default function FileAVerifier({ ecritures, sources, enLecture, onChange 
   const transactions = useMemo(() => new Map(sources.transactions.map(t => [t.id, t])), [sources.transactions]);
 
   const ouvrir = (e: Ecriture) => {
-    const proposes = comptesProposes(e.proposition);
+    const proposes = comptesProposesAvecIntitule(e.proposition, e.libelle).comptes;
     setCible({ ecriture: e, operationId: crypto.randomUUID() });
     // Une proposition à un seul compte est préremplie ; elle n'est enregistrée qu'au clic sur « Valider le classement ».
     setLignes([{ compte: proposes.length === 1 ? proposes[0] : "", montant: (montantDe(e) / 100).toFixed(2) }]); setRattachement(""); setNote(""); setRegle(false);
@@ -128,8 +129,10 @@ export default function FileAVerifier({ ecritures, sources, enLecture, onChange 
                         {e.lien?.type === "transaction" && <a className="inline-flex items-center gap-1 text-xs text-primary underline underline-offset-4" target="_blank" rel="noopener noreferrer" href={`/?section=comptabilite&onglet=rapprochement&transaction=${encodeURIComponent(e.lien.id)}`}>Ouvrir dans le rapprochement<ExternalLink className="h-3 w-3" /></a>}
                       </TableCell>
                       <TableCell className="min-w-[16rem] text-muted-foreground">{e.justification}</TableCell>
-                      <TableCell className="min-w-[14rem] space-y-1">{e.proposition ? <Badge variant="outline" className="whitespace-normal border-amber-500 text-amber-800">{e.proposition}</Badge> : "—"}
-                        {e.lien?.type === "transaction" && comptesProposes(e.proposition).map(c => (
+                      <TableCell className="min-w-[14rem] space-y-1">{comptesProposesAvecIntitule(e.proposition, e.libelle).nom
+                          ? <Badge variant="outline" className="whitespace-normal border-amber-500 text-amber-800">« {comptesProposesAvecIntitule(e.proposition, e.libelle).nom} » reconnu dans l'intitulé</Badge>
+                          : e.proposition ? <Badge variant="outline" className="whitespace-normal border-amber-500 text-amber-800">{e.proposition}</Badge> : "—"}
+                        {e.lien?.type === "transaction" && comptesProposesAvecIntitule(e.proposition, e.libelle).comptes.map(c => (
                           <Button key={c} size="sm" className="block h-auto whitespace-normal py-1 text-left" disabled={enLecture || !!validation} onClick={() => validerProposition(e, c)} data-testid="valider-proposition"
                             aria-label={`Valider la proposition ${c} pour l'opération du ${jourFr(e.dateOperation)} de ${euros(montantDe(e))}`}>
                             {validation === e.id ? "Enregistrement…" : <>Valider : {c} — {libelleCompte(c)}<span className="block text-xs font-normal opacity-90">{dateReglement(e)}</span></>}
@@ -188,8 +191,8 @@ export default function FileAVerifier({ ecritures, sources, enLecture, onChange 
             </DialogHeader>
             <div className="space-y-3 text-sm">
               {cible.ecriture.proposition && <p className="rounded-md border border-amber-500/60 bg-amber-50 p-2 text-amber-950">Proposition (à confirmer par la pièce) : {cible.ecriture.proposition}</p>}
-              {comptesProposes(cible.ecriture.proposition).length > 1 && lignes.length === 1 && (
-                <div className="flex flex-wrap gap-2">{comptesProposes(cible.ecriture.proposition).map(c => (
+              {comptesProposesAvecIntitule(cible.ecriture.proposition, cible.ecriture.libelle).comptes.length > 1 && lignes.length === 1 && (
+                <div className="flex flex-wrap gap-2">{comptesProposesAvecIntitule(cible.ecriture.proposition, cible.ecriture.libelle).comptes.map(c => (
                   <Button key={c} size="sm" variant={lignes[0].compte === c ? "default" : "outline"} onClick={() => setLignes(x => [{ ...x[0], compte: c }])}>{c} — {libelleCompte(c)}</Button>
                 ))}</div>
               )}

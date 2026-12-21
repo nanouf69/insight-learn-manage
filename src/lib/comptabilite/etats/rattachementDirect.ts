@@ -72,17 +72,19 @@ export function propositionRattachement(e: Ecriture, sources: SourcesEtats, ecri
   if (e.confiance !== "a_verifier" || (!sortie && !e.lignes.some(l => l.compte === ATTENTE_ENCAISSEMENTS))) return null;
   const cat = /^« (.+?) »/.exec(e.proposition ?? "")?.[1] ?? null;
   const factures = sortie ? facturesCompatibles(e, sources, ecritures) : [];
-  // Nom connu dans l'intitulé (Bouygues → téléphonie…) : passe avant une proposition générique, jamais avant vos décisions passées.
-  const connu = sortie && !cat ? categorieDIntitule(e.libelle) : null;
+  // Nom connu dans l'intitulé (Bouygues → téléphonie, AXA → assurance…) : passe avant une proposition générique, jamais avant vos décisions passées.
+  // Sortie : la charge. Encaissement venant du même tiers : remboursement qui diminue cette charge, à valider une à une.
+  const connu = !cat ? categorieDIntitule(e.libelle) : null;
   const regle = connu ? COMPTE_PAR_CATEGORIE[connu.categorie] : undefined;
   if (connu && regle) {
     const nomCategorie = (CATEGORIES.find(c => c.value === connu.categorie)?.label ?? connu.categorie).replace(/^\S+\s/, "");
-    const simple = !regle.reserve && factures.length === 0;
+    const simple = sortie && !regle.reserve && factures.length === 0;
+    const reserveEncaissement = sortie ? null : `remboursement reçu de « ${connu.nom} » : diminue la charge ${regle.compte} ; si c'est une indemnité de sinistre ou un autre produit, choisissez un autre compte`;
     return {
       transactionId: idTransaction, ecritureId: e.id, montant: e.ttc, libelle: e.libelle, origine: "attente", sortie,
       compte: regle.compte, categorie: connu.categorie, decisions: 0, datePaiement: e.dateOperation,
-      options: [regle.compte], indication: `« ${connu.nom} » reconnu dans l'intitulé : ${nomCategorie}`, aChoisir: factures.length > 0,
-      reserve: regle.reserve ?? null, factures, justificatif, sansAmbiguite: simple,
+      options: [regle.compte], indication: `« ${connu.nom} » reconnu dans l'intitulé : ${nomCategorie}${reserveEncaissement ? ` — ${reserveEncaissement}` : ""}`, aChoisir: factures.length > 0,
+      reserve: regle.reserve ?? reserveEncaissement, factures, justificatif, sansAmbiguite: simple,
     };
   }
   const options = comptesProposes(e.proposition).filter(c => !/^(512|471)/.test(c));

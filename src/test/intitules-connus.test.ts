@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categorieDIntitule } from "@/lib/comptabilite/etats/intitulesConnus";
+import { categorieDIntitule, comptesProposesAvecIntitule } from "@/lib/comptabilite/etats/intitulesConnus";
 import { construireJournal, type SourcesEtats, type TransactionEtat } from "@/lib/comptabilite/etats/journal";
 import { choixParDefaut, demandeClassement, propositionRattachement } from "@/lib/comptabilite/etats/rattachementDirect";
 
@@ -13,6 +13,10 @@ describe("proposition d'après l'intitulé", () => {
     expect(categorieDIntitule("CARTE ORANGERIE DU PARC")).toBeNull(); // « orange » seul ou dans un autre mot ne suffit pas
     expect(categorieDIntitule("VIR AXA REMBOURSEMENT EDF")).toBeNull(); // deux natures lues : pas de proposition
     expect(categorieDIntitule(null)).toBeNull();
+    // Liste « À vérifier » : même règle ; vos décisions passées (« catégorie ») gardent la priorité.
+    expect(comptesProposesAvecIntitule("Diminution de la charge remboursée, ou produit selon la pièce", "VIR SEPA RECU /FRM AXA FRANCE IARD SA")).toEqual({ comptes: ["616"], nom: "AXA" });
+    expect(comptesProposesAvecIntitule("« repas » (3 décisions identiques)", "CB AXA FICTIF")).toEqual({ comptes: ["6257"], nom: null });
+    expect(comptesProposesAvecIntitule("Loyer (6132)", "VIR LOYER FICTIF")).toEqual({ comptes: ["6132"], nom: null });
   });
 
   const t = (id: string, montant: number, libelle: string, categorie: string | null = null): TransactionEtat => ({
@@ -37,7 +41,12 @@ describe("proposition d'après l'intitulé", () => {
     const s = sources([t("u", -300, "PRLV SEPA URSSAF RHONE ALPES"), t("e", 50, "VIR RECU BOUYGUES TELECOM REMBOURSEMENT"), t("x", -135, "VIR SEPA INST EMIS /MOTIF REMBOURSEMENT /BEN LUKUDISA")]);
     expect(prop(s, "u")).toMatchObject({ compte: "645", categorie: "urssaf", sansAmbiguite: false });
     expect(prop(s, "u").reserve).toBeTruthy();
-    expect(prop(s, "e").categorie).toBeNull();
+    // Encaissement venant d'un nom connu (remboursement) : même compte proposé, à valider une à une, jamais en lot.
+    expect(prop(s, "e")).toMatchObject({ compte: "626", categorie: "telephonie", aChoisir: false, sansAmbiguite: false, sortie: false });
+    expect(prop(s, "e").indication).toContain("remboursement reçu de « BOUYGUES TELECOM »");
+    const axa = prop(sources([t("a", 681.38, "VIREMENT – VIR SEPA RECU /FRM AXA FRANCE IARD SA /EID I0000154289193 /RNF VIREMENT SEPA AXA FRANCE I")]), "a");
+    expect(axa).toMatchObject({ compte: "616", categorie: "assurance", aChoisir: false, sansAmbiguite: false });
+    expect(demandeClassement(axa, choixParDefaut(axa), "op-axa").lignes).toEqual([{ compte: "616", montant: "681.38" }]);
     expect(prop(s, "x").indication ?? "").not.toContain("reconnu dans l'intitulé");
   });
 });
