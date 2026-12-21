@@ -5,6 +5,8 @@
  */
 import type { Ecriture, FactureFournisseurEtat, SourcesEtats } from "./journal";
 import { centimes, sansAccents } from "./sourcesCommunes";
+import { categorieDIntitule } from "./intitulesConnus";
+import { CATEGORIES } from "@/lib/comptabilite/categoriesRapprochement";
 import { ATTENTE_ENCAISSEMENTS, ATTENTE_SORTIES, COMPTE_PAR_CATEGORIE, compteDeCategorie, comptesProposes, libelleCompte } from "./planComptable";
 
 export interface FactureCompatible { id: string; fournisseur: string; numero: string; date: string | null; montant: number }
@@ -68,9 +70,22 @@ export function propositionRattachement(e: Ecriture, sources: SourcesEtats, ecri
   // Opération restée en compte d'attente : classable ici, mais jamais d'office ni en lot sans choix explicite.
   const sortie = e.lignes.some(l => l.compte === ATTENTE_SORTIES);
   if (e.confiance !== "a_verifier" || (!sortie && !e.lignes.some(l => l.compte === ATTENTE_ENCAISSEMENTS))) return null;
-  const options = comptesProposes(e.proposition).filter(c => !/^(512|471)/.test(c));
   const cat = /^« (.+?) »/.exec(e.proposition ?? "")?.[1] ?? null;
   const factures = sortie ? facturesCompatibles(e, sources, ecritures) : [];
+  // Nom connu dans l'intitulé (Bouygues → téléphonie…) : passe avant une proposition générique, jamais avant vos décisions passées.
+  const connu = sortie && !cat ? categorieDIntitule(e.libelle) : null;
+  const regle = connu ? COMPTE_PAR_CATEGORIE[connu.categorie] : undefined;
+  if (connu && regle) {
+    const nomCategorie = (CATEGORIES.find(c => c.value === connu.categorie)?.label ?? connu.categorie).replace(/^\S+\s/, "");
+    const simple = !regle.reserve && factures.length === 0;
+    return {
+      transactionId: idTransaction, ecritureId: e.id, montant: e.ttc, libelle: e.libelle, origine: "attente", sortie,
+      compte: regle.compte, categorie: connu.categorie, decisions: 0, datePaiement: e.dateOperation,
+      options: [regle.compte], indication: `« ${connu.nom} » reconnu dans l'intitulé : ${nomCategorie}`, aChoisir: factures.length > 0,
+      reserve: regle.reserve ?? null, factures, justificatif, sansAmbiguite: simple,
+    };
+  }
+  const options = comptesProposes(e.proposition).filter(c => !/^(512|471)/.test(c));
   return {
     transactionId: idTransaction, ecritureId: e.id, montant: e.ttc, libelle: e.libelle, origine: "attente", sortie,
     compte: options.length === 1 ? options[0] : "", categorie: cat && COMPTE_PAR_CATEGORIE[cat] && options.length === 1 ? cat : null, decisions: 0, datePaiement: e.dateOperation,
@@ -97,7 +112,7 @@ export function erreurChoix(p: PropositionRattachement, c: ChoixRattachement, au
 export function demandeClassement(p: PropositionRattachement, c: ChoixRattachement, operationId: string) {
   const facture = c.factureId ? p.factures.find(f => f.id === c.factureId) : null;
   const note = facture ? `Rattachement direct — règle la facture fournisseur ${facture.fournisseur} ${facture.numero}`.trim()
-    : `Rattachement direct${c.categorie ? ` — catégorie « ${c.categorie} »` : ""}${p.origine === "analogie" && c.compte === p.compte ? ` — proposition confirmée (${p.decisions} décisions identiques)` : p.origine === "attente" && p.options.includes(c.compte) ? " — compte proposé confirmé" : " — compte choisi à la main"}${p.justificatif ? "" : " — sans justificatif rattaché"}`;
+    : `Rattachement direct${c.categorie ? ` — catégorie « ${c.categorie} »` : ""}${p.origine === "analogie" && c.compte === p.compte ? ` — proposition confirmée (${p.decisions} décisions identiques)` : p.origine === "attente" && p.options.includes(c.compte) ? (p.indication?.includes("reconnu dans l'intitulé") ? " — compte proposé d'après l'intitulé, confirmé" : " — compte proposé confirmé") : " — compte choisi à la main"}${p.justificatif ? "" : " — sans justificatif rattaché"}`;
   return {
     operationId, transactionId: p.transactionId, lignes: [{ compte: c.compte, montant: (p.montant / 100).toFixed(2) }],
     dateRattachement: c.date === p.datePaiement ? null : c.date, note, regleCle: null,
