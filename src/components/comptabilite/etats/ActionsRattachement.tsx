@@ -21,7 +21,11 @@ const euros = (c: number) => new Intl.NumberFormat("fr-FR", { style: "currency",
 const jourFr = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 const aujourdhui = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 const libelleCategorie = (v: string) => CLASSEMENT_MANUEL[v]?.libelle ?? getCat(v).label;
-const CATEGORIES_CLASSANTES = CATEGORIES.filter(c => compteDeCategorie(c.value)).map(c => ({ ...c, label: CLASSEMENT_MANUEL[c.value]?.libelle ?? c.label }));
+// Catégories propres au classement manuel (absentes du rapprochement) d'abord, puis celles du rapprochement qui ont un compte.
+const CATEGORIES_CLASSANTES = [
+  ...Object.entries(CLASSEMENT_MANUEL).filter(([v]) => !CATEGORIES.some(c => c.value === v)).map(([value, d]) => ({ value, label: d.libelle })),
+  ...CATEGORIES.filter(c => compteDeCategorie(c.value)).map(c => ({ value: c.value, label: CLASSEMENT_MANUEL[c.value]?.libelle ?? c.label })),
+];
 
 export interface ActionsPanneau { sources: SourcesEtats; ecritures: Ecriture[]; enLecture?: boolean; onChange: () => void }
 interface Etat { choix: ChoixRattachement; operationId: string; modifie: boolean; envoi: boolean; fait: { classementId: string; texte: string } | null; erreur: string | null; tranche: boolean }

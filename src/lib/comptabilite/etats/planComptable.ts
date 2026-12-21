@@ -73,6 +73,7 @@ export const COMPTE_PAR_CATEGORIE: Record<string, { compte: string; reserve?: st
  */
 export const CLASSEMENT_MANUEL: Record<string, { compte: string; libelle: string; reserve: string }> = {
   cpf: { compte: "411", libelle: "🎓 Paiement CPF", reserve: "paiement CPF : règle la créance de la facture (411), jamais compté une seconde fois en produit ; facture concernée non vérifiée ici" },
+  remboursement_client: { compte: "411", libelle: "↩️ Remboursement client", reserve: "remboursement versé à un client : diminue ce qu'il a payé (411), ce n'est pas une charge ; aucun avoir n'est créé ici et la facture concernée n'est pas vérifiée" },
 };
 /** Compte d'une catégorie pour le classement manuel : catégories validées du rapprochement, puis catégories manuelles. */
 export const compteDeCategorie = (categorie: string | null | undefined): { compte: string; reserve?: string } | undefined =>

@@ -38,4 +38,18 @@ describe("Classement manuel « Paiement CPF »", () => {
     expect(demande.note).toContain("« cpf »");
     expect(demande.note).toContain("sans justificatif");
   });
+
+  it("« Remboursement client » : proposé au classement manuel seulement, sur le compte clients 411, jamais en charge ni lu par le journal", () => {
+    expect(CLASSEMENT_MANUEL.remboursement_client).toMatchObject({ compte: "411", libelle: "↩️ Remboursement client" });
+    expect(CATEGORIES.some(c => c.value === "remboursement_client")).toBe(false); // rapprochement et capture des justificatifs inchangés
+    expect(categorieValidee("remboursement_client")).toBeNull();
+    const sortie = { ...p, sortie: true, montant: 13500 };
+    const choix = avecCategorie(vide, "remboursement_client");
+    expect(choix).toMatchObject({ compte: "411", categorie: "remboursement_client" });
+    const demande = demandeClassement(sortie, choix, "op-fictive-2");
+    expect(demande.lignes).toEqual([{ compte: "411", montant: "135.00" }]);
+    expect(demande.note).toContain("« remboursement_client »");
+    const ecran = readFileSync("src/components/comptabilite/etats/ActionsRattachement.tsx", "utf8");
+    expect(ecran).toContain("Object.entries(CLASSEMENT_MANUEL)");
+  });
 });
