@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import EtatsFinanciers from "./etats/EtatsFinanciers";
 import RechercheReleves from "./RechercheReleves";
+import DepotReleves from "./DepotReleves";
+import { LIBELLE_TYPE, compterLignesPersonnelles, importerLignesPersonnelles, type TypeCompte } from "@/lib/comptabilite/relevesPersonnels";
 import { useSearchParams } from "react-router-dom";
 import { JustificatifsTab } from "./JustificatifsTab";
 import { NotesFraisTab } from "./NotesFraisTab";
@@ -59,6 +61,7 @@ interface Releve {
   banque: string;
   notes: string | null;
   created_at: string;
+  type_compte: TypeCompte;
 }
 
 interface Facture {
@@ -540,9 +543,14 @@ export function ComptabilitePage() {
   const [releveFilterBanque, setReleveFilterBanque] = useState("tous");
   const [releveFilterAnnee, setReleveFilterAnnee] = useState("tous");
   const [releveFilterMois, setReleveFilterMois] = useState("tous");
+  const [releveFilterType, setReleveFilterType] = useState("tous");
+  // Lignes personnelles déjà importées par relevé ; null = lecture impossible (jamais affiché comme « aucune ligne »).
+  const [lignesPerso, setLignesPerso] = useState<Map<string, number> | null>(null);
+  const [importLignesId, setImportLignesId] = useState<string | null>(null);
 
   const filteredReleves = useMemo(() => {
     return releves.filter(r => {
+      if (releveFilterType !== "tous" && r.type_compte !== releveFilterType) return false;
       if (releveFilterBanque !== "tous" && r.banque !== releveFilterBanque) return false;
       if (releveFilterAnnee !== "tous" && (!r.mois_annee || !r.mois_annee.startsWith(releveFilterAnnee))) return false;
       if (releveFilterMois !== "tous" && (!r.mois_annee || r.mois_annee.split("-")[1] !== releveFilterMois)) return false;
@@ -553,7 +561,7 @@ export function ComptabilitePage() {
       }
       return true;
     });
-  }, [releves, releveFilterSearch, releveFilterBanque, releveFilterAnnee, releveFilterMois]);
+  }, [releves, releveFilterSearch, releveFilterBanque, releveFilterAnnee, releveFilterMois, releveFilterType]);
 
   const releveAnnees = useMemo(() => {
     const set = new Set<string>();
@@ -1004,8 +1012,26 @@ export function ComptabilitePage() {
       .select("*")
       .order("mois_annee", { ascending: false });
     if (!error && data) setReleves(data as Releve[]);
+    try { setLignesPerso(await compterLignesPersonnelles()); } catch { setLignesPerso(null); }
     setRelevesLoading(false);
   }, []);
+
+  /** Importe les lignes d'un relevé PERSONNEL déjà déposé, dans la liste séparée : jamais dans les opérations de la société. */
+  const importerLignesReleve = async (r: Releve) => {
+    if (r.type_compte !== "personnel" || importLignesId) return;
+    setImportLignesId(r.id);
+    try {
+      toast.info("Lecture du relevé en cours… (jusqu'à 30 secondes)");
+      const reponse = await fetch(r.url);
+      if (!reponse.ok) throw new Error("Le fichier du relevé n'a pas pu être relu.");
+      const bilan = await importerLignesPersonnelles(r, await reponse.blob());
+      toast.success(`${bilan.nombre} ligne(s) personnelle(s) importée(s) — hors comptabilité de la société.`);
+      await fetchReleves();
+    } catch (err) {
+      toast.error("Lignes non importées : " + (err instanceof Error ? err.message : "erreur"));
+    }
+    setImportLignesId(null);
+  };
 
   const fetchArchivesCpfListe = useCallback(async () => {
     setErreurLectureCpfListe(false);
@@ -1088,23 +1114,27 @@ export function ComptabilitePage() {
 
   const handleDeleteReleve = async (releve: Releve) => {
     if (!confirm(`Supprimer le relevé "${releve.nom_fichier}" ?`)) return;
-    await supabase.from("releves_bancaires").delete().eq("id", releve.id);
+    const { error } = await supabase.from("releves_bancaires").delete().eq("id", releve.id);
+    if (error) {
+      toast.error(/operations_personnelles/.test(error.message) ? "Relevé conservé : des lignes personnelles importées lui sont rattachées." : "Relevé non supprimé : " + error.message);
+      return;
+    }
     toast.success("Relevé supprimé");
     await fetchReleves();
   };
 
   // Édition inline d'un relevé (nom + banque)
   const [editingReleveId, setEditingReleveId] = useState<string | null>(null);
-  const [editReleveForm, setEditReleveForm] = useState<{ nom_fichier: string; banque: string; mois_annee: string }>({ nom_fichier: "", banque: "", mois_annee: "" });
+  const [editReleveForm, setEditReleveForm] = useState<{ nom_fichier: string; banque: string; mois_annee: string; type_compte: TypeCompte }>({ nom_fichier: "", banque: "", mois_annee: "", type_compte: "societe" });
 
   const startEditReleve = (r: Releve) => {
     setEditingReleveId(r.id);
-    setEditReleveForm({ nom_fichier: r.nom_fichier, banque: r.banque, mois_annee: r.mois_annee || "" });
+    setEditReleveForm({ nom_fichier: r.nom_fichier, banque: r.banque, mois_annee: r.mois_annee || "", type_compte: r.type_compte });
   };
 
   const cancelEditReleve = () => {
     setEditingReleveId(null);
-    setEditReleveForm({ nom_fichier: "", banque: "", mois_annee: "" });
+    setEditReleveForm({ nom_fichier: "", banque: "", mois_annee: "", type_compte: "societe" });
   };
 
   const saveEditReleve = async (id: string) => {
@@ -1119,12 +1149,16 @@ export function ComptabilitePage() {
       toast.error("La période doit être au format AAAA-MM");
       return;
     }
-    const { error } = await supabase
-      .from("releves_bancaires")
-      .update({ nom_fichier: nom, banque, mois_annee: moisAnnee || null })
+    // Le type de compte n'est écrit que s'il change, après confirmation ; le serveur refuse si des lignes sont déjà rattachées.
+    const actuel = releves.find(r => r.id === id);
+    const typeChange = !!actuel && actuel.type_compte !== editReleveForm.type_compte;
+    if (typeChange && !confirm(`Passer ce relevé de « ${LIBELLE_TYPE[actuel!.type_compte]} » à « ${LIBELLE_TYPE[editReleveForm.type_compte]} » ?`)) return;
+    const { error } = await (supabase
+      .from("releves_bancaires") as any)
+      .update({ nom_fichier: nom, banque, mois_annee: moisAnnee || null, ...(typeChange ? { type_compte: editReleveForm.type_compte } : {}) })
       .eq("id", id);
     if (error) {
-      toast.error("Erreur lors de la mise à jour");
+      toast.error(/P0582|ne peut pas devenir/.test(`${error.code} ${error.message}`) ? error.message : "Erreur lors de la mise à jour");
       return;
     }
     toast.success("Relevé mis à jour");
@@ -2372,84 +2406,7 @@ export function ComptabilitePage() {
 
         {/* === RELEVÉS DE COMPTES === */}
         <TabsContent value="releves" className="space-y-6">
-          {/* Upload zone */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg flex items-center gap-2">
-                <Upload className="h-5 w-5" /> Déposer un relevé de compte
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label className="text-sm font-medium mb-1 block">Mois / Année</label>
-                  <Input
-                    type="month"
-                    value={releveForm.mois_annee}
-                    onChange={e => setReleveForm(f => ({ ...f, mois_annee: e.target.value }))}
-                  />
-                </div>
-                <div>
-                  <label className="text-sm font-medium mb-1 block">Banque</label>
-                  <Select value={releveForm.banque} onValueChange={v => setReleveForm(f => ({ ...f, banque: v }))}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="Revolut Bank UAB">Revolut Bank UAB</SelectItem>
-                      <SelectItem value="BNP Paribas">BNP Paribas</SelectItem>
-                      <SelectItem value="Société Générale">Société Générale</SelectItem>
-                      <SelectItem value="Crédit Agricole">Crédit Agricole</SelectItem>
-                      <SelectItem value="LCL">LCL</SelectItem>
-                      <SelectItem value="Caisse d'Épargne">Caisse d'Épargne</SelectItem>
-                      <SelectItem value="Banque Postale">Banque Postale</SelectItem>
-                      <SelectItem value="American Express">American Express</SelectItem>
-                      <SelectItem value="Boursorama">Boursorama</SelectItem>
-                      <SelectItem value="BNP Perso">BNP Perso</SelectItem>
-                      <SelectItem value="Autre">Autre</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div>
-                  <label className="text-sm font-medium mb-1 block">Notes (optionnel)</label>
-                  <Input
-                    placeholder="Ex: compte courant principal"
-                    value={releveForm.notes}
-                    onChange={e => setReleveForm(f => ({ ...f, notes: e.target.value }))}
-                  />
-                </div>
-              </div>
-
-              {/* Drag & drop zone */}
-              <div
-                className={cn(
-                  "border-2 border-dashed rounded-xl p-10 flex flex-col items-center justify-center gap-3 transition-all cursor-pointer",
-                  dragOver ? "border-primary bg-primary/5" : "border-border hover:border-primary/50 hover:bg-muted/50"
-                )}
-                onDragOver={e => { e.preventDefault(); setDragOver(true); }}
-                onDragLeave={() => setDragOver(false)}
-                onDrop={handleDrop}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                {uploadingReleve ? (
-                  <>
-                    <RefreshCw className="h-10 w-10 text-primary animate-spin" />
-                    <p className="text-sm text-muted-foreground">Dépôt en cours...</p>
-                  </>
-                ) : (
-                  <>
-                    <div className="h-14 w-14 rounded-full bg-primary/10 flex items-center justify-center">
-                      <FileText className="h-7 w-7 text-primary" />
-                    </div>
-                    <div className="text-center">
-                      <p className="font-medium">Glissez votre relevé ici</p>
-                      <p className="text-sm text-muted-foreground">ou cliquez pour parcourir vos fichiers</p>
-                      <p className="text-xs text-muted-foreground mt-1">PDF, OFX, CSV — max 20 Mo</p>
-                    </div>
-                  </>
-                )}
-              </div>
-              <input ref={fileInputRef} type="file" accept=".pdf,.ofx,.csv,.xlsx,.qif" className="hidden" onChange={handleFileChange} />
-            </CardContent>
-          </Card>
+          <DepotReleves onChange={fetchReleves} />
 
           {/* Liste des relevés */}
           <Card>
@@ -2465,6 +2422,14 @@ export function ComptabilitePage() {
                   onChange={e => setReleveFilterSearch(e.target.value)}
                   className="h-9 w-[240px]"
                 />
+                <Select value={releveFilterType} onValueChange={setReleveFilterType}>
+                  <SelectTrigger className="h-9 w-[170px]" aria-label="Type de compte"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="tous">Société et Personnel</SelectItem>
+                    <SelectItem value="societe">Société</SelectItem>
+                    <SelectItem value="personnel">Personnel</SelectItem>
+                  </SelectContent>
+                </Select>
                 <Select value={releveFilterBanque} onValueChange={setReleveFilterBanque}>
                   <SelectTrigger className="h-9 w-[180px]"><SelectValue placeholder="Banque" /></SelectTrigger>
                   <SelectContent>
@@ -2488,8 +2453,8 @@ export function ComptabilitePage() {
                     ))}
                   </SelectContent>
                 </Select>
-                {(releveFilterSearch || releveFilterBanque !== "tous" || releveFilterAnnee !== "tous" || releveFilterMois !== "tous") && (
-                  <Button variant="ghost" size="sm" className="h-9" onClick={() => { setReleveFilterSearch(""); setReleveFilterBanque("tous"); setReleveFilterAnnee("tous"); setReleveFilterMois("tous"); }}>
+                {(releveFilterSearch || releveFilterType !== "tous" || releveFilterBanque !== "tous" || releveFilterAnnee !== "tous" || releveFilterMois !== "tous") && (
+                  <Button variant="ghost" size="sm" className="h-9" onClick={() => { setReleveFilterSearch(""); setReleveFilterType("tous"); setReleveFilterBanque("tous"); setReleveFilterAnnee("tous"); setReleveFilterMois("tous"); }}>
                     <X className="h-3 w-3 mr-1" /> Réinitialiser
                   </Button>
                 )}
@@ -2516,6 +2481,7 @@ export function ComptabilitePage() {
                     <TableRow>
                       <TableHead>Fichier</TableHead>
                       <TableHead>Banque</TableHead>
+                      <TableHead>Type de compte</TableHead>
                       <TableHead>Période</TableHead>
                       <TableHead>Notes</TableHead>
                       <TableHead>Déposé le</TableHead>
@@ -2556,12 +2522,33 @@ export function ComptabilitePage() {
                                 <SelectItem value="Banque Postale">Banque Postale</SelectItem>
                                 <SelectItem value="American Express">American Express</SelectItem>
                                 <SelectItem value="Boursorama">Boursorama</SelectItem>
+                                <SelectItem value="Qonto">Qonto</SelectItem>
                                 <SelectItem value="BNP Perso">BNP Perso</SelectItem>
                                 <SelectItem value="Autre">Autre</SelectItem>
                               </SelectContent>
                             </Select>
                           ) : (
                             <Badge variant="outline">{r.banque}</Badge>
+                          )}
+                        </TableCell>
+                        <TableCell data-testid="releve-type">
+                          {isEditing ? (
+                            <Select value={editReleveForm.type_compte} onValueChange={v => setEditReleveForm(f => ({ ...f, type_compte: v as TypeCompte }))}>
+                              <SelectTrigger className="h-8 text-sm w-[130px]" aria-label="Type de compte"><SelectValue /></SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="societe">Société</SelectItem>
+                                <SelectItem value="personnel">Personnel</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          ) : r.type_compte === "personnel" ? (
+                            <div className="space-y-1">
+                              <Badge className="bg-purple-100 text-purple-800 hover:bg-purple-100">Personnel</Badge>
+                              <span className="block text-xs text-muted-foreground">
+                                {lignesPerso === null ? "Lignes : lecture impossible" : (lignesPerso.get(r.id) ?? 0) > 0 ? `${lignesPerso.get(r.id)} ligne(s) importée(s)` : "Lignes non importées"}
+                              </span>
+                            </div>
+                          ) : (
+                            <Badge variant="outline">Société</Badge>
                           )}
                         </TableCell>
                         <TableCell className="font-mono text-sm">
@@ -2611,6 +2598,17 @@ export function ComptabilitePage() {
                                 >
                                   <Eye className="h-3 w-3" /> Voir
                                 </Button>
+                                {r.type_compte === "personnel" && lignesPerso !== null && !lignesPerso.get(r.id) && /\.pdf$/i.test(r.nom_fichier) && (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="gap-1 h-8"
+                                    disabled={importLignesId !== null}
+                                    onClick={() => importerLignesReleve(r)}
+                                  >
+                                    {importLignesId === r.id ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />} Importer les lignes
+                                  </Button>
+                                )}
                                 <Button
                                   variant="outline"
                                   size="sm"

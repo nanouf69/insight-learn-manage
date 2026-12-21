@@ -26,6 +26,19 @@ export async function lireOperationsReleves(): Promise<OperationReleve[]> {
   }
 }
 
+/** Lignes des relevés PERSONNELS (table séparée), présentées comme des opérations pour la recherche seule : ni catégorie ni justificatif. */
+export async function lireOperationsPersonnellesRecherche(): Promise<OperationReleve[]> {
+  const lignes: OperationReleve[] = [];
+  for (let debut = 0; ;) {
+    const { data, error } = await (supabase.from("operations_personnelles" as any) as any)
+      .select("id,date_operation,libelle,montant,banque").order("id", { ascending: true }).range(debut, debut + PAGE - 1);
+    if (error) throw new Error(`Lecture des lignes personnelles : ${error.message}`);
+    if (!data || data.length === 0) return lignes;
+    lignes.push(...(data as any[]).map(l => ({ ...l, reference: null, categorie: null, fournisseur_client: null, notes: null, justificatif_id: null, source: "releve_personnel" })));
+    debut += data.length;
+  }
+}
+
 const net = (s: string | null | undefined) => (s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 export const centimesOperation = (o: OperationReleve) => Math.round(Number(o.montant) * 100);
 const dateFr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;

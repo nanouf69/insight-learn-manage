@@ -33,7 +33,7 @@ export async function lireSourcesEtats(): Promise<DonneesEtats> {
     toutLire<{ id: string; nom: string | null }>("fournisseurs", "id,nom"),
     toutLire<PaiementFournisseurEtat>("fournisseur_paiements", "id,facture_id,montant,date_paiement"),
     toutLire<NoteFraisEtat>("notes_frais", "id,date_depense,montant,description,statut"),
-    toutLire<ReleveEtat & { id: string }>("releves_bancaires", "id,banque,mois_annee,nom_fichier"),
+    toutLire<ReleveEtat & { id: string; type_compte: string }>("releves_bancaires", "id,banque,mois_annee,nom_fichier,type_compte"),
     toutLire<ClassementEtat>("compta_classements", "id,transaction_id,lignes,date_rattachement,note,cree_le,annule_le"),
     toutLire<RegleEtat>("compta_regles", "id,libelle_cle,sens,compte,annule_le"),
     toutLire<EcritureManuelleEtat>("compta_ecritures_manuelles", "id,piece_id,type,date_ecriture,compte,libelle,debit,credit,piece_justificative,annule_le"),
@@ -52,7 +52,9 @@ export async function lireSourcesEtats(): Promise<DonneesEtats> {
     exercices: exercices.sort((a, b) => b.debut.localeCompare(a.debut)), nbLignesBancaires: transactions.length,
     sources: {
       factures, traces: base.traces, paiementsClients, apprenants, transactions, analysesCredits,
-      facturesFournisseurs: ff.map(f => ({ ...f, fournisseur: noms.get(f.fournisseur_id ?? "") ?? "Fournisseur" })), paiementsFournisseurs, notesFrais, releves,
+      facturesFournisseurs: ff.map(f => ({ ...f, fournisseur: noms.get(f.fournisseur_id ?? "") ?? "Fournisseur" })), paiementsFournisseurs, notesFrais,
+      // Les relevés personnels du dirigeant n'appartiennent pas au périmètre de la société.
+      releves: releves.filter(r => r.type_compte === "societe"),
       classements, regles, ecrituresManuelles,
       reglementsCdc: reglementsCdcVerses(base.importsCdc).lignes.filter(l => l.type === "FACTURE").map(l => ({ numero: l.numero, date: l.dateReglement, montant: l.montant })),
     },

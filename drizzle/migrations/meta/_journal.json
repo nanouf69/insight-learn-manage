@@ -2675,6 +2675,13 @@
       "when": 1797874619365,
       "tag": "0381_liens_mot_de_passe_48h",
       "breakpoints": true
+    },
+    {
+      "idx": 382,
+      "version": "7",
+      "when": 1797878375998,
+      "tag": "0382_releves_personnels",
+      "breakpoints": true
     }
   ]
 }

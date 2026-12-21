@@ -8380,6 +8380,54 @@ export type Database = {
         }
         Relationships: []
       }
+      operations_personnelles: {
+        Row: {
+          banque: string
+          created_at: string
+          cree_par: string | null
+          date_operation: string
+          id: string
+          libelle: string
+          montant: number
+          rang: number
+          releve_id: string
+          solde: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          banque: string
+          created_at?: string
+          cree_par?: string | null
+          date_operation: string
+          id?: string
+          libelle?: string
+          montant: number
+          rang: number
+          releve_id: string
+          solde?: number | null
+        }
+        Update: {
+          banque?: string
+          created_at?: string
+          cree_par?: string | null
+          date_operation?: string
+          id?: string
+          libelle?: string
+          montant?: number
+          rang?: number
+          releve_id?: string
+          solde?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operations_personnelles_releve_id_fkey"
+            columns: ["releve_id"]
+            isOneToOne: false
+            referencedRelation: "releves_bancaires"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       organismes: {
         Row: {
           adresse: string | null
@@ -11764,6 +11812,7 @@ export type Database = {
           mois_annee: string
           nom_fichier: string
           notes: string | null
+          type_compte: string
           url: string
         }
         ComputedFields: never
@@ -11774,6 +11823,7 @@ export type Database = {
           mois_annee: string
           nom_fichier: string
           notes?: string | null
+          type_compte?: string
           url: string
         }
         Update: {
@@ -11783,6 +11833,7 @@ export type Database = {
           mois_annee?: string
           nom_fichier?: string
           notes?: string | null
+          type_compte?: string
           url?: string
         }
         Relationships: []

@@ -84,6 +84,7 @@ Deno.serve(async (req) => {
     const { data: relevesData } = await supabase
       .from("releves_bancaires")
       .select("*")
+      .eq("type_compte", "societe") // les relevés personnels du dirigeant ne sont jamais transmis
       .order("mois_annee", { ascending: false });
 
     return new Response(

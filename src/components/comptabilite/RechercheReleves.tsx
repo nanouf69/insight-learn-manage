@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getCat } from "@/lib/comptabilite/categoriesRapprochement";
 import {
-  FILTRES_VIDES, centimesOperation, couvertureReleves, lignesExportRecherche, lireOperationsReleves, rechercherOperations, totauxRecherche, type FiltresReleves,
+  FILTRES_VIDES, centimesOperation, couvertureReleves, lignesExportRecherche, lireOperationsPersonnellesRecherche, lireOperationsReleves, rechercherOperations, totauxRecherche, type FiltresReleves,
 } from "@/lib/comptabilite/rechercheReleves";
 
 const euros = (c: number) => (c / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
@@ -17,7 +17,10 @@ const PAS = 200;
 
 /** Recherche dans toutes les opérations de tous les relevés de compte. Consultation seule. */
 export default function RechercheReleves() {
-  const { data, error, isLoading, isFetching, refetch } = useQuery({ queryKey: ["recherche-releves"], queryFn: lireOperationsReleves, staleTime: 60_000 });
+  // Société et Personnel ne sont jamais mélangés : une seule des deux listes est lue et additionnée à la fois.
+  const [type, setType] = useState<"societe" | "personnel">("societe");
+  const personnel = type === "personnel";
+  const { data, error, isLoading, isFetching, refetch } = useQuery({ queryKey: ["recherche-releves", type], queryFn: personnel ? lireOperationsPersonnellesRecherche : lireOperationsReleves, staleTime: 60_000 });
   const [f, setF] = useState<FiltresReleves>(FILTRES_VIDES);
   const [limite, setLimite] = useState(PAS);
   useEffect(() => setLimite(PAS), [f]);
@@ -29,7 +32,7 @@ export default function RechercheReleves() {
   const exporter = () => {
     const classeur = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(classeur, XLSX.utils.json_to_sheet(lignesExportRecherche(resultats)), "Recherche relevés");
-    XLSX.writeFile(classeur, "recherche-releves.xlsx");
+    XLSX.writeFile(classeur, personnel ? "recherche-releves-personnels.xlsx" : "recherche-releves.xlsx");
   };
 
   return (
@@ -44,6 +47,13 @@ export default function RechercheReleves() {
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input autoFocus className="pl-9" placeholder="Nom, libellé, référence, montant, date…" value={f.texte} onChange={e => maj({ texte: e.target.value })} data-testid="recherche-releves-texte" aria-label="Rechercher dans les relevés" />
           </div>
+          <Select value={type} onValueChange={v => { setType(v as "societe" | "personnel"); maj({ banque: "tous" }); }}>
+            <SelectTrigger className="w-40" aria-label="Type de compte" data-testid="recherche-releves-type"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="societe">Société</SelectItem>
+              <SelectItem value="personnel">Personnel</SelectItem>
+            </SelectContent>
+          </Select>
           <Select value={f.banque} onValueChange={banque => maj({ banque })}>
             <SelectTrigger className="w-48" aria-label="Banque"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -73,7 +83,7 @@ export default function RechercheReleves() {
         ) : isLoading ? <p className="text-sm text-muted-foreground">Lecture de toutes les opérations…</p> : (
           <>
             <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900" data-testid="recherche-releves-couverture">
-              <p className="font-semibold">Recherche sur {operations.length.toLocaleString("fr-FR")} opérations enregistrées :</p>
+              <p className="font-semibold">{personnel ? "Comptes PERSONNELS — hors comptabilité de la société. " : ""}Recherche sur {operations.length.toLocaleString("fr-FR")} {personnel ? "lignes personnelles importées" : "opérations enregistrées"} :</p>
               <ul className="mt-1 list-disc pl-5">
                 {couverture.map(c => <li key={c.banque}>{c.banque} : {c.nombre.toLocaleString("fr-FR")} opérations, du {dateFr(c.du)} au {dateFr(c.au)}</li>)}
               </ul>
@@ -85,7 +95,7 @@ export default function RechercheReleves() {
             <div className="overflow-x-auto rounded-md border">
               <table className="w-full text-sm">
                 <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
-                  <tr><th className="p-2">Date</th><th className="p-2">Banque</th><th className="p-2">Libellé du relevé</th><th className="p-2 text-right">Montant</th><th className="p-2">Catégorie</th><th className="p-2">Justificatif</th><th className="p-2"></th></tr>
+                  <tr><th className="p-2">Date</th><th className="p-2">Banque</th><th className="p-2">Libellé du relevé</th><th className="p-2 text-right">Montant</th>{!personnel && <><th className="p-2">Catégorie</th><th className="p-2">Justificatif</th><th className="p-2"></th></>}</tr>
                 </thead>
                 <tbody>
                   {resultats.slice(0, limite).map(o => {
@@ -99,16 +109,16 @@ export default function RechercheReleves() {
                           {(o.reference || o.fournisseur_client || o.notes) && <span className="block text-xs text-muted-foreground">{[o.fournisseur_client, o.reference, o.notes].filter(Boolean).join(" · ")}</span>}
                         </td>
                         <td className={`whitespace-nowrap p-2 text-right font-semibold ${c < 0 ? "text-destructive" : "text-emerald-700"}`}>{euros(c)}</td>
-                        <td className="p-2">{o.categorie ? getCat(o.categorie).label : <span className="text-amber-700">Non classée</span>}</td>
+                        {!personnel && <><td className="p-2">{o.categorie ? getCat(o.categorie).label : <span className="text-amber-700">Non classée</span>}</td>
                         <td className="p-2">{o.justificatif_id ? "Rattaché" : <span className="text-amber-700">Aucun</span>}</td>
                         <td className="p-2">
                           <a className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-primary underline underline-offset-4" target="_blank" rel="noopener noreferrer"
                             href={`/?section=comptabilite&onglet=rapprochement&transaction=${encodeURIComponent(o.id)}`}>Ouvrir dans le rapprochement <ExternalLink className="h-3 w-3" /></a>
-                        </td>
+                        </td></>}
                       </tr>
                     );
                   })}
-                  {resultats.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">Aucune opération ne contient ces mots dans les relevés enregistrés.</td></tr>}
+                  {resultats.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">{personnel && operations.length === 0 ? "Aucune ligne personnelle n'est encore importée." : "Aucune opération ne contient ces mots dans les relevés enregistrés."}</td></tr>}
                 </tbody>
               </table>
             </div>
