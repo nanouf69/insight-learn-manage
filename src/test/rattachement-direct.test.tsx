@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { construireJournal, type Ecriture, type SourcesEtats, type TransactionEtat } from "@/lib/comptabilite/etats/journal";
 import { calculerEtats } from "@/lib/comptabilite/etats/etats";
-import { avecCategorie, avecCompte, avecFacture, choixParDefaut, demandeClassement, erreurChoix, propositionRattachement } from "@/lib/comptabilite/etats/rattachementDirect";
+import { avecCategorie, avecCompte, avecFacture, choixParDefaut, demandeClassement, erreurChoix, lignesSemblables, motsLibelle, propositionRattachement } from "@/lib/comptabilite/etats/rattachementDirect";
 
 // Données fictives uniquement ; aucun accès au serveur.
 const t = (id: string, date: string, montant: number, libelle: string, categorie: string | null = null, extra: Partial<TransactionEtat> = {}): TransactionEtat => ({
@@ -253,5 +253,76 @@ describe("Rattachement direct — fenêtre « Sorties bancaires non classées »
     fireEvent.click(ligne("LOYER").getByTestId("valider-rattachement"));
     await waitFor(() => expect(classer).toHaveBeenCalledTimes(2));
     expect(classer.mock.calls[1][0]).toMatchObject({ transactionId: "a3", lignes: [{ compte: "6132", montant: "900.00" }] });
+  });
+});
+
+
+describe("Rattachement direct — mêmes mots dans le libellé : même classement proposé aux autres lignes", () => {
+  const A = "PRELEVEMENT - PRLV SEPA FORM.DEV ECH/050126 ID EMETTEUR/FR37ZZZ82CCB1 MDT/2023022400707 REF/ FORM.DEV";
+  const B = "PRELEVEMENT - PRLV SEPA FORM.DEV ECH/050226 ID EMETTEUR/FR37ZZZ82CCB1 MDT/2023022400707 REF/ FORM.DEV";
+  const C = "PRELEVEMENT - PRLV SEPA FORM.DEV ECH/050326 ID EMETTEUR/FR37ZZZ82CCB1 MDT/2023022400707 REF/ FORM.DEV";
+  const ouvrir = () => {
+    const s = base({ transactions: [t("f1", "2026-01-05", -67.2, A), t("f2", "2026-02-05", -67.2, B), t("f3", "2026-03-05", -70, C), t("o1", "2026-01-04", -900, "PRLV LOYER FICTIF"), t("e1", "2026-01-06", 67.2, A)] });
+    const j = construireJournal(s);
+    const mouvements = j.ecritures.filter(e => e.lignes.some(l => l.compte === "4711")).map(e => { const l = e.lignes.find(x => x.compte === "4711")!; return { ecriture: e, compte: l.compte, debit: l.debit, credit: l.credit, retenu: l.debit }; });
+    render(<PanneauEcritures ouverture={{ titre: "Sorties bancaires non classées", chiffre: { montant: mouvements.reduce((x, m) => x + m.retenu, 0), mouvements, vide: "" } }} onFermer={() => undefined} actions={{ sources: s, ecritures: j.ecritures, onChange: vi.fn() }} />);
+    return { s, j, ligne: (texte: string) => within(screen.getAllByTestId("panneau-ligne").find(l => l.textContent!.includes(texte))!) };
+  };
+  let n = 0;
+  beforeEach(() => { n = 0; classer.mockReset().mockImplementation(async () => `classement-${++n}`); });
+
+  it("mots retenus : le tiers et l'objet, jamais les références chiffrées ni le vocabulaire de la banque", () => {
+    expect(motsLibelle(A)).toEqual(["dev", "form"]);
+    expect(motsLibelle(A)).toEqual(motsLibelle(B));
+    expect(motsLibelle("VIR SEPA INST EMIS /MOTIF STAGE /BEN FANTA /REFDO B90E37C332C0420CB7E14B9")).toEqual(["fanta", "stage"]);
+    expect(motsLibelle("VIREMENT SEPA 123")).toEqual([]);
+  });
+
+  it("semblables : mêmes mots et même sens seulement ; un libellé sans mot utile ne rapproche rien", () => {
+    const { s, j } = ouvrir();
+    const toutes = j.ecritures.map(e => propositionRattachement(e, s, j.ecritures)).filter(Boolean) as NonNullable<ReturnType<typeof propositionRattachement>>[];
+    const source = toutes.find(p => p.transactionId === "f1")!;
+    expect(lignesSemblables(source, toutes).map(p => p.transactionId).sort()).toEqual(["f2", "f3"]);
+    expect(lignesSemblables({ ...source, libelle: "VIREMENT SEPA 123" }, toutes)).toEqual([]);
+  });
+
+  it("après validation : les autres lignes de mêmes mots sont proposées, rien n'est classé avant confirmation ; décochée = laissée ; chacune garde sa date", async () => {
+    const s = base({ transactions: [t("y1", "2026-01-04", -900, "PRLV LOYER FICTIF ECH/0101 REF 111"), t("y2", "2026-02-04", -900, "PRLV LOYER FICTIF ECH/0102 REF 222"),
+      t("y3", "2026-03-04", -950, "PRLV LOYER FICTIF ECH/0103 REF 333"), t("y4", "2026-04-04", -900, "PRLV LOYER FICTIF ECH/0104 REF 444"), t("z1", "2026-01-09", -40, "CB TRAITEUR FICTIF LYON")] });
+    const j = construireJournal(s);
+    const mouvements = j.ecritures.filter(e => e.lignes.some(l => l.compte === "4711")).map(e => { const l = e.lignes.find(x => x.compte === "4711")!; return { ecriture: e, compte: l.compte, debit: l.debit, credit: l.credit, retenu: l.debit }; });
+    const onChange = vi.fn();
+    render(<PanneauEcritures ouverture={{ titre: "Sorties bancaires non classées", chiffre: { montant: mouvements.reduce((x, m) => x + m.retenu, 0), mouvements, vide: "" } }} onFermer={() => undefined} actions={{ sources: s, ecritures: j.ecritures, onChange }} />);
+    const ligne = (texte: string) => within(screen.getAllByTestId("panneau-ligne").find(l => l.textContent!.includes(texte))!);
+    expect(ligne("REF 111").getByTestId("rattachement-compte").textContent).toMatch(/^6132/);
+    fireEvent.click(ligne("REF 111").getByTestId("valider-rattachement"));
+    const dialogue = await screen.findByTestId("semblables-rattachement");
+    expect(classer).toHaveBeenCalledTimes(1);
+    expect(dialogue.textContent).toContain("FICTIF LOYER");
+    expect(dialogue.textContent).toContain("6132");
+    expect(within(dialogue).getAllByTestId("semblable-ligne")).toHaveLength(3);
+    expect(dialogue.textContent).not.toContain("TRAITEUR");
+    fireEvent.click(within(dialogue).getByLabelText(/opération du 04\/04\/2026/));
+    fireEvent.click(within(dialogue).getByTestId("confirmer-semblables"));
+    await waitFor(() => expect(classer).toHaveBeenCalledTimes(3));
+    expect(classer.mock.calls.slice(1).map(c => c[0])).toMatchObject([
+      { transactionId: "y2", lignes: [{ compte: "6132", montant: "900.00" }], dateRattachement: null },
+      { transactionId: "y3", lignes: [{ compte: "6132", montant: "950.00" }], dateRattachement: null },
+    ]);
+    await waitFor(() => expect(screen.queryByTestId("semblables-rattachement")).toBeNull());
+    expect(screen.getByTestId("panneau-classees").textContent).toMatch(/3 opérations classées/);
+    expect(screen.getAllByTestId("panneau-ligne")).toHaveLength(2); // y4 laissée, traiteur intact
+  });
+
+  it("« Non, seulement celle-ci » : aucune autre opération n'est classée", async () => {
+    const s = base({ transactions: [t("y1", "2026-01-04", -900, "PRLV LOYER FICTIF REF 111"), t("y2", "2026-02-04", -900, "PRLV LOYER FICTIF REF 222")] });
+    const j = construireJournal(s);
+    const mouvements = j.ecritures.filter(e => e.lignes.some(l => l.compte === "4711")).map(e => { const l = e.lignes.find(x => x.compte === "4711")!; return { ecriture: e, compte: l.compte, debit: l.debit, credit: l.credit, retenu: l.debit }; });
+    render(<PanneauEcritures ouverture={{ titre: "Sorties", chiffre: { montant: 180000, mouvements, vide: "" } }} onFermer={() => undefined} actions={{ sources: s, ecritures: j.ecritures, onChange: vi.fn() }} />);
+    fireEvent.click(within(screen.getAllByTestId("panneau-ligne").find(l => l.textContent!.includes("REF 111"))!).getByTestId("valider-rattachement"));
+    fireEvent.click(within(await screen.findByTestId("semblables-rattachement")).getByRole("button", { name: /Non, seulement celle-ci/ }));
+    await waitFor(() => expect(screen.queryByTestId("semblables-rattachement")).toBeNull());
+    expect(classer).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByTestId("panneau-ligne")).toHaveLength(1);
   });
 });

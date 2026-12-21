@@ -7,7 +7,7 @@ import { avecCategorie, avecCompte, demandeClassement, erreurChoix, type ChoixRa
 
 // Données fictives uniquement.
 const p: PropositionRattachement = {
-  transactionId: "t-fictive", ecritureId: "banque:t-fictive", montant: 150000, libelle: "VIR CDC FICTIF", origine: "attente", compte: "", categorie: null,
+  transactionId: "t-fictive", ecritureId: "banque:t-fictive", montant: 150000, libelle: "VIR CDC FICTIF", origine: "attente", sortie: false, compte: "", categorie: null,
   decisions: 0, datePaiement: "2026-03-01", options: [], indication: null, aChoisir: true, reserve: null, factures: [], justificatif: false, sansAmbiguite: false,
 };
 const vide: ChoixRattachement = { compte: "", categorie: null, date: "2026-03-01", factureId: null };

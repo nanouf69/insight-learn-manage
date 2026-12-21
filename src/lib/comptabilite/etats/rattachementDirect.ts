@@ -12,6 +12,8 @@ export interface PropositionRattachement {
   transactionId: string; ecritureId: string; montant: number; libelle: string;
   /** « analogie » : charge déjà comptée d'après vos décisions passées ; « attente » : opération non classée (compte d'attente). */
   origine: "analogie" | "attente";
+  /** Vrai pour une sortie d'argent, faux pour un encaissement : un même libellé ne se propage jamais d'un sens à l'autre. */
+  sortie: boolean;
   /** Compte proposé ; vide quand rien n'est proposé ou que plusieurs comptes sont possibles : l'administrateur choisit. */
   compte: string; categorie: string | null; decisions: number; datePaiement: string;
   /** Comptes cités par la proposition d'une opération en attente (aucun, un ou plusieurs). */
@@ -57,7 +59,7 @@ export function propositionRattachement(e: Ecriture, sources: SourcesEtats, ecri
     const factures = facturesCompatibles(e, sources, ecritures);
     const sansAmbiguite = !e.analogie.reserve && factures.length === 0;
     return {
-      transactionId: idTransaction, ecritureId: e.id, montant: e.ttc, libelle: e.libelle, origine: "analogie",
+      transactionId: idTransaction, ecritureId: e.id, montant: e.ttc, libelle: e.libelle, origine: "analogie", sortie: true,
       compte: e.analogie.compte, categorie: e.analogie.categorie, decisions: e.analogie.decisions, datePaiement: e.dateOperation,
       options: [e.analogie.compte], indication: null, aChoisir: !sansAmbiguite,
       reserve: e.analogie.reserve, factures, justificatif, sansAmbiguite,
@@ -70,7 +72,7 @@ export function propositionRattachement(e: Ecriture, sources: SourcesEtats, ecri
   const cat = /^« (.+?) »/.exec(e.proposition ?? "")?.[1] ?? null;
   const factures = sortie ? facturesCompatibles(e, sources, ecritures) : [];
   return {
-    transactionId: idTransaction, ecritureId: e.id, montant: e.ttc, libelle: e.libelle, origine: "attente",
+    transactionId: idTransaction, ecritureId: e.id, montant: e.ttc, libelle: e.libelle, origine: "attente", sortie,
     compte: options.length === 1 ? options[0] : "", categorie: cat && COMPTE_PAR_CATEGORIE[cat] && options.length === 1 ? cat : null, decisions: 0, datePaiement: e.dateOperation,
     options, indication: e.proposition, aChoisir: options.length !== 1 || factures.length > 0,
     reserve: null, factures, justificatif, sansAmbiguite: false,
@@ -102,3 +104,23 @@ export function demandeClassement(p: PropositionRattachement, c: ChoixRattacheme
   };
 }
 export const resumeChoix = (c: ChoixRattachement) => `${c.compte} — ${libelleCompte(c.compte)}`;
+
+
+// Mots de la banque qui ne désignent ni le tiers ni l'objet : jamais utilisés pour rapprocher deux libellés.
+const MOTS_BANQUE = new Set(["prelevement", "prlv", "sepa", "virement", "vir", "inst", "instantane", "emis", "recu", "motif", "ben", "ref", "refdo", "refben", "ech", "echeance",
+  "emetteur", "mdt", "mandat", "carte", "paiement", "achat", "facture", "fact", "cb", "du", "de", "des", "le", "la", "les", "pour", "par", "europeen", "permanent", "web", "the", "and"]);
+/** Mots significatifs d'un libellé bancaire : mots entiers en lettres (3 et plus), sans références chiffrées ni vocabulaire de la banque. */
+export function motsLibelle(libelle: string | null | undefined): string[] {
+  return [...new Set(sansAccents(libelle).split(/[^a-z0-9]+/).filter(m => m.length >= 3 && /^[a-z]+$/.test(m) && !MOTS_BANQUE.has(m)))].sort();
+}
+/**
+ * Autres opérations de la fenêtre au libellé semblable : exactement les mêmes mots significatifs, même sens (sortie ou encaissement).
+ * Une opération qui a une facture fournisseur compatible est écartée : elle demande son propre choix. Rien n'est classé ici.
+ */
+export function lignesSemblables(source: PropositionRattachement, toutes: Iterable<PropositionRattachement>): PropositionRattachement[] {
+  const cle = motsLibelle(source.libelle).join(" ");
+  if (!cle) return [];
+  return [...toutes].filter(p => p.ecritureId !== source.ecritureId && p.sortie === source.sortie && p.factures.length === 0 && motsLibelle(p.libelle).join(" ") === cle);
+}
+/** Même compte et même catégorie que la ligne validée ; chaque opération garde sa propre date de paiement. */
+export const choixRepris = (c: ChoixRattachement, p: PropositionRattachement): ChoixRattachement => ({ compte: c.compte, categorie: c.categorie, date: p.datePaiement, factureId: null });

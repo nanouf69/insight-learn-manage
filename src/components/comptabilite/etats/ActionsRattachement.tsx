@@ -13,7 +13,7 @@ import { annulerClassement, classerOperation } from "@/lib/comptabilite/etats/le
 import { CLASSEMENT_MANUEL, COMPTES, COMPTES_CLASSEMENT, compteDeCategorie, libelleCompte } from "@/lib/comptabilite/etats/planComptable";
 import { CATEGORIES, getCat } from "@/lib/comptabilite/categoriesRapprochement";
 import {
-  avecCategorie, avecCompte, avecFacture, choixParDefaut, demandeClassement, erreurChoix, propositionRattachement,
+  avecCategorie, avecCompte, avecFacture, choixParDefaut, choixRepris, demandeClassement, erreurChoix, lignesSemblables, motsLibelle, propositionRattachement,
   type ChoixRattachement, type PropositionRattachement,
 } from "@/lib/comptabilite/etats/rattachementDirect";
 
@@ -39,29 +39,37 @@ export function useRattachements(mouvements: Mouvement[], actions: ActionsPannea
   const [edition, setEdition] = useState<string | null>(null);
   const [recap, setRecap] = useState(false);
   const [lot, setLot] = useState(false);
+  // Après une validation : autres lignes au même libellé, proposées pour le même classement (jamais appliqué d'office).
+  const [semblables, setSemblables] = useState<{ choix: ChoixRattachement; mots: string; ids: string[] } | null>(null);
   const verrou = useRef(new Set<string>());
-  useEffect(() => { setEtats({}); setSelection(new Set()); setEdition(null); setRecap(false); }, [mouvements]);
+  useEffect(() => { setEtats({}); setSelection(new Set()); setEdition(null); setRecap(false); setSemblables(null); }, [mouvements]);
 
   const etatDe = useCallback((id: string): Etat => etats[id] ?? { choix: choixParDefaut(propositions.get(id)!), operationId: "", modifie: false, envoi: false, fait: null, erreur: null, tranche: false }, [etats, propositions]);
   const maj = (id: string, v: Partial<Etat>) => setEtats(e => ({ ...e, [id]: { ...(e[id] ?? { choix: choixParDefaut(propositions.get(id)!), operationId: "", modifie: false, envoi: false, fait: null, erreur: null, tranche: false }), ...v } }));
   const changer = (id: string, choix: ChoixRattachement) => maj(id, { choix, modifie: true, tranche: true, erreur: null });
 
   /** Enregistre une ligne. L'identifiant de décision est gardé pour la ligne : un second envoi ne crée jamais un second classement. */
-  const valider = async (id: string, silencieux = false): Promise<boolean> => {
+  const valider = async (id: string, silencieux = false, choixImpose?: ChoixRattachement): Promise<boolean> => {
     const p = propositions.get(id);
     if (!p || !actions || verrou.current.has(id)) return false;
-    const e = etatDe(id);
+    const e = etatDe(id), choix = choixImpose ?? e.choix;
     if (e.fait) return true;
-    const refus = erreurChoix(p, e.choix, aujourdhui());
+    const refus = erreurChoix(p, choix, aujourdhui());
     if (refus) { maj(id, { erreur: refus }); return false; }
     const operationId = e.operationId || crypto.randomUUID();
-    verrou.current.add(id); maj(id, { envoi: true, erreur: null, operationId });
+    verrou.current.add(id); maj(id, { envoi: true, erreur: null, operationId, ...(choixImpose ? { choix, modifie: true, tranche: true } : {}) });
     try {
-      const classementId = await classerOperation(demandeClassement(p, e.choix, operationId));
-      const texte = `Classé en ${e.choix.compte} — ${libelleCompte(e.choix.compte)}, rattaché au ${jourFr(e.choix.date)}`;
+      const classementId = await classerOperation(demandeClassement(p, choix, operationId));
+      const texte = `Classé en ${choix.compte} — ${libelleCompte(choix.compte)}, rattaché au ${jourFr(choix.date)}`;
       maj(id, { envoi: false, fait: { classementId, texte }, operationId });
       setSelection(s => { const n = new Set(s); n.delete(id); return n; });
-      if (!silencieux) { toast.success(texte); actions.onChange(); }
+      if (!silencieux) {
+        toast.success(texte); actions.onChange();
+        if (!choix.factureId) {
+          const ids = lignesSemblables(p, propositions.values()).map(x => x.ecritureId).filter(x => x !== id && !etats[x]?.fait && !verrou.current.has(x));
+          if (ids.length) setSemblables({ choix, mots: motsLibelle(p.libelle).join(" ").toUpperCase(), ids });
+        }
+      }
       return true;
     } catch (x) {
       maj(id, { envoi: false, erreur: (x as Error).message, operationId });
@@ -89,7 +97,17 @@ export function useRattachements(mouvements: Mouvement[], actions: ActionsPannea
   };
   /** Lignes déjà classées dans cette fenêtre : retirées de la liste au fur et à mesure, réaffichables pour annuler. */
   const faits = useMemo(() => new Set(Object.keys(etats).filter(k => etats[k].fait)), [etats]);
-  return { faits, propositions, etatDe, changer, valider, annuler, selection, setSelection, selectionnable, edition, setEdition, recap, setRecap, lot, validerLot, actif: propositions.size > 0, enLecture: !!actions?.enLecture };
+  const validerSemblables = async (ids: string[]) => {
+    if (!actions || lot || !semblables) return;
+    setLot(true);
+    let ok = 0, ko = 0;
+    for (const id of ids) { const p = propositions.get(id); (p && await valider(id, true, choixRepris(semblables.choix, p))) ? ok++ : ko++; }
+    setLot(false); setSemblables(null);
+    if (ok) toast.success(`${ok} autre(s) opération(s) classée(s) de la même façon${ko ? ` — ${ko} refusée(s), motif affiché sur la ligne` : ""}`);
+    else if (ko) toast.error(`${ko} classement(s) refusé(s) : le motif est affiché sur chaque ligne`);
+    actions.onChange();
+  };
+  return { semblables, setSemblables, validerSemblables, faits, propositions, etatDe, changer, valider, annuler, selection, setSelection, selectionnable, edition, setEdition, recap, setRecap, lot, validerLot, actif: propositions.size > 0, enLecture: !!actions?.enLecture };
 }
 type Rattachements = ReturnType<typeof useRattachements>;
 
@@ -203,6 +221,46 @@ export function BarreRattachement({ r, visibles }: { r: Rattachements; visibles:
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <DialogueSemblables r={r} />
     </div>
+  );
+}
+
+/** Après une validation : propose le même classement aux autres lignes de mêmes mots ; rien n'est enregistré sans confirmation. */
+function DialogueSemblables({ r }: { r: Rattachements }) {
+  const s = r.semblables;
+  const [exclus, setExclus] = useState<Set<string>>(new Set());
+  useEffect(() => { setExclus(new Set()); }, [s]);
+  if (!s) return null;
+  const retenus = s.ids.filter(id => !exclus.has(id));
+  const total = retenus.reduce((t, id) => t + (r.propositions.get(id)?.montant ?? 0), 0);
+  return (
+    <Dialog open onOpenChange={o => { if (!o && !r.lot) r.setSemblables(null); }}>
+      <DialogContent className="flex max-h-[85vh] max-w-3xl flex-col" data-testid="semblables-rattachement">
+        <DialogHeader>
+          <DialogTitle>{s.ids.length} autre(s) opération(s) avec les mêmes mots : « {s.mots} »</DialogTitle>
+          <DialogDescription>
+            Les classer aussi en <strong>{s.choix.compte} — {libelleCompte(s.choix.compte)}</strong>{s.choix.categorie ? ` (${libelleCategorie(s.choix.categorie)})` : ""} ? Chacune garde sa propre date de paiement.
+            Aucun HT ni TVA n'est ajouté, un justificatif manquant reste manquant, et chaque décision est annulable ensuite. Décochez celles à laisser.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="min-h-0 flex-1 overflow-auto rounded-md border">
+          <table className="w-full text-xs">
+            <thead className="sticky top-0 bg-background text-left"><tr><th className="p-1.5" /><th className="p-1.5">Payé le</th><th className="p-1.5">Libellé</th><th className="p-1.5 text-right">Montant</th></tr></thead>
+            <tbody>{s.ids.map(id => { const p = r.propositions.get(id)!; return (
+              <tr key={id} className="border-t align-top" data-testid="semblable-ligne">
+                <td className="p-1.5"><input type="checkbox" className="h-4 w-4" checked={!exclus.has(id)} disabled={r.lot} aria-label={`Classer aussi l'opération du ${jourFr(p.datePaiement)} de ${euros(p.montant)}`}
+                  onChange={x => setExclus(e => { const n = new Set(e); x.target.checked ? n.delete(id) : n.add(id); return n; })} /></td>
+                <td className="whitespace-nowrap p-1.5">{jourFr(p.datePaiement)}</td><td className="p-1.5">{p.libelle}</td><td className="whitespace-nowrap p-1.5 text-right tabular-nums">{euros(p.montant)}</td>
+              </tr>
+            ); })}</tbody>
+          </table>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => r.setSemblables(null)} disabled={r.lot}>Non, seulement celle-ci</Button>
+          <Button onClick={() => r.validerSemblables(retenus)} disabled={r.lot || r.enLecture || !retenus.length} data-testid="confirmer-semblables">{r.lot ? "Enregistrement…" : `Classer aussi ces ${retenus.length} opération(s) — ${euros(total)}`}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
