@@ -25,3 +25,19 @@ export async function desactiverCompte(apprenantId: string, authUserId: string) 
     throw new Error('Désactivation demandée, mais statut non confirmé. Vérifiez le compte avant de réessayer.');
   }
 }
+
+/** Réactive un compte désactivé à la main ; le serveur refuse un compte fermé après l'attestation. Aucun e-mail. */
+export async function reactiverCompte(apprenantId: string, authUserId: string) {
+  const { data, error } = await supabase.functions.invoke('delete-apprenant-account', {
+    body: { apprenant_id: apprenantId, action: 'reactiver' },
+  });
+  if (error || data?.error || data?.success !== true) {
+    let message = data?.error || error?.message || 'Réactivation non confirmée';
+    try { const corps = await (error as any)?.context?.json?.(); if (corps?.error) message = corps.error; } catch { /* message générique conservé */ }
+    throw new Error(message);
+  }
+  const apres = await lireStatutCompte(authUserId);
+  if (!apres.found || apres.banned === true) {
+    throw new Error('Réactivation demandée, mais le compte est encore bloqué. Vérifiez avant de réessayer.');
+  }
+}

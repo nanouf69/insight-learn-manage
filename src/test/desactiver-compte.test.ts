@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { functions: { invoke } } }));
-import { desactiverCompte } from '@/components/crm/apprenant-sections/desactiverCompte';
+import { desactiverCompte, reactiverCompte } from '@/components/crm/apprenant-sections/desactiverCompte';
 
 describe('Désactivation individuelle sans suppression ni e-mail', () => {
   beforeEach(() => invoke.mockReset());
@@ -31,5 +31,27 @@ describe('Désactivation individuelle sans suppression ni e-mail', () => {
       .mockResolvedValueOnce({ data: { success: true } })
       .mockResolvedValueOnce({ data: { found: true, banned: false } });
     await expect(desactiverCompte('dossier-fictif', 'compte-fictif')).rejects.toThrow('statut non confirmé');
+  });
+});
+
+describe('Réactivation depuis la fiche, sans e-mail', () => {
+  beforeEach(() => invoke.mockReset());
+  it('demande la réactivation du seul dossier et relit le statut', async () => {
+    invoke.mockResolvedValueOnce({ data: { success: true, etat: 'debloque' } })
+      .mockResolvedValueOnce({ data: { found: true, banned: false } });
+    await reactiverCompte('dossier-fictif', 'compte-fictif');
+    expect(invoke.mock.calls).toEqual([
+      ['delete-apprenant-account', { body: { apprenant_id: 'dossier-fictif', action: 'reactiver' } }],
+      ['apprenant-auth-status', { body: { auth_user_id: 'compte-fictif' } }],
+    ]);
+  });
+  it('affiche le refus du serveur (compte fermé après attestation)', async () => {
+    invoke.mockResolvedValueOnce({ data: null, error: { message: 'non-2xx', context: { json: async () => ({ error: 'Ce compte a été fermé après l\'envoi de l\'attestation' }) } } });
+    await expect(reactiverCompte('dossier-fictif', 'compte-fictif')).rejects.toThrow('attestation');
+    expect(invoke).toHaveBeenCalledTimes(1);
+  });
+  it('ne déclare pas réactivé un compte encore bloqué', async () => {
+    invoke.mockResolvedValueOnce({ data: { success: true } }).mockResolvedValueOnce({ data: { found: true, banned: true } });
+    await expect(reactiverCompte('dossier-fictif', 'compte-fictif')).rejects.toThrow('encore bloqué');
   });
 });

@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Loader2, Power } from 'lucide-react';
+import { Loader2, Power, Unlock } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { desactiverCompte, lireStatutCompte } from './desactiverCompte';
+import { desactiverCompte, lireStatutCompte, reactiverCompte } from './desactiverCompte';
 
 interface Props {
   apprenantId: string;
@@ -42,13 +42,35 @@ export function DesactiverCompteButton({ apprenantId, authUserId, nom, onDesacti
     }
   };
 
+  const reactiver = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await reactiverCompte(apprenantId, authUserId);
+      toast.success('Compte réactivé — l’élève peut de nouveau se connecter. Aucun e-mail envoyé.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Réactivation non confirmée');
+    } finally {
+      await statut.refetch();
+      onDesactive();
+      setBusy(false);
+    }
+  };
+
+  if (bloque) {
+    return <Button variant="outline" size="sm" className="border-primary/50 text-primary hover:bg-primary/10" disabled={busy} onClick={reactiver} data-testid="reactiver-compte">
+      {busy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Unlock className="w-4 h-4 mr-2" />}
+      Réactiver le compte
+    </Button>;
+  }
+
   return <>
     <Button variant="outline" size="sm" className="text-destructive border-destructive/40 hover:bg-destructive/10"
-      disabled={busy || statut.isPending || statut.isError || !statut.data?.found || bloque}
+      disabled={busy || statut.isPending || statut.isError || !statut.data?.found}
       title={statut.isError ? 'Statut du compte non vérifiable' : undefined}
       onClick={() => setOpen(true)}>
       {busy || statut.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Power className="w-4 h-4 mr-2" />}
-      {bloque ? 'Compte désactivé' : 'Désactiver le compte'}
+      Désactiver le compte
     </Button>
     <AlertDialog open={open} onOpenChange={(value) => { if (!busy) setOpen(value); }}>
       <AlertDialogContent>

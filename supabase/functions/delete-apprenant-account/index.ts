@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { reactiverSiDesactive, depsReactivation } from "../_shared/reactivationCompte.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -59,7 +60,7 @@ serve(async (req) => {
       });
     }
 
-    const { apprenant_id } = await req.json();
+    const { apprenant_id, action } = await req.json();
 
     if (!apprenant_id) {
       return new Response(
@@ -71,7 +72,7 @@ serve(async (req) => {
     // Get apprenant with auth_user_id
     const { data: apprenant, error: fetchErr } = await supabaseAdmin
       .from("apprenants")
-      .select("auth_user_id, nom, prenom, email")
+      .select("auth_user_id, nom, prenom, email, compte_cours_archive_at, compte_cours_archive_par, emails_bloques")
       .eq("id", apprenant_id)
       .single();
 
@@ -90,6 +91,22 @@ serve(async (req) => {
     }
 
     const authUserId = apprenant.auth_user_id;
+
+    // Réactivation demandée depuis la fiche (21/12) : mêmes règles que le renvoi des accès, sans e-mail.
+    // Jamais un compte fermé après l'attestation de fin de formation ni un blocage d'origine inconnue.
+    if (action === "reactiver") {
+      const issue = await reactiverSiDesactive(depsReactivation(supabaseAdmin, "delete-apprenant-account"), {
+        apprenantId: apprenant_id, userId: authUserId, acteur: callerUser.id,
+        archiveAt: apprenant.compte_cours_archive_at ?? null, archivePar: apprenant.compte_cours_archive_par ?? null,
+        emailsBloques: apprenant.emails_bloques === true, autorise: true,
+      });
+      if (issue.etat === "refus") {
+        return new Response(JSON.stringify({ error: issue.message, code: issue.code }),
+          { status: issue.http, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      return new Response(JSON.stringify({ success: true, etat: issue.etat }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
 
     // Règle absolue (30/09) : la « suppression » d'un compte cours devient un ARCHIVAGE.
     // Aucune donnée élève n'est supprimée (Qualiopi / CPF) : le compte est seulement désactivé.

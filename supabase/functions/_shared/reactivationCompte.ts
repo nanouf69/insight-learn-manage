@@ -46,7 +46,7 @@ export async function reactiverSiDesactive(deps: DepsReactivation, d: DemandeRea
   return { etat: "debloque" };
 }
 
-export function depsReactivation(admin: any): DepsReactivation {
+export function depsReactivation(admin: any, origine = "resend-credentials"): DepsReactivation {
   const bloque = (u: any) => !!u?.banned_until && new Date(u.banned_until) > new Date();
   return {
     async compteBloque(userId) {
@@ -67,7 +67,7 @@ export function depsReactivation(admin: any): DepsReactivation {
     async journaliser(apprenantId, acteur, avant) {
       const { error } = await admin.from("audit_journal").insert({
         operation: "compte_cours.reactivation", cible_type: "apprenants", cible_id: apprenantId, apprenant_id: apprenantId,
-        auteur: acteur, avant, apres: { compte_cours_archive_at: null }, origine: "resend-credentials",
+        auteur: acteur, avant, apres: { compte_cours_archive_at: null }, origine,
       });
       return !error;
     },
