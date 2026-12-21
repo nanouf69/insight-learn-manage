@@ -2661,6 +2661,13 @@
       "when": 1797871670449,
       "tag": "0379_changement_email_apprenant",
       "breakpoints": true
+    },
+    {
+      "idx": 380,
+      "version": "7",
+      "when": 1797872179982,
+      "tag": "0380_categorie_dons",
+      "breakpoints": true
     }
   ]
 }

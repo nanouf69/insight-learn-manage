@@ -14,6 +14,7 @@ export const CATEGORIES_JUSTIFICATIFS: { value: string; libelle: string }[] = [
   { value: "abonnement_logiciel", libelle: "Abonnement logiciel / CRM" },
   { value: "attente_facture_prestataire", libelle: "En attente de la facture du prestataire" },
   { value: "prestations_service", libelle: "Prestations de service" },
+  { value: "dons", libelle: "Dons versés" },
   { value: "loyer", libelle: "Loyer" },
   { value: "assurance", libelle: "Assurance" },
   { value: "salaires_formateurs", libelle: "Formateurs" },

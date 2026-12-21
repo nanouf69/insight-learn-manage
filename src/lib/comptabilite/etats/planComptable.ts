@@ -22,7 +22,7 @@ export const COMPTES: Record<string, string> = {
   "6061": "Fournitures non stockables (carburant, électricité)", "6063": "Fournitures d'entretien et petit équipement", "6064": "Fournitures administratives",
   "611": "Sous-traitance générale (formateurs, prestations)", "6132": "Locations immobilières", "6135": "Locations mobilières",
   "6152": "Entretien et réparations sur biens immobiliers", "6155": "Entretien et réparations sur biens mobiliers (véhicules)", "616": "Primes d'assurances",
-  "6226": "Honoraires", "623": "Publicité, publications, relations publiques", "6251": "Voyages et déplacements", "6257": "Réceptions (repas)",
+  "6226": "Honoraires", "623": "Publicité, publications, relations publiques", "6238": "Dons versés", "6251": "Voyages et déplacements", "6257": "Réceptions (repas)",
   "626": "Frais postaux et de télécommunications", "627": "Services bancaires et assimilés", "6288": "Autres services extérieurs (frais d'examen CMA)",
   "635": "Autres impôts, taxes et versements assimilés", "641": "Rémunérations du personnel", "645": "Cotisations de sécurité sociale et de prévoyance",
   "651": "Redevances pour licences et logiciels", "658": "Charges diverses de gestion courante",
@@ -65,6 +65,7 @@ export const COMPTE_PAR_CATEGORIE: Record<string, { compte: string; reserve?: st
   impots: { compte: "635", reserve: "nature de l'impôt non précisée (impôt sur les bénéfices, CFE, TVA…) : à confirmer" },
   dividendes: { compte: "457", reserve: "dividende payé : la décision d'affectation du résultat n'est pas enregistrée" },
   compte_courant_associe: { compte: "455" },
+  dons: { compte: "6238", reserve: "don versé : bénéficiaire, reçu fiscal et caractère déductible non vérifiés ; aucune réduction d'impôt ni TVA retenue d'office" },
 };
 export const SEUIL_IMMOBILISATION_CENTIMES = 50_000;
 /**
@@ -119,6 +120,7 @@ export const SECTIONS_RESULTAT: SectionResultat[] = [
     { cle: "entretien", libelle: "Entretien et réparations", prefixes: ["615"] },
     { cle: "assurances", libelle: "Assurances", prefixes: ["616"] },
     { cle: "honoraires", libelle: "Honoraires", prefixes: ["622"] },
+    { cle: "dons", libelle: "Dons versés", prefixes: ["6238"] },
     { cle: "publicite", libelle: "Publicité", prefixes: ["623"] },
     { cle: "deplacements", libelle: "Déplacements et repas", prefixes: ["624", "625"] },
     { cle: "telecom", libelle: "Télécommunications et frais postaux", prefixes: ["626"] },

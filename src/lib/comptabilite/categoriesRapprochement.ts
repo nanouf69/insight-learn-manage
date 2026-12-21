@@ -12,6 +12,7 @@ export const CATEGORIES = [
   { value: "abonnement_logiciel", label: "💻 Abonnement logiciel / CRM", color: "bg-fuchsia-100 text-fuchsia-700" },
   { value: "attente_facture_prestataire", label: "🧾 En attente de la facture du prestataire", color: "bg-amber-100 text-amber-700" },
   { value: "prestations_service", label: "🤝 Prestations de service", color: "bg-blue-100 text-blue-700" },
+  { value: "dons", label: "🎁 Dons", color: "bg-rose-100 text-rose-700" },
   { value: "loyer", label: "🏢 Loyer", color: "bg-indigo-100 text-indigo-700" },
   { value: "assurance", label: "🛡️ Assurance", color: "bg-green-100 text-green-700" },
   { value: "salaires_formateurs", label: "👨‍🏫 Formateurs", color: "bg-teal-100 text-teal-700" },
