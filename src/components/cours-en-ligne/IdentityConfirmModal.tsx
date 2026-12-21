@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, CheckCircle2, Loader2, RotateCcw, X, ShieldCheck, LogOut, UserCheck, User } from "lucide-react";
+import { Camera, CheckCircle2, ImageUp, Loader2, RotateCcw, X, ShieldCheck, LogOut, UserCheck, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { uploadInscriptionDocument } from "@/lib/documentUpload";
+import { jpegDepuisFichier, refusFichierPhoto } from "@/lib/photoDepuisFichier";
 
 interface IdentityConfirmModalProps {
   show: boolean;
@@ -55,6 +56,8 @@ function IdentityConfirmation({
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const actionEnCours = useRef(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const fichierRef = useRef<HTMLInputElement | null>(null);
+  const [lectureFichier, setLectureFichier] = useState(false);
   const streamRef = useRef<MediaStream | null>(null);
   const cameraRequest = useRef(0);
   const captureOperation = useRef<string | null>(null);
@@ -158,6 +161,28 @@ function IdentityConfirmation({
     } catch {
       closeCamera();
       setCameraError("La photo n’a pas pu être prise. Réessayez, ou utilisez « Non, me déconnecter ».");
+    }
+  }
+
+  // Photo choisie dans le téléphone : même suite que la capture (aperçu local, puis « Enregistrer la photo »).
+  async function choisirFichier(fichier: File | undefined) {
+    if (!fichier || lectureFichier || savingPhoto || loggingOut) return;
+    setCameraError(null);
+    setSaveError(null);
+    const refus = refusFichierPhoto(fichier);
+    if (refus) { setCameraError(refus); return; }
+    closeCamera();
+    setLectureFichier(true);
+    try {
+      const photo = await jpegDepuisFichier(fichier);
+      setLivePhoto(photo.dataUrl);
+      setLivePhotoFile(photo.fichier);
+      captureOperation.current = crypto.randomUUID();
+      setPhotoSaved(false);
+    } catch {
+      setCameraError("Cette photo ne peut pas être lue sur cet appareil. Choisissez-en une autre ou prenez une photo en direct.");
+    } finally {
+      setLectureFichier(false);
     }
   }
 
@@ -440,6 +465,21 @@ function IdentityConfirmation({
                         : "Prendre une photo en direct"}
                 </Button>
                 )}
+                {photoAbsente && !photoSaved && (
+                  <>
+                    <input ref={fichierRef} type="file" accept="image/*" className="hidden" aria-label="Choisir une photo dans le téléphone"
+                      onChange={(event) => { const f = event.target.files?.[0]; event.target.value = ""; void choisirFichier(f); }} />
+                    <Button
+                      variant="outline"
+                      onClick={() => fichierRef.current?.click()}
+                      disabled={cameraPending || savingPhoto || loggingOut || lectureFichier}
+                      className="border-2 border-red-600 text-red-700 font-bold text-base hover:bg-red-50 hover:text-red-800 dark:border-red-400 dark:text-red-300 dark:hover:bg-red-950/40 dark:hover:text-red-200"
+                    >
+                      {lectureFichier ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ImageUp className="mr-2 h-4 w-4" />}
+                      {lectureFichier ? "Lecture de la photo…" : "Choisir une photo dans le téléphone"}
+                    </Button>
+                  </>
+                )}
                 {cameraPending && <Button variant="outline" onClick={closeCamera}>Annuler</Button>}
               </div>
             )}
@@ -452,7 +492,7 @@ function IdentityConfirmation({
               <p className="text-sm text-muted-foreground">
                 {livePhotoFile
                   ? "Enregistrez la photo pour pouvoir confirmer votre identité."
-                  : "Aucune photo d’identité dans votre dossier : prenez une photo en direct puis enregistrez-la pour confirmer."}
+                  : "Aucune photo d’identité dans votre dossier : prenez une photo en direct ou choisissez-en une dans votre téléphone, puis enregistrez-la pour confirmer."}
               </p>
             )}
             {erreurLecture && (
