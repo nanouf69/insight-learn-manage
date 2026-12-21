@@ -607,44 +607,25 @@ Deno.serve(async (req) => {
     }
 
     // ---------- PUBLIC (jeton personnel) : adresse e-mail de contact confirmée à l'étape 12 ----------
-    // Écrit uniquement apprenants.email de CE dossier (identifiant + jeton signé). Ne touche jamais
-    // au compte de connexion ; refuse si l'adresse appartient déjà à une autre fiche (aucune fusion).
+    // Écrit uniquement apprenants.email de CE dossier (identifiant + jeton signé). Ne change jamais
+    // l'identifiant d'un compte existant ; refuse si l'adresse appartient déjà à une autre fiche (aucune fusion).
     if (action === "confirmer_email_contact") {
       const apprenantId = typeof body?.apprenant_id === "string" ? body.apprenant_id : "";
       const sessionToken = typeof body?.session_token === "string" ? body.session_token : "";
       if (!apprenantId || !(await verifySessionToken(apprenantId, sessionToken))) {
         return json({ error: "Session d'inscription expirée. Rouvrez votre lien d'invitation." }, 403);
       }
-      const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
-      if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-        return json({ error: "Adresse e-mail invalide.", code: "email_invalide" }, 400);
-      }
-      const { data: fiche, error: fErr } = await supabase.from("apprenants")
-        .select("id, email").eq("id", apprenantId).is("deleted_at", null).maybeSingle();
-      if (fErr) return json({ error: "Lecture du dossier indisponible. Réessayez." }, 500);
-      if (!fiche) return json({ error: "Dossier introuvable." }, 404);
-      const ancienne = String(fiche.email || "").trim();
-      if (ancienne.toLowerCase() === email) {
-        return json({ success: true, email: ancienne, ancienne_adresse: ancienne, modifiee: false });
-      }
-      const { data: autres, error: cErr } = await supabase.from("apprenants")
-        .select("id").ilike("email", email.replace(/[\\%_]/g, (c) => "\\" + c)).neq("id", apprenantId).is("deleted_at", null).limit(1);
-      if (cErr) return json({ error: "Vérification de l'adresse indisponible. Réessayez." }, 500);
-      if ((autres ?? []).length > 0) {
-        return json({
-          error: "Cette adresse e-mail est déjà utilisée par un autre dossier. Gardez votre adresse actuelle ou contactez le centre (contact@ftransport.fr, 04 28 29 60 91).",
-          code: "email_conflit",
-        }, 409);
-      }
-      const base = supabase.from("apprenants").update({ email }).eq("id", apprenantId);
-      const { data: maj, error: uErr } = await (fiche.email == null ? base.is("email", null) : base.eq("email", fiche.email))
-        .select("id, email");
-      if (uErr) return json({ error: "Enregistrement de l'adresse impossible. Réessayez." }, 500);
-      if (!maj || maj.length !== 1 || String(maj[0].email).toLowerCase() !== email) {
-        return json({ error: "Votre dossier a changé pendant l'envoi. Réessayez.", code: "email_concurrent" }, 409);
-      }
-      console.log("confirmer_email_contact", apprenantId, "modifiée");
-      return json({ success: true, email, ancienne_adresse: ancienne, modifiee: true });
+      // Logique unique : un élève qui a déjà un compte ne change pas son identifiant par ce lien
+      // (refus explicite, le centre s'en charge) ; sans compte, seule la fiche change.
+      // Chargement à la demande : ce fichier garde un seul import statique (banc d'essai existant).
+      const { changerEmail } = await import("../_shared/changementEmail.ts");
+      const { depsChangementEmail } = await import("../_shared/changementEmailDeps.ts");
+      const r = await changerEmail(depsChangementEmail(supabase), {
+        apprenantId, email: body?.email, origine: "eleve_dossier_bienvenue", acteur: null, parcoursEleve: true,
+      });
+      if (r.ok === false) return json({ error: r.message, code: r.code }, r.http);
+      console.log("confirmer_email_contact", apprenantId, r.statut);
+      return json({ success: true, email: r.email, ancienne_adresse: r.ancienne, modifiee: r.statut === "applique" });
     }
 
     return json({ error: "Action inconnue" }, 400);

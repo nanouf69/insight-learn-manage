@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ClipboardCheck, CheckCircle2, XCircle, UserX, Search, RotateCcw, Plus, X, Upload, FileText, Trash2, Download, Users, Mail, GraduationCap, Calendar, MessageSquare, CalendarPlus, Maximize2, Minimize2, ZoomIn, ZoomOut } from "lucide-react";
 import { toast } from "sonner";
+import { changerEmailApprenant, compteRenduChangement } from "@/lib/changementEmailApprenant";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose, DialogTrigger } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
@@ -187,10 +188,19 @@ function InlineEmailApprenant({ apprenantId, value, onSaved }: { apprenantId: st
       return;
     }
     setSaving(true);
-    const { error } = await supabase.from('apprenants').update({ email: trimmed || null }).eq('id', apprenantId);
-    setSaving(false);
-    if (error) { toast.error("Erreur : " + error.message); return; }
-    toast.success("Adresse e-mail enregistrée");
+    if (trimmed) {
+      // Compte de connexion, fiche et profil changent ensemble côté serveur.
+      const r = await changerEmailApprenant(apprenantId, trimmed);
+      setSaving(false);
+      if (r.ok === false) { toast.error(r.message, { duration: 20000 }); return; }
+      toast.success(compteRenduChangement(r), { duration: 12000 });
+    } else {
+      // Vider l'adresse : refusé par le serveur si l'élève a un compte.
+      const { error } = await supabase.from('apprenants').update({ email: null }).eq('id', apprenantId);
+      setSaving(false);
+      if (error) { toast.error("Erreur : " + error.message, { duration: 20000 }); return; }
+      toast.success("Adresse e-mail retirée");
+    }
     setEditing(false);
     onSaved?.();
   };

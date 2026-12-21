@@ -2944,6 +2944,58 @@ export type Database = {
         }
         Relationships: []
       }
+      changements_email_apprenant: {
+        Row: {
+          acteur: string | null
+          ancienne_connexion: string | null
+          ancienne_fiche: string | null
+          apprenant_id: string
+          auth_user_id: string | null
+          cree_le: string
+          erreur: string | null
+          id: string
+          notif_ancienne: string | null
+          notif_nouvelle: string | null
+          nouvelle: string
+          origine: string
+          statut: string
+          termine_le: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          acteur?: string | null
+          ancienne_connexion?: string | null
+          ancienne_fiche?: string | null
+          apprenant_id: string
+          auth_user_id?: string | null
+          cree_le?: string
+          erreur?: string | null
+          id?: string
+          notif_ancienne?: string | null
+          notif_nouvelle?: string | null
+          nouvelle: string
+          origine: string
+          statut?: string
+          termine_le?: string | null
+        }
+        Update: {
+          acteur?: string | null
+          ancienne_connexion?: string | null
+          ancienne_fiche?: string | null
+          apprenant_id?: string
+          auth_user_id?: string | null
+          cree_le?: string
+          erreur?: string | null
+          id?: string
+          notif_ancienne?: string | null
+          notif_nouvelle?: string | null
+          nouvelle?: string
+          origine?: string
+          statut?: string
+          termine_le?: string | null
+        }
+        Relationships: []
+      }
       cma_planning_attente: {
         Row: {
           candidats_ids: string[]
@@ -12951,6 +13003,10 @@ export type Database = {
           _confirmation_portail: string
           _motif: string
         }
+        Returns: Json
+      }
+      appliquer_email_apprenant: {
+        Args: { p_apprenant: string; p_attendu: string; p_nouveau: string }
         Returns: Json
       }
       apply_admin_canonical_quiz_actions: {

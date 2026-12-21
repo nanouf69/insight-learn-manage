@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { useQuery } from '@tanstack/react-query';
 import { lireExtensionAcces } from '@/lib/crmActionsEleve';
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
+import { changerEmailApprenant, compteRenduChangement } from "@/lib/changementEmailApprenant";
 import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -19,14 +22,17 @@ interface Props {
 }
 
 /**
- * Affichage seul : aucun compte, e-mail, mot de passe, module, date ou donnée
- * pédagogique n'est modifié ici. Le statut est calculé à partir des données existantes.
+ * Statut calculé à partir des données existantes. Seule action possible : aligner l'identifiant
+ * de connexion sur l'adresse de la fiche, sur clic confirmé de l'administrateur (même compte,
+ * même mot de passe, aucune donnée pédagogique touchée).
  */
 export function CompteStatutBadge({ apprenant }: Props) {
   const extension = useQuery({ queryKey: ['extension-acces', apprenant?.id], enabled: !!apprenant?.id, queryFn: () => lireExtensionAcces(apprenant.id), retry: false });
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
   const [lastConnexion, setLastConnexion] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [relecture, setRelecture] = useState(0);
+  const [alignement, setAlignement] = useState(false);
 
   const authUserId: string | null = apprenant?.auth_user_id ?? null;
 
@@ -60,7 +66,7 @@ export function CompteStatutBadge({ apprenant }: Props) {
     return () => {
       active = false;
     };
-  }, [authUserId, apprenant?.id]);
+  }, [authUserId, apprenant?.id, relecture]);
 
   if (loading) {
     return (
@@ -142,10 +148,26 @@ export function CompteStatutBadge({ apprenant }: Props) {
             E-mail de connexion différent de la fiche
           </Badge>
         )}
+        {emailDivergent && (
+          <Button
+            variant="outline" size="sm" className="h-6 text-xs" disabled={alignement} data-testid="aligner-identifiant"
+            onClick={async () => {
+              if (!window.confirm(`Identifiant de connexion actuel : ${authStatus?.email}\nAdresse de la fiche : ${apprenant.email}\n\nUtiliser l'adresse de la fiche comme identifiant de connexion ?\nLe compte et le mot de passe restent les mêmes. L'élève devra se connecter avec ${apprenant.email}. Un avis est envoyé aux deux adresses.`)) return;
+              setAlignement(true);
+              const r = await changerEmailApprenant(apprenant.id, apprenant.email);
+              setAlignement(false);
+              if (r.ok === false) { toast.error(r.message, { duration: 20000 }); return; }
+              toast.success(compteRenduChangement(r), { duration: 15000 });
+              setRelecture((n) => n + 1);
+            }}
+          >
+            {alignement ? "Modification…" : "Utiliser l'adresse de la fiche pour la connexion"}
+          </Button>
+        )}
       </div>
       {authUserId && (
         <p className="text-xs text-muted-foreground">
-          Connexion : {authStatus?.email || "inconnue"} ·{" "}
+          Identifiant de connexion : {authStatus?.email || "inconnu"} ·{" "}
           {derniereConnexion
             ? `dernière connexion réussie le ${format(new Date(derniereConnexion), "dd/MM/yyyy à HH:mm", { locale: fr })}`
             : "aucune connexion réussie à ce jour"}

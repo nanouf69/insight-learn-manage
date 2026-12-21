@@ -19,6 +19,7 @@ import { MODULES_DATA } from "@/components/cours-en-ligne/formations-data";
 import { FORMATION_MODULES, ALL_MODULES, MANAGED_MODULE_IDS as MANAGED_IDS_CONFIG } from "@/components/cours-en-ligne/modules-config";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
+import { changerEmailApprenant, compteRenduChangement } from "@/lib/changementEmailApprenant";
 import { supabase } from "@/integrations/supabase/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
@@ -593,13 +594,34 @@ export function ApprenantEditForm({ apprenant, open, onOpenChange }: ApprenantEd
       const oldEmail = (apprenant.email || "").trim().toLowerCase();
       const newEmail = (updateData.email || "").trim().toLowerCase();
       const emailChanged = !!newEmail && newEmail !== oldEmail;
+      const aUnCompte = !!(apprenant as any).auth_user_id;
+
+      // Adresse : le serveur change ensemble le compte de connexion, la fiche et le profil.
+      // Un refus arrête tout l'enregistrement : jamais de fiche modifiée avec un identifiant resté ancien.
+      const emailASynchroniser = !!newEmail && (updateData.email !== apprenant.email);
+      if (!newEmail && oldEmail && aUnCompte) {
+        toast.error("Cet élève a un compte : son adresse sert d'identifiant de connexion et ne peut pas être vidée. Rien n'a été enregistré.", { duration: 15000 });
+        return;
+      }
+      if (emailASynchroniser) {
+        const r = await changerEmailApprenant(apprenant.id, newEmail);
+        if (r.ok === false) {
+          toast.error(`${r.message} Les autres modifications de la fiche n'ont pas été enregistrées.`, { duration: 20000 });
+          return;
+        }
+        if (r.statut === "applique") toast.success(compteRenduChangement(r), { duration: 15000 });
+      }
+      const { email: _emailDejaTraite, ...autresChamps } = updateData;
 
       const { error } = await supabase
         .from('apprenants')
-        .update(updateData)
+        .update(emailASynchroniser ? autresChamps : updateData)
         .eq('id', apprenant.id);
 
-      if (error) throw error;
+      if (error) {
+        if (emailASynchroniser) toast.error("L'adresse a bien été changée, mais les autres modifications n'ont pas été enregistrées.", { duration: 20000 });
+        throw error;
+      }
 
       toast.success("Apprenant modifié avec succès");
 

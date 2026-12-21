@@ -4,6 +4,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { sendBrandedEmail } from "../_shared/send-branded-email.ts";
 import { redactForHistory, HISTORY_ACCESS_NOTE, generateSetPasswordLink, setPasswordBlock, generateEasyPassphrase } from "../_shared/credential-secrets.ts";
 import { MOTS_PHRASE_DE_PASSE } from "../_shared/passphrase-words.ts";
+import { changerEmail } from "../_shared/changementEmail.ts";
+import { depsChangementEmail } from "../_shared/changementEmailDeps.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -122,23 +124,19 @@ serve(async (req) => {
       Object.assign(apprenant, accessUpdates);
     }
 
-    // Sync auth email with apprenant email (évite que l'email reçu affiche un
-    // email différent de celui du compte de connexion)
-    const { data: authUserData } = await supabaseAdmin.auth.admin.getUserById(apprenant.auth_user_id);
-    const currentAuthEmail = authUserData?.user?.email?.toLowerCase().trim();
-    const targetEmail = apprenant.email.toLowerCase().trim();
-    if (currentAuthEmail && currentAuthEmail !== targetEmail) {
-      const { error: updateErr } = await supabaseAdmin.auth.admin.updateUserById(
-        apprenant.auth_user_id,
-        { email: targetEmail, email_confirm: true }
+    // L'identifiant de connexion suit l'adresse de la fiche, par la logique unique
+    // (collisions refusées, compte et fiche ensemble, journal) — jamais de mise à jour partielle.
+    const sync = await changerEmail(depsChangementEmail(supabaseAdmin), {
+      apprenantId: apprenant_id, email: apprenant.email, origine: "renvoi_identifiants", acteur: claims.claims.sub, sansAvisNouvelle: true,
+    });
+    if (sync.ok === false) {
+      return new Response(
+        JSON.stringify({ error: sync.message, code: sync.code }),
+        { status: sync.http, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
-      if (updateErr) {
-        return new Response(
-          JSON.stringify({ error: updateErr.message }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-        );
-      }
     }
+    const targetEmail = sync.email;
+    apprenant.email = sync.email;
 
     let tempPassword: string | null = null;
     let resetLink: string | null = null;
