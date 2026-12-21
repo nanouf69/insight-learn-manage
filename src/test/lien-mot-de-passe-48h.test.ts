@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DUREE_LIEN_MOT_DE_PASSE_MINUTES, creerLien, ouvrirLien, pageRefus, type DepotLiens, type LigneLien,
 } from "../../supabase/functions/_shared/lienMotDePasse";
-import { dureeLienLisible, redactForHistory, setPasswordBlock } from "../../supabase/functions/_shared/credential-secrets";
+import { COMPTE_DESACTIVE_SANS_LIEN, dureeLienLisible, generateSetPasswordLink, redactForHistory, setPasswordBlock } from "../../supabase/functions/_shared/credential-secrets";
 
 function depotMemoire() {
   const lignes: (LigneLien & { jeton_hash: string })[] = [];
@@ -68,5 +68,9 @@ describe("Lien « Définir mon mot de passe » : valable 48 heures", () => {
     const url = await creerLien(depot, "https://srv.invalid", "u1", "a@exemple.fr", t0);
     expect(redactForHistory(`<a href="${url}">x</a>`, [])).not.toContain(jetonDe(url)!);
     expect(pageRefus("expire")).toContain("error_code=otp_expired");
+  });
+  it("compte désactivé : aucun lien n'est fabriqué pour un mail d'accès", async () => {
+    const admin = { auth: { admin: { generateLink: async () => ({ data: { user: { id: "u", banned_until: "2126-01-01T00:00:00Z" }, properties: { action_link: "https://auth.invalid/x" } }, error: null }) } } };
+    await expect(generateSetPasswordLink(admin, "a@exemple.fr")).rejects.toThrow(COMPTE_DESACTIVE_SANS_LIEN);
   });
 });

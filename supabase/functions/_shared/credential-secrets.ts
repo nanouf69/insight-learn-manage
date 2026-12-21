@@ -66,6 +66,8 @@ export function refusLienTropRecent(dernierEnvoi: string | null | undefined, mai
   return `Un lien vient déjà d'être envoyé à ${heure}. Il n'est pas renvoyé en double. Réessayez dans ${Math.ceil(DELAI_ENTRE_LIENS_SECONDES - ecart)} secondes si l'élève ne l'a pas reçu.`;
 }
 
+export const COMPTE_DESACTIVE_SANS_LIEN = "Compte désactivé : aucun lien n'a été envoyé. Renvoyez les accès depuis la fiche de l'élève pour le réactiver.";
+
 /** Lien d'authentification réel (courte durée), fabriqué seulement au moment du clic ou pour vérifier le compte. */
 async function lienAuth(supabaseAdmin: any, email: string) {
   const { data, error } = await supabaseAdmin.auth.admin.generateLink({
@@ -76,7 +78,8 @@ async function lienAuth(supabaseAdmin: any, email: string) {
   if (error || !data?.user?.id || !data?.properties?.action_link) {
     throw new Error(error?.message || "Impossible de générer le lien sécurisé");
   }
-  return { userId: data.user.id as string, lien: data.properties.action_link as string };
+  const fin = Date.parse(String(data.user.banned_until ?? ""));
+  return { userId: data.user.id as string, lien: data.properties.action_link as string, bloque: Number.isFinite(fin) && fin > Date.now() };
 }
 
 /** Au clic sur le lien du mail : adresse du compte relue, puis lien d'authentification frais. */
@@ -96,7 +99,9 @@ export async function generateSetPasswordLink(
   supabaseAdmin: any,
   email: string,
 ): Promise<string> {
-  const { userId } = await lienAuth(supabaseAdmin, email);
+  const { userId, bloque } = await lienAuth(supabaseAdmin, email);
+  // Jamais de lien mort : un compte désactivé ne reçoit pas de mail d'accès (réactivation = renvoi individuel depuis la fiche).
+  if (bloque) throw new Error(COMPTE_DESACTIVE_SANS_LIEN);
   const base = (globalThis as any).Deno?.env?.get("SUPABASE_URL");
   if (!base) throw new Error("Impossible de générer le lien sécurisé");
   return await creerLien(depotLiens(supabaseAdmin), base, userId, email);
