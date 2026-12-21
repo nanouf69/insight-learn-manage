@@ -131,7 +131,7 @@ export default function PanneauEcritures({ ouverture, onFermer, actions }: { ouv
                           <span className="mt-1 block text-xs text-muted-foreground">{x.justification}</span>
                           {x.proposition && <span className="mt-1 block text-xs font-medium text-amber-700">Proposition : {x.proposition}</span>}
                         </TableCell>
-                        {r.actif && <TableCell className="sticky right-0 min-w-[17rem] border-l bg-background shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.25)]" data-testid="panneau-actions"><CelluleRattachement id={x.id} r={r} /></TableCell>}
+                        {r.actif && <TableCell className="sticky right-0 min-w-[17rem] border-l bg-background shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.25)]" data-testid="panneau-actions"><p className="mb-1 whitespace-nowrap text-base font-bold tabular-nums" data-testid="panneau-actions-montant">{euros(m.retenu)}</p><CelluleRattachement id={x.id} r={r} /></TableCell>}
                       </TableRow>
                     );
                   })}

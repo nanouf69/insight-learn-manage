@@ -145,6 +145,9 @@ describe("Rattachement direct — fenêtre « Charges classées par analogie »"
     const { ligne } = ouvrir();
     expect(screen.getByRole("columnheader", { name: "Actions" })).toBeInTheDocument();
     expect(screen.getAllByTestId("panneau-actions")).toHaveLength(4);
+    // Le montant reste lisible dans la colonne fixe, même quand elle recouvre les colonnes de montants.
+    for (const m of screen.getAllByTestId("panneau-actions-montant")) expect(m.textContent).toMatch(/\d.*€/);
+    expect(screen.getAllByTestId("panneau-actions-montant")).toHaveLength(4);
     const l = within(ligne("LOGICIEL"));
     expect(l.getByTestId("rattachement-compte").textContent).toBe("651 — Redevances pour licences et logiciels");
     expect(l.getByTestId("rattachement-categorie").textContent).toContain("Abonnement logiciel");
