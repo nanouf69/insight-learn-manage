@@ -35,6 +35,8 @@ export interface Ecriture {
   /** Proposition de classement pour une opération en attente. */
   proposition: string | null;
   reglement: Reglement | null;
+  /** Charge comptée par analogie (même libellé déjà classé au moins 3 fois, sans exception) : proposition à valider par un administrateur. */
+  analogie?: { categorie: string; compte: string; decisions: number; reserve: string | null } | null;
   lignes: LigneEcriture[];
 }
 
@@ -312,7 +314,7 @@ export function construireJournal(s: SourcesEtats): Journal {
     if (classement) {
       const lignes = classement.lignes.map(l => contre(l.compte, centimes(l.montant)));
       if (lignes.reduce((x, l) => x + l.debit + l.credit, 0) === abs) {
-        poser(lignes, jour(classement.date_rattachement), { confiance: "certaine", statut: "Classée par un administrateur", justification: `Classement validé par un administrateur${classement.cree_le ? ` le ${fr(classement.cree_le.slice(0, 10))}` : ""}${classement.note ? ` — ${classement.note}` : ""}.` });
+        poser(lignes, jour(classement.date_rattachement), { confiance: "certaine", statut: `Classée par un administrateur — ${t.justificatif_id ? "justificatif rattaché" : "sans justificatif rattaché"}`, justification: `Classement validé par un administrateur${classement.cree_le ? ` le ${fr(classement.cree_le.slice(0, 10))}` : ""}${classement.note ? ` — ${classement.note}` : ""}.` });
         continue;
       }
     }
@@ -356,7 +358,7 @@ export function construireJournal(s: SourcesEtats): Journal {
     // Sorties.
     const cle = cleLibelle(t.libelle), regle = regles.get(`${cle}|-1`);
     if (regle) { poser([contre(regle.compte)], null, { confiance: "certaine", statut: "Règle validée", justification: `Règle de classement validée par un administrateur pour le libellé « ${cle} » : ${regle.compte} ${libelleCompte(regle.compte)}.` }); continue; }
-    const versCompte = (c: string, origine: string, confiance: Confiance) => {
+    const versCompte = (c: string, origine: string, confiance: Confiance, decisions = 0) => {
       const def = COMPTE_PAR_CATEGORIE[c];
       if (c === "materiel" && abs >= SEUIL_IMMOBILISATION_CENTIMES) { materiel.push(id); attente(`Catégorie « matériel » pour ${euros(abs)} : au-delà de 500 €, charge ou immobilisation selon la facture.`, "Immobilisation corporelle (2183) ou petit équipement (6063)"); return; }
       if (c === "impots" && /\bis\b|impot.*societe|acompte is/.test(sansAccents(t.libelle))) {
@@ -364,12 +366,12 @@ export function construireJournal(s: SourcesEtats): Journal {
         return;
       }
       if (confiance === "moyenne") { deduits.push(id); montantDeduits += abs; }
-      poser([contre(def.compte)], null, { confiance: def.reserve ? "moyenne" : confiance, justification: `${origine} Compte ${def.compte} ${libelleCompte(def.compte)}${def.reserve ? ` — ${def.reserve}` : ""}. TVA non ventilée : le montant payé est repris en entier.` });
+      poser([contre(def.compte)], null, { confiance: def.reserve ? "moyenne" : confiance, analogie: confiance === "moyenne" ? { categorie: c, compte: def.compte, decisions, reserve: def.reserve ?? null } : null, justification: `${origine} Compte ${def.compte} ${libelleCompte(def.compte)}${def.reserve ? ` — ${def.reserve}` : ""}. TVA non ventilée : le montant payé est repris en entier.` });
     };
     if (cat) { versCompte(cat, `Catégorie « ${cat} » validée dans le rapprochement bancaire.`, "certaine"); continue; }
     const passe = historique.get(`${cle}|-1`);
     const total = passe ? [...passe.values()].reduce((a, b) => a + b, 0) : 0;
-    if (passe && passe.size === 1 && total >= 3) { const c = [...passe.keys()][0]; versCompte(c, `Même libellé que ${total} opérations déjà classées « ${c} » dans le rapprochement, sans exception.`, "moyenne"); continue; }
+    if (passe && passe.size === 1 && total >= 3) { const c = [...passe.keys()][0]; versCompte(c, `Même libellé que ${total} opérations déjà classées « ${c} » dans le rapprochement, sans exception.`, "moyenne", total); continue; }
     const majoritaire = passe ? [...passe.entries()].sort((a, b) => b[1] - a[1])[0][0] : null;
     const indice = INDICES_LIBELLE.find(i => i.motif.test(sansAccents(t.libelle)))?.proposition ?? null;
     attente(brut && !["inconnu", "autre"].includes(brut) ? `Catégorie « ${t.categorie} » : libellé technique de la banque, pas un classement comptable.` : "Sortie bancaire sans catégorie validée : elle n'est pas comptée en charge.",

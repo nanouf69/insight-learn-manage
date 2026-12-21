@@ -167,7 +167,7 @@ export default function EtatsFinanciers() {
           </Tabs>
         </>
       )}
-      <PanneauEcritures ouverture={ouverture} onFermer={() => setOuverture(null)} />
+      <PanneauEcritures ouverture={ouverture} onFermer={() => setOuverture(null)} actions={q.data ? { sources: q.data.sources, ecritures: journal?.journal?.ecritures ?? [], enLecture: q.isFetching, onChange: () => q.refetch() } : undefined} />
     </div>
   );
 }

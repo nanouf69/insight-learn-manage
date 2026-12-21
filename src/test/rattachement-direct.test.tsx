@@ -1,0 +1,194 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { construireJournal, type Ecriture, type SourcesEtats, type TransactionEtat } from "@/lib/comptabilite/etats/journal";
+import { calculerEtats } from "@/lib/comptabilite/etats/etats";
+import { avecCategorie, avecCompte, avecFacture, choixParDefaut, demandeClassement, erreurChoix, propositionRattachement } from "@/lib/comptabilite/etats/rattachementDirect";
+
+// Données fictives uniquement ; aucun accès au serveur.
+const t = (id: string, date: string, montant: number, libelle: string, categorie: string | null = null, extra: Partial<TransactionEtat> = {}): TransactionEtat => ({
+  id, date_operation: date, libelle, montant, banque: "BNP Paribas", reference: null, categorie, created_at: "2026-02-01T10:00:00Z", source: "import_csv", ...extra,
+});
+const base = (p: Partial<SourcesEtats> = {}): SourcesEtats => ({
+  factures: [], traces: [], paiementsClients: [], apprenants: [], analysesCredits: [], facturesFournisseurs: [], paiementsFournisseurs: [], notesFrais: [], releves: [], classements: [], regles: [], ecrituresManuelles: [],
+  transactions: [
+    // Trois décisions identiques par libellé, puis une opération sans catégorie : comptée par analogie.
+    ...[1, 2, 3].map(i => t(`l${i}`, `2026-0${i}-05`, -25, "CB LOGICIEL FICTIF ABONNEMENT", "abonnement_logiciel")),
+    t("l4", "2026-04-05", -25, "CB LOGICIEL FICTIF ABONNEMENT"),
+    ...[1, 2, 3].map(i => t(`r${i}`, `2026-0${i}-07`, -18.5, "CB TRAITEUR FICTIF LYON", "repas")),
+    t("r4", "2026-04-07", -18.5, "CB TRAITEUR FICTIF LYON"),
+    ...[1, 2, 3].map(i => t(`u${i}`, `2026-0${i}-09`, -300, "PRLV COTISATION FICTIVE", "urssaf")),
+    t("u4", "2026-04-09", -300, "PRLV COTISATION FICTIVE"),
+    ...[1, 2, 3].map(i => t(`p${i}`, `2026-0${i}-11`, -800, "VIR PRESTATAIRE DUPONTEL", "prestations_service")),
+    t("p4", "2026-04-11", -800, "VIR PRESTATAIRE DUPONTEL"),
+  ],
+  ...p,
+});
+const avecFactureFournisseur = () => base({ facturesFournisseurs: [{ id: "ff", fournisseur: "Dupontel Conseil", montant: 800, statut: "en_attente", date_facture: "2026-03-28", mois_annee: null, date_paiement: null, numero_facture: "D-12" }] });
+const X = { debut: "2026-01-01", fin: "2026-12-31", arrete: "2026-12-31" };
+const prop = (s: SourcesEtats, id: string) => { const j = construireJournal(s); return propositionRattachement(j.ecritures.find(e => e.id === `banque:${id}`)!, s, j.ecritures)!; };
+
+describe("Rattachement direct — propositions (calcul)", () => {
+  it("préremplit compte, catégorie et date du paiement d'après les décisions passées", () => {
+    expect(prop(base(), "l4")).toMatchObject({ transactionId: "l4", compte: "651", categorie: "abonnement_logiciel", decisions: 3, datePaiement: "2026-04-05", montant: 2500, sansAmbiguite: true, justificatif: false });
+    expect(prop(base(), "r4")).toMatchObject({ compte: "6257", categorie: "repas", sansAmbiguite: true });
+    expect(choixParDefaut(prop(base(), "l4"))).toEqual({ compte: "651", categorie: "abonnement_logiciel", date: "2026-04-05", factureId: null });
+  });
+  it("ne propose rien pour une opération déjà validée (catégorie, règle, classement) ou en attente", () => {
+    const s = base(), j = construireJournal(s);
+    expect(propositionRattachement(j.ecritures.find(e => e.id === "banque:l1")!, s, j.ecritures)).toBeNull();
+    expect(j.constats.find(c => c.cle === "classements_deduits")).toMatchObject({ nb: 4 });
+  });
+  it("proposition à confirmer : catégorie avec réserve, ou facture fournisseur compatible → jamais validable en lot d'office", () => {
+    expect(prop(base(), "u4")).toMatchObject({ compte: "645", sansAmbiguite: false });
+    expect(prop(base(), "u4").reserve).toMatch(/cotisation payée/);
+    const p = prop(avecFactureFournisseur(), "p4");
+    expect(p.factures).toEqual([{ id: "ff", fournisseur: "Dupontel Conseil", numero: "D-12", date: "2026-03-28", montant: 80000 }]);
+    expect(p.sansAmbiguite).toBe(false);
+  });
+  it("facture compatible : jamais sur le montant seul, ni si elle est déjà réglée", () => {
+    const autreNom = base({ facturesFournisseurs: [{ id: "ff", fournisseur: "Martin Conseil", montant: 800, statut: "en_attente", date_facture: "2026-03-28", mois_annee: null, date_paiement: null, numero_facture: "M-1" }] });
+    expect(prop(autreNom, "p4").factures).toEqual([]);
+    const reglee = base({ facturesFournisseurs: [{ id: "ff", fournisseur: "Dupontel Conseil", montant: 800, statut: "paye", date_facture: "2026-03-28", mois_annee: null, date_paiement: "2026-03-30", numero_facture: "D-12" }] });
+    expect(prop(reglee, "p4").factures).toEqual([]);
+  });
+  it("demande d'enregistrement : même classement que la file « À vérifier », sans HT/TVA ni justificatif inventé", () => {
+    const p = prop(base(), "l4");
+    const d = demandeClassement(p, choixParDefaut(p), "op-1");
+    expect(d).toEqual({ operationId: "op-1", transactionId: "l4", lignes: [{ compte: "651", montant: "25.00" }], dateRattachement: null, regleCle: null,
+      note: "Rattachement direct — catégorie « abonnement_logiciel » — proposition confirmée (3 décisions identiques) — sans justificatif rattaché" });
+    expect(Object.keys(d)).not.toContain("justificatifId");
+    const modifie = demandeClassement(p, { ...avecCompte(choixParDefaut(p), "6064"), date: "2026-03-31" }, "op-2");
+    expect(modifie).toMatchObject({ lignes: [{ compte: "6064", montant: "25.00" }], dateRattachement: "2026-03-31" });
+    expect(modifie.note).toMatch(/compte choisi à la main/);
+    expect(avecCategorie(choixParDefaut(p), "repas")).toMatchObject({ compte: "6257", categorie: "repas" });
+    expect(avecCompte(choixParDefaut(p), "651").categorie).toBe("abonnement_logiciel");
+    expect(avecCompte(choixParDefaut(p), "6064").categorie).toBeNull();
+  });
+  it("refuse un compte de banque ou d'attente, une date invalide ou future", () => {
+    const p = prop(base(), "l4"), c = choixParDefaut(p);
+    expect(erreurChoix(p, c, "2026-12-21")).toBeNull();
+    for (const compte of ["5121", "4711", "", "65"]) expect(erreurChoix(p, { ...c, compte }, "2026-12-21")).toMatch(/compte/);
+    expect(erreurChoix(p, { ...c, date: "" }, "2026-12-21")).toMatch(/Date/);
+    expect(erreurChoix(p, { ...c, date: "2027-01-05" }, "2026-12-21")).toMatch(/futur/);
+  });
+  it("facture confirmée : la sortie solde la dette (401), la charge n'est comptée qu'une fois", () => {
+    const s = avecFactureFournisseur(), p = prop(s, "p4");
+    const d = demandeClassement(p, avecFacture(choixParDefaut(p), p.factures[0]), "op-3");
+    expect(d.lignes).toEqual([{ compte: "401", montant: "800.00" }]);
+    expect(d.note).toBe("Rattachement direct — règle la facture fournisseur Dupontel Conseil D-12");
+    const charges = (x: SourcesEtats) => calculerEtats(construireJournal(x), X).resultat.sections.find(k => k.cle === "charges_exploitation")!.total.montant;
+    const avant = charges(s);
+    const apres = charges({ ...s, classements: [{ id: "c", transaction_id: "p4", lignes: d.lignes, date_rattachement: null, note: d.note, cree_le: "2026-12-21T10:00:00Z", annule_le: null }] });
+    expect(avant - apres).toBe(80000); // la sortie n'est plus une seconde charge
+    expect(calculerEtats(construireJournal({ ...s, classements: [{ id: "c", transaction_id: "p4", lignes: d.lignes, date_rattachement: null, note: d.note, cree_le: "2026-12-21T10:00:00Z", annule_le: null }] }), X).bilan.ecart).toBe(0);
+  });
+  it("après validation : la charge est certaine, sort des propositions, garde « sans justificatif » ; annulée, elle revient à sa proposition", () => {
+    const s = base(), p = prop(s, "l4"), d = demandeClassement(p, choixParDefaut(p), "op");
+    const classe = { id: "c", transaction_id: "l4", lignes: d.lignes, date_rattachement: d.dateRattachement, note: d.note, cree_le: "2026-12-21T10:00:00Z", annule_le: null as string | null };
+    const j = construireJournal({ ...s, classements: [classe] });
+    const e = j.ecritures.find(x => x.id === "banque:l4")! as Ecriture;
+    expect(e).toMatchObject({ confiance: "certaine", statut: "Classée par un administrateur — sans justificatif rattaché", ht: null, tva: null });
+    expect(e.analogie ?? null).toBeNull();
+    expect(j.constats.find(c => c.cle === "classements_deduits")).toMatchObject({ nb: 3 });
+    const total = (x: SourcesEtats) => calculerEtats(construireJournal(x), X).resultat.resultatNet.montant;
+    expect(total({ ...s, classements: [classe] })).toBe(total(s)); // même compte : le résultat ne bouge pas
+    const annule = construireJournal({ ...s, classements: [{ ...classe, annule_le: "2026-12-21T11:00:00Z" }] });
+    expect(annule.constats.find(c => c.cle === "classements_deduits")).toMatchObject({ nb: 4 });
+  });
+});
+
+const classer = vi.fn(), annuler = vi.fn();
+vi.mock("@/lib/comptabilite/etats/lecture", () => ({ classerOperation: (...a: unknown[]) => classer(...a), annulerClassement: (...a: unknown[]) => annuler(...a) }));
+vi.mock("xlsx", () => ({ utils: { json_to_sheet: (l: unknown[]) => l, book_new: () => ({}), book_append_sheet: vi.fn() }, writeFile: vi.fn() }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+import PanneauEcritures from "@/components/comptabilite/etats/PanneauEcritures";
+
+describe("Rattachement direct — fenêtre « Charges classées par analogie »", () => {
+  const onChange = vi.fn();
+  const ouvrir = (s = avecFactureFournisseur()) => {
+    const j = construireJournal(s), ids = j.constats.find(c => c.cle === "classements_deduits")!.ecritureIds!;
+    const mouvements = j.ecritures.filter(e => ids.includes(e.id)).map(e => { const l = e.lignes.find(x => !x.compte.startsWith("512"))!; return { ecriture: e, compte: l.compte, debit: l.debit, credit: l.credit, retenu: l.debit }; });
+    render(<PanneauEcritures ouverture={{ titre: "Charges classées par analogie avec vos décisions passées", chiffre: { montant: mouvements.reduce((x, m) => x + m.retenu, 0), mouvements, vide: "" } }} onFermer={() => undefined}
+      actions={{ sources: s, ecritures: j.ecritures, onChange }} />);
+    const ligne = (texte: string) => screen.getAllByTestId("panneau-ligne").find(l => l.textContent!.includes(texte))!;
+    return { ligne };
+  };
+  beforeEach(() => { classer.mockReset().mockResolvedValue("classement-1"); annuler.mockReset().mockResolvedValue(true); onChange.mockReset(); vi.spyOn(window, "confirm").mockReturnValue(true); });
+
+  it("colonne Actions sur chaque ligne : compte, catégorie et date proposés affichés, rien n'est enregistré à l'ouverture", () => {
+    const { ligne } = ouvrir();
+    expect(screen.getByRole("columnheader", { name: "Actions" })).toBeInTheDocument();
+    expect(screen.getAllByTestId("panneau-actions")).toHaveLength(4);
+    const l = within(ligne("LOGICIEL"));
+    expect(l.getByTestId("rattachement-compte").textContent).toBe("651 — Redevances pour licences et logiciels");
+    expect(l.getByTestId("rattachement-categorie").textContent).toContain("Abonnement logiciel");
+    expect(l.getByTestId("rattachement-date").textContent).toBe("Rattaché au 05/04/2026 (date du paiement)");
+    expect(within(ligne("TRAITEUR")).getByTestId("rattachement-compte").textContent).toMatch(/^6257/);
+    expect(classer).not.toHaveBeenCalled();
+  });
+
+  it("« Valider le rattachement » : un clic, un seul enregistrement même en double clic, ligne marquée et annulable, chiffres rafraîchis", async () => {
+    const { ligne } = ouvrir();
+    const bouton = within(ligne("LOGICIEL")).getByTestId("valider-rattachement");
+    fireEvent.click(bouton); fireEvent.click(bouton);
+    await waitFor(() => expect(within(ligne("LOGICIEL")).getByTestId("rattachement-fait")).toBeInTheDocument());
+    expect(classer).toHaveBeenCalledTimes(1);
+    expect(classer.mock.calls[0][0]).toMatchObject({ transactionId: "l4", lignes: [{ compte: "651", montant: "25.00" }], dateRattachement: null, regleCle: null });
+    expect(within(ligne("LOGICIEL")).getByTestId("rattachement-fait").textContent).toMatch(/Classé en 651.*rattaché au 05\/04\/2026.*Justificatif toujours manquant.*HT et TVA non renseignés/);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(ligne("LOGICIEL")).getByRole("button", { name: /Annuler/ }));
+    await waitFor(() => expect(annuler).toHaveBeenCalledWith("classement-1"));
+    await waitFor(() => expect(within(ligne("LOGICIEL")).getByTestId("valider-rattachement")).toBeInTheDocument());
+  });
+
+  it("échec puis nouvel essai : même identifiant de décision (pas de doublon), motif affiché sur la ligne", async () => {
+    classer.mockRejectedValueOnce(new Error("délai dépassé"));
+    const { ligne } = ouvrir();
+    fireEvent.click(within(ligne("TRAITEUR")).getByTestId("valider-rattachement"));
+    await waitFor(() => expect(within(ligne("TRAITEUR")).getByRole("alert").textContent).toBe("délai dépassé"));
+    fireEvent.click(within(ligne("TRAITEUR")).getByTestId("valider-rattachement"));
+    await waitFor(() => expect(classer).toHaveBeenCalledTimes(2));
+    expect(classer.mock.calls[1][0].operationId).toBe(classer.mock.calls[0][0].operationId);
+  });
+
+  it("modification de la date avant validation : la date choisie est enregistrée et affichée", async () => {
+    const { ligne } = ouvrir();
+    fireEvent.click(within(ligne("TRAITEUR")).getByRole("button", { name: /Modifier/ }));
+    fireEvent.change(within(ligne("TRAITEUR")).getByLabelText("Date de rattachement"), { target: { value: "2026-03-31" } });
+    expect(within(ligne("TRAITEUR")).getByTestId("rattachement-date").textContent).toBe("Rattaché au 31/03/2026 (payé le 07/04/2026)");
+    fireEvent.click(within(ligne("TRAITEUR")).getByTestId("valider-rattachement"));
+    await waitFor(() => expect(classer).toHaveBeenCalledTimes(1));
+    expect(classer.mock.calls[0][0]).toMatchObject({ transactionId: "r4", dateRattachement: "2026-03-31", lignes: [{ compte: "6257", montant: "18.50" }] });
+  });
+
+  it("proposition ambiguë : options affichées, validation impossible sans choix ; facture confirmée = dette soldée (401)", async () => {
+    const { ligne } = ouvrir();
+    const l = () => within(ligne("DUPONTEL"));
+    expect(l().getByTestId("valider-rattachement")).toBeDisabled();
+    expect(l().getByRole("checkbox")).toBeDisabled();
+    expect(within(ligne("COTISATION")).getByTestId("valider-rattachement")).toBeDisabled();
+    fireEvent.click(l().getByRole("button", { name: /Règle la facture Dupontel Conseil D-12/ }));
+    expect(l().getByTestId("rattachement-compte").textContent).toMatch(/^401/);
+    fireEvent.click(l().getByTestId("valider-rattachement"));
+    await waitFor(() => expect(classer).toHaveBeenCalledTimes(1));
+    expect(classer.mock.calls[0][0]).toMatchObject({ transactionId: "p4", lignes: [{ compte: "401", montant: "800.00" }] });
+  });
+
+  it("validation en lot : seules les propositions sans ambiguïté, récapitulatif explicite, rien avant la confirmation", async () => {
+    const { ligne } = ouvrir();
+    fireEvent.click(screen.getByRole("button", { name: /Sélectionner les 2 proposition/ }));
+    expect(within(ligne("DUPONTEL")).getByRole("checkbox")).not.toBeChecked();
+    fireEvent.click(screen.getByTestId("valider-selection"));
+    const recap = await screen.findByTestId("recap-rattachement");
+    expect(within(recap).getAllByTestId("recap-ligne")).toHaveLength(2);
+    expect(recap.textContent).toMatch(/Valider 2 rattachement\(s\) — 43,50/);
+    expect(recap.textContent).toContain("651 — Redevances pour licences et logiciels");
+    expect(recap.textContent).toContain("6257 — Réceptions (repas)");
+    expect(classer).not.toHaveBeenCalled();
+    fireEvent.click(within(recap).getByTestId("confirmer-selection"));
+    await waitFor(() => expect(classer).toHaveBeenCalledTimes(2));
+    expect(classer.mock.calls.map(c => c[0].transactionId).sort()).toEqual(["l4", "r4"]);
+    await waitFor(() => expect(screen.getAllByTestId("rattachement-fait")).toHaveLength(2));
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+});

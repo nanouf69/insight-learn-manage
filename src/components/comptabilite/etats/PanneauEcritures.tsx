@@ -9,6 +9,9 @@ import { Input } from "@/components/ui/input";
 import type { Chiffre, Mouvement } from "@/lib/comptabilite/etats/etats";
 import { LIBELLES_CONFIANCE, LIBELLES_SOURCE, ligneDetail } from "@/lib/comptabilite/etats/exportEtats";
 import { libelleCompte } from "@/lib/comptabilite/etats/planComptable";
+import { BarreRattachement, CelluleRattachement, useRattachements, type ActionsPanneau } from "./ActionsRattachement";
+
+const AUCUN: Mouvement[] = [];
 
 export const euros = (c: number) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(c / 100);
 export const jourFr = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
@@ -25,7 +28,8 @@ const NON_REGLE = (m: Mouvement) => m.ecriture.reglement?.etat === "non_regle" |
 export const STYLE_REGLEMENT: Record<string, string> = { regle: "", declare: "text-amber-800", partiel: "font-semibold text-amber-800", sans_date: "text-amber-800", non_regle: "font-bold text-destructive", sans_objet: "text-muted-foreground" };
 export interface Ouverture { titre: string; sousTitre?: string; chiffre: Chiffre }
 
-export default function PanneauEcritures({ ouverture, onFermer }: { ouverture: Ouverture | null; onFermer: () => void }) {
+export default function PanneauEcritures({ ouverture, onFermer, actions }: { ouverture: Ouverture | null; onFermer: () => void; actions?: ActionsPanneau }) {
+  const r = useRattachements(ouverture?.chiffre.mouvements ?? AUCUN, actions);
   const [recherche, setRecherche] = useState("");
   const [tri, setTri] = useState<{ cle: Tri; sens: 1 | -1 }>({ cle: "date", sens: 1 });
   const [limite, setLimite] = useState(PAS);
@@ -87,6 +91,7 @@ export default function PanneauEcritures({ ouverture, onFermer }: { ouverture: O
                 {filtre ? `${lignes.length} écriture(s) filtrée(s) — sous-total ` : `${lignes.length} écriture(s) — total `}<strong className="tabular-nums">{euros(total)}</strong>
               </span>
             </div>
+            {r.actif && <BarreRattachement r={r} visibles={lignes.map(m => m.ecriture.id)} />}
             <div className="min-h-0 flex-1 overflow-auto rounded-md border">
               <Table>
                 <TableHeader className="sticky top-0 bg-background">
@@ -94,6 +99,7 @@ export default function PanneauEcritures({ ouverture, onFermer }: { ouverture: O
                     <Tete cle="date">Opération</Tete><Tete cle="rattachement">Rattachement</Tete><Tete cle="reglement">Paiement / encaissement</Tete><Tete cle="tiers">Tiers</Tete><TableHead>Libellé d'origine et pièce</TableHead>
                     <Tete cle="compte">Compte</Tete><TableHead className="text-right">HT / TVA / TTC</TableHead><TableHead className="text-right">Débit</TableHead><TableHead className="text-right">Crédit</TableHead>
                     <Tete cle="retenu" droite>Montant retenu</Tete><TableHead>Statut et justification</TableHead>
+                    {r.actif && <TableHead className="sticky right-0 z-10 min-w-[17rem] border-l bg-background shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.25)]">Actions</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -125,6 +131,7 @@ export default function PanneauEcritures({ ouverture, onFermer }: { ouverture: O
                           <span className="mt-1 block text-xs text-muted-foreground">{x.justification}</span>
                           {x.proposition && <span className="mt-1 block text-xs font-medium text-amber-700">Proposition : {x.proposition}</span>}
                         </TableCell>
+                        {r.actif && <TableCell className="sticky right-0 min-w-[17rem] border-l bg-background shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.25)]" data-testid="panneau-actions"><CelluleRattachement id={x.id} r={r} /></TableCell>}
                       </TableRow>
                     );
                   })}
@@ -132,7 +139,7 @@ export default function PanneauEcritures({ ouverture, onFermer }: { ouverture: O
                 <TableFooter>
                   <TableRow>
                     <TableCell colSpan={9} className="font-semibold">{filtre ? "Sous-total des écritures filtrées" : "Total du détail"}</TableCell>
-                    <TableCell className="whitespace-nowrap text-right font-semibold tabular-nums">{euros(total)}</TableCell><TableCell />
+                    <TableCell className="whitespace-nowrap text-right font-semibold tabular-nums">{euros(total)}</TableCell><TableCell />{r.actif && <TableCell className="sticky right-0 border-l bg-muted" />}
                   </TableRow>
                 </TableFooter>
               </Table>
