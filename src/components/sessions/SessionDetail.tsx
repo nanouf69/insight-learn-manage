@@ -73,6 +73,7 @@ import { MODULES_DATA } from "@/components/cours-en-ligne/formations-data";
 import { ALL_MODULES, FORMATION_MODULES, MANAGED_MODULE_IDS, DEFAULT_MODULES_BY_TYPE } from "@/components/cours-en-ligne/modules-config";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { reouvrirApresConfiguration } from "@/components/crm/apprenant-sections/desactiverCompte";
 import { generateEmargementPDF } from "./EmargementGenerator";
 import { generateEmargementIndividuelPDF, AgendaDaySlot } from "./EmargementIndividuelGenerator";
 import { supabase } from "@/integrations/supabase/client";
@@ -1872,7 +1873,8 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
 
       const hasExisting = Boolean(accountDialogApprenant.auth_user_id);
       if (hasExisting) {
-        toast({ title: "Accès cours mis à jour", description: "Les paramètres ont été enregistrés." });
+        const issue = await reouvrirApresConfiguration(appId, accountDialogApprenant.auth_user_id);
+        toast({ title: issue.ok ? "Accès cours mis à jour" : "Compte toujours bloqué", description: issue.message, variant: issue.ok ? undefined : "destructive" });
         refetchApprenants();
         setAccountDialogApprenant(null);
         return;

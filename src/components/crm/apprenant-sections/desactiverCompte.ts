@@ -41,3 +41,16 @@ export async function reactiverCompte(apprenantId: string, authUserId: string) {
     throw new Error('Réactivation demandée, mais le compte est encore bloqué. Vérifiez avant de réessayer.');
   }
 }
+
+
+/** Après « Configurer l'accès » : rouvre le compte s'il était désactivé à la main. Renvoie un message à afficher. */
+export async function reouvrirApresConfiguration(apprenantId: string, authUserId: string): Promise<{ ok: boolean; message: string }> {
+  try {
+    const statut = await lireStatutCompte(authUserId);
+    if (!statut.found || !statut.banned) return { ok: true, message: 'Accès cours mis à jour' };
+    await reactiverCompte(apprenantId, authUserId);
+    return { ok: true, message: 'Accès cours mis à jour et compte réactivé (aucun e-mail envoyé)' };
+  } catch (error) {
+    return { ok: false, message: `Accès cours mis à jour, mais le compte reste bloqué : ${error instanceof Error ? error.message : 'réactivation non confirmée'}` };
+  }
+}

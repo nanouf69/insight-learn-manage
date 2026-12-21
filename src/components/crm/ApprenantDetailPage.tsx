@@ -43,6 +43,7 @@ import { ResultatsApprenantTab } from "./apprenant-sections/ResultatsApprenantTa
 import { AccessDiagnosticTab } from "./apprenant-sections/AccessDiagnosticTab";
 import { CompteStatutBadge } from "./apprenant-sections/CompteStatutBadge";
 import { DesactiverCompteButton } from "./apprenant-sections/DesactiverCompteButton";
+import { reouvrirApresConfiguration } from "./apprenant-sections/desactiverCompte";
 import { AlerteRetractationBadge } from "./apprenant-sections/AlerteRetractationBadge";
 import { SuiviEcranTab } from "./apprenant-sections/SuiviEcranTab";
 import ApprenantActivityReport from "@/components/cours-en-ligne/ApprenantActivityReport";
@@ -1231,8 +1232,9 @@ export default function ApprenantDetailPage({ apprenantId, onBack }: ApprenantDe
                     if (updateError) throw updateError;
 
                     if (hasExistingAccount) {
-                      toast.success("Accès cours mis à jour");
-                      queryClient.invalidateQueries({ queryKey: ["apprenant-detail", apprenantId] });
+                      const issue = await reouvrirApresConfiguration(apprenantId, apprenant.auth_user_id);
+                      if (issue.ok) toast.success(issue.message); else toast.warning(issue.message);
+                      refreshCompte();
                       setShowCreateDialog(false);
                       return;
                     }

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { functions: { invoke } } }));
-import { desactiverCompte, reactiverCompte } from '@/components/crm/apprenant-sections/desactiverCompte';
+import { desactiverCompte, reactiverCompte, reouvrirApresConfiguration } from '@/components/crm/apprenant-sections/desactiverCompte';
 
 describe('Désactivation individuelle sans suppression ni e-mail', () => {
   beforeEach(() => invoke.mockReset());
@@ -53,5 +53,29 @@ describe('Réactivation depuis la fiche, sans e-mail', () => {
   it('ne déclare pas réactivé un compte encore bloqué', async () => {
     invoke.mockResolvedValueOnce({ data: { success: true } }).mockResolvedValueOnce({ data: { found: true, banned: true } });
     await expect(reactiverCompte('dossier-fictif', 'compte-fictif')).rejects.toThrow('encore bloqué');
+  });
+});
+
+
+describe('« Configurer l\'accès » rouvre un compte désactivé à la main', () => {
+  beforeEach(() => invoke.mockReset());
+  it('compte actif : aucune réactivation demandée', async () => {
+    invoke.mockResolvedValueOnce({ data: { found: true, banned: false } });
+    expect(await reouvrirApresConfiguration('d', 'c')).toEqual({ ok: true, message: 'Accès cours mis à jour' });
+    expect(invoke).toHaveBeenCalledTimes(1);
+  });
+  it('compte bloqué : réactivé et annoncé', async () => {
+    invoke.mockResolvedValueOnce({ data: { found: true, banned: true } })
+      .mockResolvedValueOnce({ data: { success: true } })
+      .mockResolvedValueOnce({ data: { found: true, banned: false } });
+    const issue = await reouvrirApresConfiguration('d', 'c');
+    expect(issue.ok).toBe(true); expect(issue.message).toContain('compte réactivé');
+    expect(invoke.mock.calls[1]).toEqual(['delete-apprenant-account', { body: { apprenant_id: 'd', action: 'reactiver' } }]);
+  });
+  it('refus du serveur : jamais annoncé comme réactivé', async () => {
+    invoke.mockResolvedValueOnce({ data: { found: true, banned: true } })
+      .mockResolvedValueOnce({ data: { error: 'fermé après attestation' } });
+    const issue = await reouvrirApresConfiguration('d', 'c');
+    expect(issue.ok).toBe(false); expect(issue.message).toContain('reste bloqué');
   });
 });
