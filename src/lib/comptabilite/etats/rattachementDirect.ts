@@ -5,12 +5,21 @@
  */
 import type { Ecriture, FactureFournisseurEtat, SourcesEtats } from "./journal";
 import { centimes, sansAccents } from "./sourcesCommunes";
-import { COMPTE_PAR_CATEGORIE, libelleCompte } from "./planComptable";
+import { ATTENTE_ENCAISSEMENTS, ATTENTE_SORTIES, COMPTE_PAR_CATEGORIE, comptesProposes, libelleCompte } from "./planComptable";
 
 export interface FactureCompatible { id: string; fournisseur: string; numero: string; date: string | null; montant: number }
 export interface PropositionRattachement {
   transactionId: string; ecritureId: string; montant: number; libelle: string;
-  compte: string; categorie: string; decisions: number; datePaiement: string;
+  /** « analogie » : charge déjà comptée d'après vos décisions passées ; « attente » : opération non classée (compte d'attente). */
+  origine: "analogie" | "attente";
+  /** Compte proposé ; vide quand rien n'est proposé ou que plusieurs comptes sont possibles : l'administrateur choisit. */
+  compte: string; categorie: string | null; decisions: number; datePaiement: string;
+  /** Comptes cités par la proposition d'une opération en attente (aucun, un ou plusieurs). */
+  options: string[];
+  /** Texte de la proposition d'origine, affiché tel quel. */
+  indication: string | null;
+  /** Vrai tant qu'un choix explicite est nécessaire avant de valider. */
+  aChoisir: boolean;
   /** Réserve de la catégorie (nature à confirmer) : la ligne se valide une à une, jamais en lot. */
   reserve: string | null;
   /** Factures fournisseurs non réglées, de même montant et au nom reconnu dans le libellé : un choix est demandé. */
@@ -41,13 +50,30 @@ export function facturesCompatibles(e: Ecriture, sources: SourcesEtats, ecriture
 }
 
 export function propositionRattachement(e: Ecriture, sources: SourcesEtats, ecritures: Ecriture[]): PropositionRattachement | null {
-  if (!e.analogie || e.source !== "banque" || e.lien?.type !== "transaction" || !e.ttc) return null;
-  const factures = facturesCompatibles(e, sources, ecritures);
+  if (e.source !== "banque" || e.lien?.type !== "transaction" || !e.ttc) return null;
+  const idTransaction = e.lien.id;
+  const justificatif = /^justificatif rattach/i.test(e.statut) || sources.transactions.some(t => t.id === idTransaction && !!t.justificatif_id);
+  if (e.analogie) {
+    const factures = facturesCompatibles(e, sources, ecritures);
+    const sansAmbiguite = !e.analogie.reserve && factures.length === 0;
+    return {
+      transactionId: idTransaction, ecritureId: e.id, montant: e.ttc, libelle: e.libelle, origine: "analogie",
+      compte: e.analogie.compte, categorie: e.analogie.categorie, decisions: e.analogie.decisions, datePaiement: e.dateOperation,
+      options: [e.analogie.compte], indication: null, aChoisir: !sansAmbiguite,
+      reserve: e.analogie.reserve, factures, justificatif, sansAmbiguite,
+    };
+  }
+  // Opération restée en compte d'attente : classable ici, mais jamais d'office ni en lot sans choix explicite.
+  const sortie = e.lignes.some(l => l.compte === ATTENTE_SORTIES);
+  if (e.confiance !== "a_verifier" || (!sortie && !e.lignes.some(l => l.compte === ATTENTE_ENCAISSEMENTS))) return null;
+  const options = comptesProposes(e.proposition).filter(c => !/^(512|471)/.test(c));
+  const cat = /^« (.+?) »/.exec(e.proposition ?? "")?.[1] ?? null;
+  const factures = sortie ? facturesCompatibles(e, sources, ecritures) : [];
   return {
-    transactionId: e.lien.id, ecritureId: e.id, montant: e.ttc, libelle: e.libelle,
-    compte: e.analogie.compte, categorie: e.analogie.categorie, decisions: e.analogie.decisions, datePaiement: e.dateOperation,
-    reserve: e.analogie.reserve, factures, justificatif: /^justificatif rattach/i.test(e.statut),
-    sansAmbiguite: !e.analogie.reserve && factures.length === 0,
+    transactionId: idTransaction, ecritureId: e.id, montant: e.ttc, libelle: e.libelle, origine: "attente",
+    compte: options.length === 1 ? options[0] : "", categorie: cat && COMPTE_PAR_CATEGORIE[cat] && options.length === 1 ? cat : null, decisions: 0, datePaiement: e.dateOperation,
+    options, indication: e.proposition, aChoisir: options.length !== 1 || factures.length > 0,
+    reserve: null, factures, justificatif, sansAmbiguite: false,
   };
 }
 
@@ -69,7 +95,7 @@ export function erreurChoix(p: PropositionRattachement, c: ChoixRattachement, au
 export function demandeClassement(p: PropositionRattachement, c: ChoixRattachement, operationId: string) {
   const facture = c.factureId ? p.factures.find(f => f.id === c.factureId) : null;
   const note = facture ? `Rattachement direct — règle la facture fournisseur ${facture.fournisseur} ${facture.numero}`.trim()
-    : `Rattachement direct${c.categorie ? ` — catégorie « ${c.categorie} »` : ""}${c.compte === p.compte ? ` — proposition confirmée (${p.decisions} décisions identiques)` : " — compte choisi à la main"}${p.justificatif ? "" : " — sans justificatif rattaché"}`;
+    : `Rattachement direct${c.categorie ? ` — catégorie « ${c.categorie} »` : ""}${p.origine === "analogie" && c.compte === p.compte ? ` — proposition confirmée (${p.decisions} décisions identiques)` : p.origine === "attente" && p.options.includes(c.compte) ? " — compte proposé confirmé" : " — compte choisi à la main"}${p.justificatif ? "" : " — sans justificatif rattaché"}`;
   return {
     operationId, transactionId: p.transactionId, lignes: [{ compte: c.compte, montant: (p.montant / 100).toFixed(2) }],
     dateRattachement: c.date === p.datePaiement ? null : c.date, note, regleCle: null,

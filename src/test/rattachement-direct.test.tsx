@@ -27,13 +27,39 @@ const avecFactureFournisseur = () => base({ facturesFournisseurs: [{ id: "ff", f
 const X = { debut: "2026-01-01", fin: "2026-12-31", arrete: "2026-12-31" };
 const prop = (s: SourcesEtats, id: string) => { const j = construireJournal(s); return propositionRattachement(j.ecritures.find(e => e.id === `banque:${id}`)!, s, j.ecritures)!; };
 
+describe("Rattachement direct — opérations en attente (non classées)", () => {
+  const s = () => base({ transactions: [
+    t("a1", "2026-01-02", -32766.3, "VIREMENT SEPA EMIS MOTIF PRESTATIONS BEN FICTIF ACADEMY"),
+    t("a2", "2026-01-03", -120, "PAIEMENT CB COMMERCE FICTIF"),
+    t("a3", "2026-01-04", -900, "PRLV LOYER FICTIF"),
+    t("a4", "2026-01-05", 250, "VIR RECU INCONNU FICTIF"),
+  ] });
+  it("propose une action sur chaque opération en attente, sans jamais la rendre validable d'office en lot", () => {
+    const deux = prop(s(), "a1");
+    expect(deux).toMatchObject({ origine: "attente", compte: "", options: ["611", "401"], aChoisir: true, sansAmbiguite: false, montant: 3276630, datePaiement: "2026-01-02" });
+    expect(prop(s(), "a2")).toMatchObject({ origine: "attente", compte: "", options: [], aChoisir: true, indication: null });
+    expect(prop(s(), "a3")).toMatchObject({ origine: "attente", compte: "6132", options: ["6132"], aChoisir: false, sansAmbiguite: false });
+    expect(prop(s(), "a4")).toMatchObject({ origine: "attente", compte: "", aChoisir: true });
+    expect(erreurChoix(deux, choixParDefaut(deux), "2026-12-21")).toBe("Choisissez un compte du plan comptable.");
+  });
+  it("le compte choisi part dans le même classement, et l'opération sort du compte d'attente", () => {
+    const src = s(), p = prop(src, "a1");
+    const d = demandeClassement(p, avecCompte(choixParDefaut(p), "611"), "op-a");
+    expect(d).toEqual({ operationId: "op-a", transactionId: "a1", lignes: [{ compte: "611", montant: "32766.30" }], dateRattachement: null, regleCle: null,
+      note: "Rattachement direct — compte proposé confirmé — sans justificatif rattaché" });
+    const apres = construireJournal({ ...src, classements: [{ id: "c", transaction_id: "a1", lignes: d.lignes, date_rattachement: null, note: d.note, cree_le: "2026-12-21T10:00:00Z", annule_le: null }] });
+    expect(apres.ecritures.find(e => e.id === "banque:a1")!.lignes.some(l => l.compte === "4711")).toBe(false);
+    expect(propositionRattachement(apres.ecritures.find(e => e.id === "banque:a1")!, src, apres.ecritures)).toBeNull();
+  });
+});
+
 describe("Rattachement direct — propositions (calcul)", () => {
   it("préremplit compte, catégorie et date du paiement d'après les décisions passées", () => {
     expect(prop(base(), "l4")).toMatchObject({ transactionId: "l4", compte: "651", categorie: "abonnement_logiciel", decisions: 3, datePaiement: "2026-04-05", montant: 2500, sansAmbiguite: true, justificatif: false });
     expect(prop(base(), "r4")).toMatchObject({ compte: "6257", categorie: "repas", sansAmbiguite: true });
     expect(choixParDefaut(prop(base(), "l4"))).toEqual({ compte: "651", categorie: "abonnement_logiciel", date: "2026-04-05", factureId: null });
   });
-  it("ne propose rien pour une opération déjà validée (catégorie, règle, classement) ou en attente", () => {
+  it("ne propose rien pour une opération déjà validée (catégorie, règle, classement) ", () => {
     const s = base(), j = construireJournal(s);
     expect(propositionRattachement(j.ecritures.find(e => e.id === "banque:l1")!, s, j.ecritures)).toBeNull();
     expect(j.constats.find(c => c.cle === "classements_deduits")).toMatchObject({ nb: 4 });
@@ -190,5 +216,31 @@ describe("Rattachement direct — fenêtre « Charges classées par analogie »"
     expect(classer.mock.calls.map(c => c[0].transactionId).sort()).toEqual(["l4", "r4"]);
     await waitFor(() => expect(screen.getAllByTestId("rattachement-fait")).toHaveLength(2));
     expect(onChange).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Rattachement direct — fenêtre « Sorties bancaires non classées »", () => {
+  const ouvrir = () => {
+    const s = base({ transactions: [t("a1", "2026-01-02", -32766.3, "VIREMENT SEPA EMIS MOTIF PRESTATIONS BEN FICTIF ACADEMY"), t("a3", "2026-01-04", -900, "PRLV LOYER FICTIF")] });
+    const j = construireJournal(s);
+    const mouvements = j.ecritures.filter(e => e.lignes.some(l => l.compte === "4711")).map(e => { const l = e.lignes.find(x => x.compte === "4711")!; return { ecriture: e, compte: l.compte, debit: l.debit, credit: l.credit, retenu: l.debit }; });
+    render(<PanneauEcritures ouverture={{ titre: "Sorties bancaires non classées", chiffre: { montant: mouvements.reduce((x, m) => x + m.retenu, 0), mouvements, vide: "" } }} onFermer={() => undefined} actions={{ sources: s, ecritures: j.ecritures, onChange: vi.fn() }} />);
+    return (texte: string) => within(screen.getAllByTestId("panneau-ligne").find(l => l.textContent!.includes(texte))!);
+  };
+  beforeEach(() => { classer.mockReset().mockResolvedValue("classement-1"); });
+
+  it("une opération en attente se classe depuis sa ligne : choix du compte obligatoire s'il y en a plusieurs, un clic s'il n'y en a qu'un", async () => {
+    const ligne = ouvrir();
+    expect(screen.getAllByTestId("panneau-actions")).toHaveLength(2);
+    expect(ligne("ACADEMY").getByTestId("rattachement-compte").textContent).toBe("Compte à choisir ci-dessous");
+    expect(ligne("ACADEMY").getByTestId("valider-rattachement")).toBeDisabled();
+    fireEvent.click(ligne("ACADEMY").getByRole("button", { name: /Classer en 611/ }));
+    fireEvent.click(ligne("ACADEMY").getByTestId("valider-rattachement"));
+    await waitFor(() => expect(classer).toHaveBeenCalledTimes(1));
+    expect(classer.mock.calls[0][0]).toMatchObject({ transactionId: "a1", lignes: [{ compte: "611", montant: "32766.30" }], dateRattachement: null });
+    expect(ligne("LOYER").getByTestId("rattachement-compte").textContent).toMatch(/^6132/);
+    fireEvent.click(ligne("LOYER").getByTestId("valider-rattachement"));
+    await waitFor(() => expect(classer).toHaveBeenCalledTimes(2));
+    expect(classer.mock.calls[1][0]).toMatchObject({ transactionId: "a3", lignes: [{ compte: "6132", montant: "900.00" }] });
   });
 });

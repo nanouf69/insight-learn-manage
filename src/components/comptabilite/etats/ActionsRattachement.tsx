@@ -93,7 +93,7 @@ type Rattachements = ReturnType<typeof useRattachements>;
 export function CelluleRattachement({ id, r }: { id: string; r: Rattachements }) {
   const p = r.propositions.get(id);
   if (!p) return <span className="text-xs text-muted-foreground">Aucune action sur cette ligne</span>;
-  const e = r.etatDe(id), c = e.choix, enEdition = r.edition === id;
+  const e = r.etatDe(id), c = e.choix, enEdition = r.edition === id || !c.compte;
   if (e.fait) return (
     <div className="space-y-1 text-xs" data-testid="rattachement-fait">
       <p className="flex items-start gap-1 font-semibold text-emerald-700"><Check className="mt-0.5 h-3 w-3 shrink-0" />{e.fait.texte}</p>
@@ -101,7 +101,7 @@ export function CelluleRattachement({ id, r }: { id: string; r: Rattachements })
       <Button size="sm" variant="ghost" className="h-7 gap-1 px-2" onClick={() => r.annuler(id)}><Undo2 className="h-3 w-3" /> Annuler</Button>
     </div>
   );
-  const aTrancher = !p.sansAmbiguite && !e.tranche;
+  const aTrancher = !c.compte || (p.aChoisir && !e.tranche);
   return (
     <div className="space-y-1.5 text-xs" data-testid="rattachement-actions">
       <label className="flex items-start gap-2">
@@ -109,13 +109,23 @@ export function CelluleRattachement({ id, r }: { id: string; r: Rattachements })
           onChange={x => r.setSelection(s => { const n = new Set(s); x.target.checked ? n.add(id) : n.delete(id); return n; })}
           aria-label={`Sélectionner l'opération du ${jourFr(p.datePaiement)} de ${euros(p.montant)}`} />
         <span>
-          <span className="block font-semibold" data-testid="rattachement-compte">{c.compte} — {libelleCompte(c.compte)}</span>
-          <span className="block" data-testid="rattachement-categorie">{c.factureId ? "Règlement d'une facture fournisseur" : c.categorie ? `Catégorie : ${getCat(c.categorie).label}` : "Sans catégorie"}{!e.modifie && ` (${p.decisions} décisions identiques)`}</span>
+          <span className={`block font-semibold ${c.compte ? "" : "text-destructive"}`} data-testid="rattachement-compte">{c.compte ? `${c.compte} — ${libelleCompte(c.compte)}` : "Compte à choisir ci-dessous"}</span>
+          <span className="block" data-testid="rattachement-categorie">{c.factureId ? "Règlement d'une facture fournisseur" : c.categorie ? `Catégorie : ${getCat(c.categorie).label}` : "Sans catégorie"}{!e.modifie && p.origine === "analogie" && ` (${p.decisions} décisions identiques)`}</span>
+          {p.origine === "attente" && <span className="block text-amber-800" data-testid="rattachement-indication">{p.indication ? `Proposition : ${p.indication}` : "Aucune proposition : opération non classée."}</span>}
           <span className="block" data-testid="rattachement-date">Rattaché au <strong>{jourFr(c.date)}</strong>{c.date === p.datePaiement ? " (date du paiement)" : ` (payé le ${jourFr(p.datePaiement)})`}</span>
         </span>
       </label>
       {!p.justificatif && <p className="text-amber-800">Sans justificatif : le classement ne vaut pas pièce.</p>}
       {p.reserve && <p className="rounded border border-amber-500/60 bg-amber-50 p-1 text-amber-950">À confirmer : {p.reserve}.</p>}
+      {p.origine === "attente" && p.options.length > 1 && (
+        <div className="space-y-1" data-testid="rattachement-options">
+          {p.options.map(k => (
+            <Button key={k} size="sm" variant={c.compte === k && e.tranche ? "default" : "outline"} className="block h-auto w-full whitespace-normal py-1 text-left" onClick={() => r.changer(id, avecCompte(c, k))}>
+              Classer en {k} — {libelleCompte(k)}
+            </Button>
+          ))}
+        </div>
+      )}
       {p.factures.length > 0 && (
         <div className="space-y-1 rounded border border-amber-500/60 bg-amber-50 p-1 text-amber-950" data-testid="rattachement-factures">
           <p>Facture fournisseur compatible, non réglée : choisissez.</p>
@@ -125,7 +135,7 @@ export function CelluleRattachement({ id, r }: { id: string; r: Rattachements })
             </Button>
           ))}
           <Button size="sm" variant={e.tranche && !c.factureId ? "default" : "outline"} className="block h-auto w-full whitespace-normal py-1 text-left" onClick={() => r.changer(id, { ...choixParDefaut(p), date: c.date })}>
-            Autre dépense : classer seul en {p.compte}
+            {p.compte ? `Autre dépense : classer seul en ${p.compte}` : "Autre dépense : je choisis le compte"}
           </Button>
         </div>
       )}
@@ -150,9 +160,9 @@ export function CelluleRattachement({ id, r }: { id: string; r: Rattachements })
       <div className="flex flex-wrap gap-1">
         <Button size="sm" className="h-auto whitespace-normal py-1" disabled={e.envoi || r.enLecture || r.lot || aTrancher} onClick={() => r.valider(id)} data-testid="valider-rattachement"
           aria-label={`Valider le rattachement de l'opération du ${jourFr(p.datePaiement)} de ${euros(p.montant)} en ${c.compte}`}>
-          {e.envoi ? "Enregistrement…" : aTrancher ? "Choisissez d'abord" : "Valider le rattachement"}
+          {e.envoi ? "Enregistrement…" : !c.compte ? "Choisissez un compte" : aTrancher ? "Choisissez d'abord" : "Valider le rattachement"}
         </Button>
-        <Button size="sm" variant="outline" className="h-auto gap-1 py-1" disabled={e.envoi} onClick={() => r.setEdition(enEdition ? null : id)}><Pencil className="h-3 w-3" />{enEdition ? "Fermer" : "Modifier"}</Button>
+        <Button size="sm" variant="outline" className="h-auto gap-1 py-1" disabled={e.envoi || !c.compte} onClick={() => r.setEdition(r.edition === id ? null : id)}><Pencil className="h-3 w-3" />{enEdition ? "Fermer" : "Modifier"}</Button>
       </div>
     </div>
   );
