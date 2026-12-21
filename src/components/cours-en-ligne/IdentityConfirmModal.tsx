@@ -467,7 +467,7 @@ function IdentityConfirmation({
                 )}
                 {photoAbsente && !photoSaved && (
                   <>
-                    <input ref={fichierRef} type="file" accept="image/*" className="hidden" aria-label="Choisir une photo dans le téléphone"
+                    <input ref={fichierRef} type="file" accept="image/*" className="hidden" aria-label="Choisir une photo (téléphone ou ordinateur)"
                       onChange={(event) => { const f = event.target.files?.[0]; event.target.value = ""; void choisirFichier(f); }} />
                     <Button
                       variant="outline"
@@ -476,7 +476,7 @@ function IdentityConfirmation({
                       className="border-2 border-red-600 text-red-700 font-bold text-base hover:bg-red-50 hover:text-red-800 dark:border-red-400 dark:text-red-300 dark:hover:bg-red-950/40 dark:hover:text-red-200"
                     >
                       {lectureFichier ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ImageUp className="mr-2 h-4 w-4" />}
-                      {lectureFichier ? "Lecture de la photo…" : "Choisir une photo dans le téléphone"}
+                      {lectureFichier ? "Lecture de la photo…" : "Choisir une photo (téléphone ou ordinateur)"}
                     </Button>
                   </>
                 )}
@@ -492,7 +492,7 @@ function IdentityConfirmation({
               <p className="text-sm text-muted-foreground">
                 {livePhotoFile
                   ? "Enregistrez la photo pour pouvoir confirmer votre identité."
-                  : "Aucune photo d’identité dans votre dossier : prenez une photo en direct ou choisissez-en une dans votre téléphone, puis enregistrez-la pour confirmer."}
+                  : "Aucune photo d’identité dans votre dossier : prenez une photo en direct ou choisissez-en une dans votre téléphone ou votre ordinateur, puis enregistrez-la pour confirmer."}
               </p>
             )}
             {erreurLecture && (

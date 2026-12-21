@@ -31,7 +31,7 @@ describe("Photo d'identité choisie dans le téléphone", () => {
     upload.mockResolvedValue({});
     const onConfirm = vi.fn();
     ouvrir(onConfirm);
-    const champ = await screen.findByLabelText("Choisir une photo dans le téléphone");
+    const champ = await screen.findByLabelText("Choisir une photo (téléphone ou ordinateur)");
     expect(champ.getAttribute("capture")).toBeNull();
     const oui = screen.getByRole("button", { name: /Oui, c'est bien moi/ });
     expect(oui).toBeDisabled();
@@ -52,7 +52,7 @@ describe("Photo d'identité choisie dans le téléphone", () => {
 
   it("un PDF ou une photo illisible affiche un refus et n'enregistre rien", async () => {
     ouvrir();
-    const champ = await screen.findByLabelText("Choisir une photo dans le téléphone");
+    const champ = await screen.findByLabelText("Choisir une photo (téléphone ou ordinateur)");
     fireEvent.change(champ, { target: { files: [new File(["x"], "doc.pdf", { type: "application/pdf" })] } });
     expect(await screen.findByText(/n’est pas une photo/)).toBeTruthy();
     conversion.mockRejectedValue(new Error("Image illisible"));
