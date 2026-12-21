@@ -16,7 +16,7 @@ export interface DepsChangementEmail {
   lireFiche(id: string): Promise<FicheEmail | null>;
   /** null = compte introuvable ; une erreur de lecture doit lever. */
   lireCompte(uid: string): Promise<CompteEmail | null>;
-  compteParEmail(email: string): Promise<CompteEmail | null>;
+  compteParEmail(email: string): Promise<{ id: string } | null>;
   /** Autres fiches actives portant cette adresse (comparaison insensible à la casse). */
   autresFiches(email: string, saufId: string): Promise<{ id: string; auth_user_id: string | null }[]>;
   /** Réserve l'opération (une seule en cours par fiche) ; null = une autre est en cours. */
