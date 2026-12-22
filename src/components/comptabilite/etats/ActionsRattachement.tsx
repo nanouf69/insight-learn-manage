@@ -7,9 +7,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { Ecriture, SourcesEtats } from "@/lib/comptabilite/etats/journal";
+import { operationsReelles, type ClassementEtat, type Ecriture, type SourcesEtats } from "@/lib/comptabilite/etats/journal";
 import type { Mouvement } from "@/lib/comptabilite/etats/etats";
-import { annulerClassement, classerOperation } from "@/lib/comptabilite/etats/lecture";
+import { annulerClassement, classerOperation, lireClassementActif } from "@/lib/comptabilite/etats/lecture";
 import { CLASSEMENT_MANUEL, COMPTES, COMPTES_CLASSEMENT, compteDeCategorie, libelleCompte } from "@/lib/comptabilite/etats/planComptable";
 import { CATEGORIES, getCat } from "@/lib/comptabilite/categoriesRapprochement";
 import {
@@ -35,9 +35,21 @@ export function useRattachements(mouvements: Mouvement[], actions: ActionsPannea
     const m = new Map<string, PropositionRattachement>();
     if (actions) for (const x of mouvements) { const p = propositionRattachement(x.ecriture, actions.sources, actions.ecritures); if (p) m.set(x.ecriture.id, p); }
     return m;
-    // Les propositions sont figées à l'ouverture du détail : une ligne validée reste affichée avec son résultat.
+    // Les propositions sont figées ; les décisions confirmées sont suivies séparément et masquées par le panneau.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mouvements]);
+  const copies = useMemo(() => actions ? operationsReelles(actions.sources.transactions).copies : new Map<string, string[]>(), [actions?.sources.transactions]);
+  const idsDe = (p: PropositionRattachement) => copies.get(p.transactionId) ?? [p.transactionId];
+  const faitDe = (c: ClassementEtat, p: PropositionRattachement) => ({ classementId: c.id, texte: `Classé en ${c.lignes.map(l => `${l.compte} — ${libelleCompte(l.compte)}`).join(" + ")}, rattaché au ${jourFr(c.date_rattachement ?? p.datePaiement)}` });
+  const confirmes = useMemo(() => {
+    const resultat = new Map<string, Etat["fait"]>();
+    for (const [id, p] of propositions) {
+      const ids = copies.get(p.transactionId) ?? [p.transactionId];
+      const actifs = actions?.sources.classements.filter(c => !c.annule_le && ids.includes(c.transaction_id)) ?? [];
+      if (actifs.length === 1) resultat.set(id, faitDe(actifs[0], p));
+    }
+    return resultat;
+  }, [propositions, copies, actions?.sources.classements]);
   const [etats, setEtats] = useState<Record<string, Etat>>({});
   const [selection, setSelection] = useState<Set<string>>(new Set());
   const [edition, setEdition] = useState<string | null>(null);
@@ -48,7 +60,10 @@ export function useRattachements(mouvements: Mouvement[], actions: ActionsPannea
   const verrou = useRef(new Set<string>());
   useEffect(() => { setEtats({}); setSelection(new Set()); setEdition(null); setRecap(false); setSemblables(null); }, [mouvements]);
 
-  const etatDe = useCallback((id: string): Etat => etats[id] ?? { choix: choixParDefaut(propositions.get(id)!), operationId: "", modifie: false, envoi: false, fait: null, erreur: null, tranche: false }, [etats, propositions]);
+  const etatDe = useCallback((id: string): Etat => {
+    const e = etats[id] ?? { choix: choixParDefaut(propositions.get(id)!), operationId: "", modifie: false, envoi: false, fait: null, erreur: null, tranche: false };
+    return confirmes.has(id) ? { ...e, fait: confirmes.get(id)!, erreur: null } : e;
+  }, [etats, propositions, confirmes]);
   const maj = (id: string, v: Partial<Etat>) => setEtats(e => ({ ...e, [id]: { ...(e[id] ?? { choix: choixParDefaut(propositions.get(id)!), operationId: "", modifie: false, envoi: false, fait: null, erreur: null, tranche: false }), ...v } }));
   const changer = (id: string, choix: ChoixRattachement) => maj(id, { choix, modifie: true, tranche: true, erreur: null });
 
@@ -70,12 +85,24 @@ export function useRattachements(mouvements: Mouvement[], actions: ActionsPannea
       if (!silencieux) {
         toast.success(texte); actions.onChange();
         if (!choix.factureId) {
-          const ids = lignesSemblables(p, propositions.values()).map(x => x.ecritureId).filter(x => x !== id && !etats[x]?.fait && !verrou.current.has(x));
+          const ids = lignesSemblables(p, propositions.values()).map(x => x.ecritureId).filter(x => x !== id && !etatDe(x).fait && !verrou.current.has(x));
           if (ids.length) setSemblables({ choix, mots: motsLibelle(p.libelle).join(" ").toUpperCase(), ids });
         }
       }
       return true;
     } catch (x) {
+      try {
+        const confirme = await lireClassementActif(idsDe(p));
+        if (confirme) {
+          maj(id, { envoi: false, fait: faitDe(confirme, p), erreur: null, operationId });
+          setSelection(s => { const n = new Set(s); n.delete(id); return n; });
+          if (!silencieux) { toast.success("Classement enregistré confirmé : opération retirée de la liste."); actions.onChange(); }
+          return true;
+        }
+      } catch (verification) {
+        maj(id, { envoi: false, erreur: `${(x as Error).message} — ${(verification as Error).message}`, operationId });
+        return false;
+      }
       maj(id, { envoi: false, erreur: (x as Error).message, operationId });
       if (!silencieux) toast.error(`Rattachement refusé : ${(x as Error).message}`);
       return false;
@@ -100,7 +127,7 @@ export function useRattachements(mouvements: Mouvement[], actions: ActionsPannea
     actions.onChange();
   };
   /** Lignes déjà classées dans cette fenêtre : retirées de la liste au fur et à mesure, réaffichables pour annuler. */
-  const faits = useMemo(() => new Set(Object.keys(etats).filter(k => etats[k].fait)), [etats]);
+  const faits = useMemo(() => new Set([...confirmes.keys(), ...Object.keys(etats).filter(k => etats[k].fait)]), [etats, confirmes]);
   const validerSemblables = async (ids: string[]) => {
     if (!actions || lot || !semblables) return;
     setLot(true);

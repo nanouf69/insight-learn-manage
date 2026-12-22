@@ -67,6 +67,14 @@ const rpc = async <T,>(nom: string, args: Record<string, unknown>): Promise<T> =
   return data as T;
 };
 export interface LigneClassement { compte: string; montant: string }
+/** Une erreur d'envoi ne prouve pas l'absence de décision : relire uniquement ces transactions, avec les droits de l'administrateur. */
+export async function lireClassementActif(transactionIds: string[]): Promise<ClassementEtat | null> {
+  const { data, error } = await supabase.from("compta_classements").select("id,transaction_id,lignes,date_rattachement,note,cree_le,annule_le")
+    .in("transaction_id", transactionIds).is("annule_le", null).order("cree_le", { ascending: false }).limit(2);
+  if (error) throw new Error(`Vérification du classement : ${error.message}`);
+  // Deux décisions actives = ambiguïté : aucune disparition silencieuse.
+  return data?.length === 1 ? data[0] as unknown as ClassementEtat : null;
+}
 export const classerOperation = (p: { operationId: string; transactionId: string; lignes: LigneClassement[]; dateRattachement?: string | null; note?: string; regleCle?: string | null }) =>
   rpc<string>("compta_classer", { p_operation_id: p.operationId, p_transaction_id: p.transactionId, p_lignes: p.lignes, p_date_rattachement: p.dateRattachement || null, p_justificatif_id: null, p_note: p.note?.trim() || null, p_regle_cle: p.regleCle || null });
 export const annulerClassement = (id: string) => rpc<boolean>("compta_classement_annuler", { p_id: id });

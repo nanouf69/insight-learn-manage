@@ -123,8 +123,8 @@ describe("Rattachement direct — propositions (calcul)", () => {
   });
 });
 
-const classer = vi.fn(), annuler = vi.fn();
-vi.mock("@/lib/comptabilite/etats/lecture", () => ({ classerOperation: (...a: unknown[]) => classer(...a), annulerClassement: (...a: unknown[]) => annuler(...a) }));
+const classer = vi.fn(), annuler = vi.fn(), relireClassement = vi.fn().mockResolvedValue(null);
+vi.mock("@/lib/comptabilite/etats/lecture", () => ({ classerOperation: (...a: unknown[]) => classer(...a), annulerClassement: (...a: unknown[]) => annuler(...a), lireClassementActif: (...a: unknown[]) => relireClassement(...a) }));
 vi.mock("xlsx", () => ({ utils: { json_to_sheet: (l: unknown[]) => l, book_new: () => ({}), book_append_sheet: vi.fn() }, writeFile: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 import PanneauEcritures from "@/components/comptabilite/etats/PanneauEcritures";
@@ -139,7 +139,29 @@ describe("Rattachement direct — fenêtre « Charges classées par analogie »"
     const ligne = (texte: string) => screen.getAllByTestId("panneau-ligne").find(l => l.textContent!.includes(texte))!;
     return { ligne };
   };
-  beforeEach(() => { classer.mockReset().mockResolvedValue("classement-1"); annuler.mockReset().mockResolvedValue(true); onChange.mockReset(); vi.spyOn(window, "confirm").mockReturnValue(true); });
+  beforeEach(() => { classer.mockReset().mockResolvedValue("classement-1"); annuler.mockReset().mockResolvedValue(true); relireClassement.mockReset().mockResolvedValue(null); onChange.mockReset(); vi.spyOn(window, "confirm").mockReturnValue(true); });
+
+  it("retire une ligne après un refus déjà classée uniquement si la relecture confirme une décision active", async () => {
+    classer.mockRejectedValueOnce(new Error("Cette opération est déjà classée"));
+    relireClassement.mockResolvedValueOnce({ id: "decision-confirmee", transaction_id: "l4", lignes: [{ compte: "651", montant: "25.00" }], date_rattachement: null, annule_le: null });
+    const { ligne } = ouvrir();
+    fireEvent.click(within(ligne("LOGICIEL")).getByTestId("valider-rattachement"));
+    await waitFor(() => expect(screen.getAllByTestId("panneau-ligne")).toHaveLength(3));
+    expect(relireClassement).toHaveBeenCalledWith(["l4"]);
+    fireEvent.click(screen.getByRole("button", { name: /Les afficher/ }));
+    expect(within(ligne("LOGICIEL")).getByTestId("rattachement-fait")).toHaveTextContent("Classé en 651");
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("retire les décisions serveur déjà confirmées même si le détail ouvert conserve ses anciennes écritures", () => {
+    const s = avecFactureFournisseur(), j = construireJournal(s);
+    const ids = j.constats.find(c => c.cle === "classements_deduits")!.ecritureIds!;
+    const mouvements = j.ecritures.filter(e => ids.includes(e.id)).map(e => { const l = e.lignes.find(x => !x.compte.startsWith("512"))!; return { ecriture: e, compte: l.compte, debit: l.debit, credit: l.credit, retenu: l.debit }; });
+    render(<PanneauEcritures ouverture={{ titre: "Détail ancien", chiffre: { montant: 114350, mouvements, vide: "" } }} onFermer={() => undefined} actions={{ sources: { ...s, classements: [{ id: "decision-serveur", transaction_id: "l4", lignes: [{ compte: "651", montant: "25.00" }], date_rattachement: null, note: null, cree_le: null, annule_le: null }] }, ecritures: j.ecritures, onChange }} />);
+    expect(screen.getAllByTestId("panneau-ligne")).toHaveLength(3);
+    expect(screen.getByTestId("panneau-classees")).toHaveTextContent("1 opération classée retirée");
+    expect(classer).not.toHaveBeenCalled();
+  });
 
   it("colonne Actions sur chaque ligne : compte, catégorie et date proposés affichés, rien n'est enregistré à l'ouverture", () => {
     const { ligne } = ouvrir();
