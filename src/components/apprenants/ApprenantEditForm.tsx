@@ -1,5 +1,5 @@
 import { datesVtcAVenir, datesTaxiAVenir, sessionsAVenir, SESSIONS_VTC, SESSIONS_TAXI } from "@/lib/sessionsCatalogue";
-import { inscrireDansSessionFC, messageInscriptionFC } from "@/lib/inscriptionSessionFC";
+import { datesFCRetenues, inscrireDansSessionFC, messageInscriptionFC } from "@/lib/inscriptionSessionFC";
 import { DEFAULT_MODULES_BY_TYPE as CANONICAL_DEFAULT_MODULES_BY_TYPE } from "@/components/cours-en-ligne/modules-config";
 import { useState, useEffect, useRef } from "react";
 import { filterFutureExamDates, filterFutureDateStrings } from "@/lib/filterPastDates";
@@ -507,7 +507,9 @@ export function ApprenantEditForm({ apprenant, open, onOpenChange }: ApprenantEd
     } else if (value === "passerelle-taxi") {
       setSelectedDateOption(datesFormations.ta.dates[0]);
     } else if (value === "continue-vtc" || value === "continue-taxi") {
+      // Les deux champs de dates affichent la même session : celle où l'apprenant sera inscrit à l'enregistrement.
       setSelectedDateOption(datesFormationContinue[0] || "");
+      setDateExamenPratique(prev => (prev && prev !== "pas_encore_choisi" ? prev : datesFormationContinue[0] || ""));
     } else {
       setSelectedDateOption("");
     }
@@ -627,8 +629,8 @@ export function ApprenantEditForm({ apprenant, open, onOpenChange }: ApprenantEd
 
       // Formation continue : les dates renseignées placent l'apprenant dans la session concernée (ajout seul).
       const inscriptionFC = messageInscriptionFC(await inscrireDansSessionFC({
-        apprenantId: apprenant.id, formation: updateData.formation_choisie, dates: updateData.date_examen_pratique,
-        modeFinancement: updateData.mode_financement, montant: updateData.montant_ttc,
+        apprenantId: apprenant.id, formation: updateData.formation_choisie, dates: updateData.date_examen_pratique, datesCatalogue: updateData.date_formation_catalogue,
+        modeFinancement: updateData.mode_financement, montant: updateData.montant_ttc, statut: updateData.statut,
       }));
       if (inscriptionFC) toast[inscriptionFC.type](inscriptionFC.texte, { duration: 12000 });
       queryClient.invalidateQueries({ queryKey: ['sessions'] });
@@ -1149,7 +1151,7 @@ export function ApprenantEditForm({ apprenant, open, onOpenChange }: ApprenantEd
             {(formData.selected_formation === "continue-vtc" || formData.selected_formation === "continue-taxi") && (
               <div className="space-y-2">
                 <Label htmlFor="dateExamenPratique">Dates de formation continue</Label>
-                <Select value={dateExamenPratique} onValueChange={setDateExamenPratique}>
+                <Select value={dateExamenPratique} onValueChange={(v) => { setDateExamenPratique(v); if (v && v !== "pas_encore_choisi") setSelectedDateOption(v); }}>
                   <SelectTrigger>
                     <SelectValue placeholder="Sélectionner les dates de formation continue" />
                   </SelectTrigger>
@@ -1162,6 +1164,16 @@ export function ApprenantEditForm({ apprenant, open, onOpenChange }: ApprenantEd
                     ))}
                   </SelectContent>
                 </Select>
+                {(() => {
+                  const retenues = datesFCRetenues(dateExamenPratique, selectedDateOption).dates;
+                  return (
+                    <p className={`text-xs ${retenues ? "text-muted-foreground" : "text-destructive font-medium"}`}>
+                      {retenues
+                        ? `À l'enregistrement, l'apprenant inscrit sera ajouté à la session de formation continue du ${retenues}.`
+                        : "Aucune date choisie : l'apprenant ne sera rattaché à aucune session."}
+                    </p>
+                  );
+                })()}
               </div>
             )}
 

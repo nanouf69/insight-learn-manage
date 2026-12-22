@@ -1,6 +1,7 @@
 import { apposerSignatureTampon } from "../_shared/tamponFtransport.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { ecartSessionFormule, resoudreFormuleVtc } from "../_shared/formuleVtcPresentiel.ts";
+import { deciderSessionFC, filiereFCDevis, sessionsFCDeFiliere } from "../_shared/sessionFCDevis.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -46,7 +47,11 @@ Deno.serve(async (req) => {
       });
     }
 
-    // VTC présentiel : l'option Soir (46 h) et le parcours Journée (66 h) ne se mélangent jamais.
+    // Formation continue (fc_vtc / fc_taxi) : suivi du rattachement à la session, repris dans l'alerte du CRM.
+    const filiereFC = filiereFCDevis(formation?.id);
+    let suiviSessionFC = "";
+
+        // VTC présentiel : l'option Soir (46 h) et le parcours Journée (66 h) ne se mélangent jamais.
     const formuleVtc = resoudreFormuleVtc(formation?.id, creneauSouhaite);
     if (formuleVtc?.corrige) {
       return new Response(JSON.stringify({ error: "Formule incohérente : le créneau choisi ne correspond pas au parcours VTC (Journée 66 h / Soir 46 h). Rechargez la page et recommencez." }), {
@@ -199,7 +204,35 @@ Deno.serve(async (req) => {
       // ── lien session ──
       try {
         const range = parseFrenchDateRange(dateDebutSouhaitee || "");
-        if (range) {
+        if (filiereFC) {
+          // Formation continue : un devis non signé reste un devis (aucune place prise) ; signé, il inscrit
+          // dans LA session « Formation Continue <filière> » de ces dates, jamais dans une session choisie au hasard.
+          let candidates: any[] = []; let lectureImpossible = false;
+          const occupantsPar = new Map<string, any[]>();
+          if (hasSigned && range) {
+            const { data, error: lectureErr } = await supabase.from("sessions")
+              .select("id, nom").eq("date_debut", range.date_debut).eq("date_fin", range.date_fin).ilike("nom", "formation continue%").limit(50);
+            lectureImpossible = !!lectureErr; candidates = data || [];
+            for (const s of sessionsFCDeFiliere(candidates, filiereFC)) {
+              const { data: occ, error: occErr } = await supabase.from("session_apprenants").select("apprenant_id, liste_attente").eq("session_id", s.id).limit(1000);
+              if (occErr) lectureImpossible = true;
+              occupantsPar.set(s.id, occ || []);
+            }
+          }
+          const decision = deciderSessionFC({
+            filiere: filiereFC, signe: !!hasSigned, datesLues: !!range, lectureImpossible,
+            sessionsAuxDates: candidates, occupants: (s) => occupantsPar.get(s.id) || [], apprenantId: apprenantId!,
+          });
+          suiviSessionFC = decision.suivi;
+          if (decision.inscrire && range) {
+            const { error: ajoutErr } = await supabase.from("session_apprenants").insert({
+              session_id: decision.inscrire.id, apprenant_id: apprenantId, date_debut: range.date_debut, date_fin: range.date_fin,
+              mode_financement: typeFinancement === "organisme" ? "organisme" : "personnel", montant_total: formation.prix,
+              notes: `Inscription via devis ${numDevis}`,
+            } as any);
+            if (ajoutErr && ajoutErr.code !== "23505") suiviSessionFC = `inscription en session échouée (${ajoutErr.message}) : à traiter`;
+          }
+        } else if (range) {
           const typeApp = formation.type === "taxi" ? "TAXI" : "VTC";
           const { data: sessionMatch } = await supabase
             .from("sessions")
@@ -308,7 +341,8 @@ Deno.serve(async (req) => {
         };
 
         await sendTemplate("bienvenue");
-        await sendTemplate(preInfoTemplateId);
+        // Jamais de pré-information pour une formation continue VTC/TAXI.
+        if (!filiereFC) await sendTemplate(preInfoTemplateId);
       } catch (e) {
         console.warn("Envoi emails bienvenue/pré-info échoué:", e);
       }
@@ -322,7 +356,7 @@ Deno.serve(async (req) => {
         titre: alerteCritique
           ? `⚠️ Devis signé avec alertes — ${prenom} ${nom}`
           : `🖋️ Nouveau devis signé — ${prenom} ${nom}`,
-        message: `${formation.label} • ${formation.prix} € • ${typeFinancement === "organisme" ? `Financeur : ${financeurNom}` : "Financement personnel"}${dateDebutSouhaitee ? ` • Session : ${dateDebutSouhaitee}` : ""}${alerteCritique ? ` • ⚠️ ${(reponsesCritiques as string[]).join(", ")}` : ""}`,
+        message: `${formation.label} • ${formation.prix} € • ${typeFinancement === "organisme" ? `Financeur : ${financeurNom}` : "Financement personnel"}${dateDebutSouhaitee ? ` • Session : ${dateDebutSouhaitee}` : ""}${suiviSessionFC ? ` • Session : ${suiviSessionFC}` : ""}${alerteCritique ? ` • ⚠️ ${(reponsesCritiques as string[]).join(", ")}` : ""}`,
         details: `Devis ${numDevis}\nEmail: ${email}\nTéléphone: ${telephone}\nFichier: ${fichierUrl}`,
       } as any);
     } catch (e) {

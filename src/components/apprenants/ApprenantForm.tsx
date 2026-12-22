@@ -17,7 +17,7 @@ import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { autoAssignToSession } from "@/hooks/useAutoAssignSession";
-import { inscrireDansSessionFC, messageInscriptionFC } from "@/lib/inscriptionSessionFC";
+import { datesFCRetenues, inscrireDansSessionFC, messageInscriptionFC } from "@/lib/inscriptionSessionFC";
 import { toast as sonner } from "sonner";
 import { bilanMails, creerApprenantIdempotent, envoyerMailInscription, mailBienvenue, mailPreInfo, nouvelleCleInscription, reprendreMailInscription, typePreInfo, type FicheMail, type ResultatMail } from "@/lib/inscriptionApprenant";
 import { parseDateRange } from "@/lib/parseDateRange";
@@ -214,7 +214,9 @@ export function ApprenantForm() {
     } else if (value === "passerelle-taxi") {
       setSelectedDateOption(datesFormations.ta.dates[0]);
     } else if (value === "continue-vtc" || value === "continue-taxi") {
+      // Les deux champs de dates affichent la même session : celle où l'apprenant sera inscrit à l'enregistrement.
       setSelectedDateOption(datesFormationContinue[0] || "");
+      setDateExamenPratique(prev => (prev && prev !== "pas_encore_choisi" ? prev : datesFormationContinue[0] || ""));
     } else {
       setSelectedDateOption("");
     }
@@ -446,8 +448,8 @@ export function ApprenantForm() {
       // Formation continue : les dates renseignées placent l'apprenant dans la session concernée (ajout seul).
       try {
         const inscriptionFC = messageInscriptionFC(await inscrireDansSessionFC({
-          apprenantId: newApprenant.id, formation: formData.formation_choisie, dates: formData.date_examen_pratique,
-          modeFinancement: (formData as any).mode_financement, montant: formData.montant_ttc,
+          apprenantId: newApprenant.id, formation: formData.formation_choisie, dates: formData.date_examen_pratique, datesCatalogue: formData.date_formation_catalogue,
+          modeFinancement: (formData as any).mode_financement, montant: formData.montant_ttc, statut: formData.statut,
         }));
         if (inscriptionFC?.type === "success") sessionInfo += ` — ${inscriptionFC.texte}`;
         else if (inscriptionFC) aReprendre.push(`Session : ${inscriptionFC.texte}`);
@@ -1028,7 +1030,7 @@ export function ApprenantForm() {
             {(selectedFormation === "continue-vtc" || selectedFormation === "continue-taxi") && (
               <div className="space-y-2">
                 <Label htmlFor="dateExamenPratique">Dates de formation continue</Label>
-                <Select value={dateExamenPratique} onValueChange={setDateExamenPratique}>
+                <Select value={dateExamenPratique} onValueChange={(v) => { setDateExamenPratique(v); if (v && v !== "pas_encore_choisi") setSelectedDateOption(v); }}>
                   <SelectTrigger>
                     <SelectValue placeholder="Sélectionner les dates de formation continue" />
                   </SelectTrigger>
@@ -1041,6 +1043,16 @@ export function ApprenantForm() {
                     ))}
                   </SelectContent>
                 </Select>
+                {(() => {
+                  const retenues = datesFCRetenues(dateExamenPratique, selectedDateOption).dates;
+                  return (
+                    <p className={`text-xs ${retenues ? "text-muted-foreground" : "text-destructive font-medium"}`}>
+                      {retenues
+                        ? `À l'enregistrement, l'apprenant inscrit sera ajouté à la session de formation continue du ${retenues}.`
+                        : "Aucune date choisie : l'apprenant ne sera rattaché à aucune session."}
+                    </p>
+                  );
+                })()}
               </div>
             )}
 

@@ -24,6 +24,8 @@ const getFormationLabel = (code: string): string => {
   const labels: Record<string, string> = {
     'formation-continue-vtc': 'Formation Continue VTC — 200€',
     'formation-continue-taxi': 'Formation Continue TAXI — 299€',
+    'continue-vtc': 'Formation Continue VTC — 200€',
+    'continue-taxi': 'Formation Continue TAXI — 299€',
     'vtc': 'Formation VTC',
     'taxi': 'Formation TAXI',
     'vtc-exam': 'Formation VTC avec examen',
@@ -32,6 +34,13 @@ const getFormationLabel = (code: string): string => {
     'repassage-pratique': 'Repassage examen pratique',
   };
   return labels[code] || code;
+};
+
+/** Formation continue, quelle que soit l'origine de la fiche (CRM, inscription publique, devis). */
+export const estFormationContinue = (code?: string | null) => /(^|[\s+])(formation[- ])?continue[- ](vtc|taxi)/i.test(code || "");
+
+const LIBELLES_DEVIS: Record<string, string> = {
+  signe: "Devis signé", en_attente: "Devis envoyé, en attente de signature", telecharge: "Devis rempli, non signé", envoye: "Devis envoyé, en attente de signature",
 };
 
 export function RecentActivity({ onNavigateToApprenant }: RecentActivityProps) {
@@ -50,7 +59,7 @@ export function RecentActivity({ onNavigateToApprenant }: RecentActivityProps) {
     const fetchActivities = async () => {
       try {
         // Fetch system alerts (email failures, etc.)
-        const [alertesRes, completedRes, reservationsRes, newRes, facturesRes, emailsRes, sentEmailsRes] = await Promise.all([
+        const [alertesRes, completedRes, reservationsRes, newRes, facturesRes, emailsRes, sentEmailsRes, devisRes] = await Promise.all([
           supabase
             .from('alertes_systeme')
             .select('*')
@@ -91,6 +100,11 @@ export function RecentActivity({ onNavigateToApprenant }: RecentActivityProps) {
             .not('apprenant_id', 'is', null)
             .order('sent_at', { ascending: false })
             .limit(10),
+          supabase
+            .from('devis_envois')
+            .select('id, apprenant_id, formation, montant, statut, created_at, signed_at, client_nom')
+            .order('created_at', { ascending: false })
+            .limit(5),
         ]);
 
         const alertes = alertesRes.data || [];
@@ -100,6 +114,7 @@ export function RecentActivity({ onNavigateToApprenant }: RecentActivityProps) {
         const fournisseurFactures = facturesRes.data || [];
         const recentEmails = emailsRes.data || [];
         const sentEmails = sentEmailsRes.data || [];
+        const devisRecents = devisRes.data || [];
 
         // Fetch apprenant names for reservations
         const resApprenantIds = [...new Set(reservations?.map(r => r.apprenant_id) || [])];
@@ -150,7 +165,7 @@ export function RecentActivity({ onNavigateToApprenant }: RecentActivityProps) {
         // Add new inscription activities (exclude those already in completed)
         const completedIds = new Set(completedApprenants?.map(a => a.id) || []);
         newApprenants?.filter(a => !completedIds.has(a.id)).forEach((a) => {
-          const isFormationContinue = a.formation_choisie?.startsWith('formation-continue');
+          const isFormationContinue = estFormationContinue(a.formation_choisie);
           const formationLabel = getFormationLabel(a.formation_choisie || "");
           activityList.push({
             apprenantId: a.id,
@@ -166,6 +181,31 @@ export function RecentActivity({ onNavigateToApprenant }: RecentActivityProps) {
             iconColor: isFormationContinue ? "text-blue-600" : "text-primary",
           });
         });
+
+        // Devis : visibles comme devis, jamais comme inscription confirmée.
+        if (devisRecents.length > 0) {
+          const ids = [...new Set(devisRecents.map(d => d.apprenant_id).filter(Boolean))] as string[];
+          const noms: Record<string, string> = {};
+          if (ids.length > 0) {
+            const { data: fiches } = await supabase.from('apprenants').select('id, nom, prenom').in('id', ids);
+            fiches?.forEach(f => { noms[f.id] = `${f.prenom ?? ''} ${f.nom ?? ''}`.trim(); });
+          }
+          devisRecents.forEach((d) => {
+            const qui = (d.apprenant_id && noms[d.apprenant_id]) || d.client_nom || 'Client';
+            const signe = d.statut === 'signe';
+            activityList.push({
+              apprenantId: d.apprenant_id || '',
+              id: `devis-${d.id}`,
+              type: "devis",
+              message: `🧾 ${LIBELLES_DEVIS[d.statut || ''] || `Devis (${d.statut || 'statut inconnu'})`} — ${qui}`,
+              target: [d.formation, d.montant].filter(Boolean).join(' • '),
+              time: formatDistanceToNow(new Date((signe && d.signed_at) || d.created_at), { addSuffix: true, locale: fr }),
+              icon: FileSignature,
+              iconBg: signe ? "bg-violet-500/10" : "bg-amber-500/10",
+              iconColor: signe ? "text-violet-600" : "text-amber-600",
+            });
+          });
+        }
 
         // Add practical training reservation activities
         reservations?.forEach((r) => {
@@ -257,9 +297,20 @@ export function RecentActivity({ onNavigateToApprenant }: RecentActivityProps) {
     };
 
     fetchActivities();
+    // Retour sur l'écran : l'activité est relue (au plus une fois toutes les 30 s), sans rechargement de page.
+    let derniereLecture = Date.now();
+    const surRetour = () => {
+      if (!active || document.visibilityState !== "visible" || Date.now() - derniereLecture < 30000) return;
+      derniereLecture = Date.now();
+      fetchActivities();
+    };
+    window.addEventListener("focus", surRetour);
+    document.addEventListener("visibilitychange", surRetour);
     return () => {
       active = false;
       clearTimeout(timeoutId);
+      window.removeEventListener("focus", surRetour);
+      document.removeEventListener("visibilitychange", surRetour);
     };
   }, []);
 

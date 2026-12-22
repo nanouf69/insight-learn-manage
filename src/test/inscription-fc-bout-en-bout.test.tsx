@@ -99,18 +99,21 @@ import { envoyerMailInscription, mailBienvenue } from "@/lib/inscriptionApprenan
 const DATES = "23 et 24 décembre 2026";
 const session = (id: string, filiere: string, dates = DATES) => ({ id, nom: `Formation Continue ${filiere.toUpperCase()} - ${dates}`, date_debut: "2026-12-23", date_fin: "2026-12-24" });
 const selectAvec = (valeur: string) => Array.from(document.querySelectorAll("select")).find(s => Array.from(s.options).some(o => o.value === valeur))!;
-const ouvrir = async (filiere: "vtc" | "taxi" | null, nom = "FICTIF") => {
+const ouvrir = async (filiere: "vtc" | "taxi" | null, nom = "FICTIF", choisirDates = true, inscrit = true) => {
   render(<QueryClientProvider client={new QueryClient()}><ApprenantForm /></QueryClientProvider>);
   fireEvent.click(screen.getByRole("button", { name: /Ajouter un apprenant/ }));
   fireEvent.change(await screen.findByLabelText("Nom *"), { target: { value: nom } });
   fireEvent.change(screen.getByLabelText("Prénom *"), { target: { value: "Essai" } });
   fireEvent.change(document.querySelector("#email")!, { target: { value: "essai@exemple.invalid" } });
   if (filiere) {
+    // Une inscription effective : un prospect ne prend jamais de place en session.
+    if (inscrit) fireEvent.click(screen.getByLabelText(/Client/));
     fireEvent.change(selectAvec("continue-vtc"), { target: { value: `continue-${filiere}` } });
     const etiquette = await screen.findByText("Dates de formation continue");
-    fireEvent.change(etiquette.parentElement!.querySelector("select")!, { target: { value: DATES } });
+    if (choisirDates) fireEvent.change(etiquette.parentElement!.querySelector("select")!, { target: { value: DATES } });
   }
 };
+const champDatesFC = () => screen.getByText("Dates de formation continue").parentElement!.querySelector("select")! as HTMLSelectElement;
 const valider = () => fireEvent.submit(document.querySelector("form")!);
 const titres = () => b.toasts.map(t => t.title);
 const ferme = () => waitFor(() => expect(document.querySelector("form")).toBeNull());
@@ -210,6 +213,34 @@ describe.each(["vtc", "taxi"] as const)("Inscription formation continue %s depui
     const avertissements = b.sonner.filter(s => s.type === "warning").map(s => s.texte);
     expect(avertissements.some(t => t.includes("panne fictive"))).toBe(true);
     expect(avertissements.some(t => t.includes("Aucune session"))).toBe(true);
+  });
+
+  it("22/12 : sans toucher au champ des dates, la date préremplie est visible, enregistrée et l'apprenant est dans la session", async () => {
+    await ouvrir(filiere, "FICTIF", false);
+    expect(champDatesFC().value).toBe("26 et 27 mai 2026");
+    expect(screen.getByText(/sera ajouté à la session de formation continue du 26 et 27 mai 2026/)).toBeTruthy();
+    b.sessions.push({ id: `s-mai-${filiere}`, nom: `Formation Continue ${filiere.toUpperCase()} - 26 et 27 mai 2026`, date_debut: "2026-05-26", date_fin: "2026-05-27" });
+    valider(); await ferme();
+    expect(b.apprenants[0]).toMatchObject({ date_examen_pratique: "26 et 27 mai 2026", date_formation_catalogue: "26 et 27 mai 2026", statut: "inscrit" });
+    expect(b.liens).toEqual([expect.objectContaining({ session_id: `s-mai-${filiere}` })]);
+  });
+
+  it("« Pas de date choisie encore » : fiche créée, aucune session, avertissement explicite, aucun échec silencieux", async () => {
+    await ouvrir(filiere, "FICTIF", false);
+    fireEvent.change(champDatesFC(), { target: { value: "pas_encore_choisi" } });
+    expect(screen.getByText(/ne sera rattaché à aucune session/)).toBeTruthy();
+    valider(); await ferme();
+    expect(titres()).toEqual(["Apprenant ajouté"]);
+    expect(b.apprenants).toHaveLength(1); expect(b.liens).toEqual([]);
+    expect(b.sonner.some(s => s.type === "warning" && s.texte.includes("rattaché à aucune session"))).toBe(true);
+  });
+
+  it("prospect (devis non accepté) : fiche visible, aucune place prise, message explicite", async () => {
+    await ouvrir(filiere, "FICTIF", true, false);
+    valider(); await ferme();
+    expect(b.apprenants[0]).toMatchObject({ statut: "prospect" });
+    expect(b.liens).toEqual([]);
+    expect(b.sonner.some(s => s.texte.includes("aucune place n'est prise"))).toBe(true);
   });
 
   it("réinscription légitime à une autre session : ajoutée, l'ancienne conservée, aucun second mail de bienvenue", async () => {
