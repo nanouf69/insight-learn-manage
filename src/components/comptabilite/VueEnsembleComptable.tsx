@@ -19,6 +19,7 @@ import { detailHorsCpfParAnnee } from "@/lib/comptabilite/detailHorsCpf";
 import { CATEGORIES_HORS_CPF, LIBELLES_HORS_CPF } from "@/lib/comptabilite/financeursHorsCpf";
 import { analyserVirements, elevesFCSansFacture, type TransactionVirement } from "@/lib/comptabilite/virementsSansFacture";
 import { lireTableauBordComptable } from "@/lib/comptabilite/tableauBordComptableLecture";
+import { SessionExpireeError } from "@/lib/comptabilite/sessionRequise";
 import {
   caEncaisseParAnnee, caFactureParAnnee, filtrerJournal, journalCorrections, totauxCorbeille,
   type Cumul, type CumulsHorsCpf, type TypeJournal,
@@ -104,7 +105,7 @@ export default function VueEnsembleComptable() {
     return (
       <Card>
         <CardContent className="py-8 text-center space-y-3">
-          <p className="text-destructive font-medium">Tableau de bord indisponible — erreur de lecture. Aucun chiffre n'est affiché pour ne pas montrer de total faux.</p>
+          <p className="text-destructive font-medium">{q.error instanceof SessionExpireeError ? q.error.message : "Tableau de bord indisponible — erreur de lecture. Aucun chiffre n'est affiché pour ne pas montrer de total faux."}</p>
           <Button variant="outline" size="sm" onClick={() => q.refetch()}>Réessayer</Button>
         </CardContent>
       </Card>

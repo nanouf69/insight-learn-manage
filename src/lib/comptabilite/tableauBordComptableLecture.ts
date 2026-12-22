@@ -1,6 +1,7 @@
 /** Lectures seules du tableau de bord comptable : pages complètes, toute erreur de lecture est remontée. */
 import { supabase } from "@/integrations/supabase/client";
 import { lireReglementsCpf } from "./controleCpf";
+import { exigerSessionActive } from "./sessionRequise";
 import type { ApprenantNom, DossierEleve, FactureAttente, RattachementNom, ReleveCdc } from "./cpfEnAttentePaiement";
 import type { InscriptionFC, LienManuelVirement, SocieteApprenant } from "./virementsSansFacture";
 import type { LigneReleveCdc, FactureTableau, PaiementTableau, RevisionTableau, TraceTableau, TransactionTableau } from "./tableauBordComptable";
@@ -35,6 +36,7 @@ export interface DonneesTableauBord {
 }
 
 export async function lireTableauBordComptable(): Promise<DonneesTableauBord> {
+  await exigerSessionActive();
   const [factures, paiements, transactions, traces, revisions, exportsCdc, apprenants, rattachements, dossiersCpf, justificatifs, liensVirements, societes, sessions, inscriptions] = await Promise.all([
     toutLire<FactureAttente>("factures", "id,numero,date_emission,date_echeance,apprenant_id,client_nom,client_siret,type_financement,statut,montant_ht,montant_ttc,numero_dossier_cpf", "id"),
     toutLire<PaiementTableau>("facture_paiements", "id,facture_id,date_paiement,montant", "id"),
