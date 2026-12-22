@@ -13,6 +13,16 @@ const p: PropositionRattachement = {
 const vide: ChoixRattachement = { compte: "", categorie: null, date: "2026-03-01", factureId: null };
 
 describe("Classement manuel « Paiement CPF »", () => {
+  it("Expert-comptable préremplit les honoraires 6226 et conserve le classement manuel sans justificatif inventé", () => {
+    expect(CLASSEMENT_MANUEL.expert_comptable.libelle).toBe("🧾 Expert-comptable");
+    const choix = avecCategorie(vide, "expert_comptable");
+    expect(choix).toMatchObject({ compte: "6226", categorie: "expert_comptable" });
+    const demande = demandeClassement({ ...p, sortie: true }, choix, "op-expert-fictive");
+    expect(demande.lignes).toEqual([{ compte: "6226", montant: "1500.00" }]);
+    expect(demande.note).toContain("sans justificatif");
+    expect(categorieValidee("expert_comptable")).toBeNull();
+    expect(compteDeCategorie("honoraires")?.compte).toBe("6226");
+  });
   it("est proposé dans la liste de classement, sur le compte clients 411, sans doublon de catégorie", () => {
     expect(CLASSEMENT_MANUEL.cpf).toMatchObject({ compte: "411", libelle: "🎓 Paiement CPF" });
     expect(compteDeCategorie("cpf")?.compte).toBe("411");

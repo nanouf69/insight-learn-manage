@@ -72,6 +72,7 @@ export const COMPTE_PAR_CATEGORIE: Record<string, { compte: string; reserve?: st
  * déjà catégorisée n'est reclassée d'office. « Paiement CPF » solde la créance client (411) : le produit est compté par la facture.
  */
 export const CLASSEMENT_MANUEL: Record<string, { compte: string; libelle: string; reserve: string }> = {
+  expert_comptable: { compte: "6226", libelle: "🧾 Expert-comptable", reserve: "" },
   cpf: { compte: "411", libelle: "🎓 Paiement CPF", reserve: "paiement CPF : règle la créance de la facture (411), jamais compté une seconde fois en produit ; facture concernée non vérifiée ici" },
   remboursement_client: { compte: "411", libelle: "↩️ Remboursement client", reserve: "remboursement versé à un client : diminue ce qu'il a payé (411), ce n'est pas une charge ; aucun avoir n'est créé ici et la facture concernée n'est pas vérifiée" },
 };
