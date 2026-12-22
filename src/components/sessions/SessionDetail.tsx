@@ -3603,7 +3603,9 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
     const theoriqueAuto = getTheoriqueDateForFormation(dateFinRaw);
     const dateExamenTheorique = theoriqueAuto.date
       || (a.date_examen_theorique ? formatDateFr(a.date_examen_theorique) : '[date à compléter]');
-    const lieuExamenTheorique = theoriqueAuto.lieu || '[lieu à compléter]';
+    const lieuExamenTheorique = theoriqueAuto.lieu
+      ? `${theoriqueAuto.lieu}${theoriqueAuto.capaciteCandidats ? ` — session limitée à ${theoriqueAuto.capaciteCandidats} candidats` : ''}`
+      : '[lieu à compléter]';
     const horaireExamenTheorique = theoriqueAuto.horaire || 'après-midi';
     // Veille de l'examen théorique (J-1) — TA/TAXI : horaires 14h-16h uniquement
     const dateVeilleExamen = theoriqueAuto.dateObj

@@ -995,6 +995,7 @@ export function ApprenantForm() {
                       <div className="flex flex-col">
                         <span className="font-medium">{exam.date} ({exam.horaire})</span>
                         <span className="text-xs text-muted-foreground">{exam.lieu}</span>
+                        {exam.capaciteCandidats && <span className="text-xs font-medium">Session limitée à {exam.capaciteCandidats} candidats</span>}
                       </div>
                     </SelectItem>
                   ))}

@@ -111,7 +111,7 @@ async function sendInvitationEmail(
 }
 
 // ── Calendrier examens théoriques (copie serveur de src/lib/examDatesConfig.ts, contrôlée par test de parité) ──
-const CALENDRIER_EXAMENS: { date: string; iso: string; dateLimite: string | null; dateLimiteLibelle: string | null }[] = [
+const CALENDRIER_EXAMENS: { date: string; iso: string; dateLimite: string | null; dateLimiteLibelle: string | null; avertissementDateLimite?: string }[] = [
   { date: "27 janvier 2026", iso: "2026-01-27", dateLimite: null, dateLimiteLibelle: null },
   { date: "31 mars 2026", iso: "2026-03-31", dateLimite: null, dateLimiteLibelle: null },
   { date: "26 mai 2026", iso: "2026-05-26", dateLimite: "2026-05-06", dateLimiteLibelle: "6 mai 2026" },
@@ -121,7 +121,7 @@ const CALENDRIER_EXAMENS: { date: string; iso: string; dateLimite: string | null
   { date: "26 janvier 2027", iso: "2027-01-26", dateLimite: "2027-01-08", dateLimiteLibelle: "8 janvier 2027 à 12h" },
   { date: "30 mars 2027", iso: "2027-03-30", dateLimite: "2027-03-12", dateLimiteLibelle: "12 mars 2027 à 12h" },
   { date: "25 mai 2027", iso: "2027-05-25", dateLimite: "2027-05-07", dateLimiteLibelle: "7 mai 2027 à 12h" },
-  { date: "20 juillet 2027", iso: "2027-07-20", dateLimite: "2027-07-02", dateLimiteLibelle: "2 juillet 2027 à 12h" },
+  { date: "20 juillet 2027", iso: "2027-07-20", dateLimite: "2027-07-02", dateLimiteLibelle: "2 juillet 2027 à 12h", avertissementDateLimite: "Date limite officielle à confirmer par la CMA : son calendrier indique actuellement le 2 juillet 2026 à 12h pour cette session du 20 juillet 2027." },
   { date: "28 septembre 2027", iso: "2027-09-28", dateLimite: "2027-09-10", dateLimiteLibelle: "10 septembre 2027 à 12h" },
   { date: "7 décembre 2027", iso: "2027-12-07", dateLimite: "2027-11-19", dateLimiteLibelle: "19 novembre 2027 à 12h" },
 ];
@@ -488,6 +488,7 @@ Deno.serve(async (req) => {
 <li>Examen concerné : ${escHtml(created.examen_libelle)}</li>
 <li>Date de l'examen : ${escHtml(exam.date)}</li>
 <li>Date limite d'inscription : ${escHtml(exam.dateLimiteLibelle || frDate(exam.dateLimite))}</li>
+${exam.avertissementDateLimite ? `<li><strong>Attention :</strong> ${escHtml(exam.avertissementDateLimite)}</li>` : ""}
 <li>Nombre de jours restant : ${jours}</li>
 <li>Statut d'inscription actuel : ${escHtml(statutLib)}</li>
 <li>Date et heure de la demande : ${escHtml(quand)}</li>

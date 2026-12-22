@@ -65,6 +65,9 @@ export function DecalerExamenButton({ apprenant }: Props) {
               <p><strong>Session actuelle :</strong> {apprenant.date_examen_theorique}</p>
               <p><strong>Nouvelle session :</strong> {prochaine?.date}
                 {prochaine?.dateLimiteLibelle ? ` (date limite d'inscription : ${prochaine.dateLimiteLibelle})` : ""}</p>
+              {prochaine?.lieu && <p><strong>Lieu :</strong> {prochaine.lieu}</p>}
+              {prochaine?.capaciteCandidats && <p><strong>Jauge :</strong> session limitée à {prochaine.capaciteCandidats} candidats.</p>}
+              {prochaine?.avertissementDateLimite && <p className="text-destructive">⚠️ {prochaine.avertissementDateLimite}</p>}
               <p className="text-muted-foreground">
                 Seul le rattachement à la session d'examen change. Dossier, documents, progression, examens blancs,
                 notes et identifiants sont conservés.

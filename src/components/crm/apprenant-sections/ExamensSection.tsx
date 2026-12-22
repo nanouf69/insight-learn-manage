@@ -171,6 +171,9 @@ export function ExamensSection({ apprenant }: ExamensSectionProps) {
                         </span>
                       </div>
                     )}
+                    {examDetails?.capaciteCandidats && (
+                      <p className="text-sm font-medium ml-6">Session limitée à {examDetails.capaciteCandidats} candidats.</p>
+                    )}
                   </div>
                 ) : (
                   <div className="flex items-center gap-2">

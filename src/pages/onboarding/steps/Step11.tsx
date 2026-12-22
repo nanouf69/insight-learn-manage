@@ -243,6 +243,9 @@ export default function Step11() {
                   <MapPin className="w-4 h-4 text-purple-500 flex-shrink-0 mt-0.5" />
                   <span className="text-sm text-gray-600">{selectedExam.lieu}</span>
                 </div>
+                {selectedExam.capaciteCandidats && (
+                  <p className="text-sm text-gray-700 font-medium mt-2">Session limitée à {selectedExam.capaciteCandidats} candidats.</p>
+                )}
               </div>
             )}
           </div>

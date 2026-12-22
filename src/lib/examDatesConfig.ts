@@ -4,11 +4,14 @@
  */
 
 // ── Dates d'examen théorique 2026 + 2027 ──
-// Source : calendrier publié sur ftransport.fr (section « Dates des examens »).
-// Aucune date 2026 n'est supprimée. `dateLimite` = date limite d'inscription publiée
-// (null quand la source ne la publie pas : on ne l'invente jamais).
+// Source CMA Auvergne-Rhône-Alpes, calendrier vérifié le 22/12/2026 :
+// https://www.cma-auvergnerhonealpes.fr/devenir-taxi-et-vtc/preparez-vous-a-lexamen-taxi-et-vtc/
+// Aucune date 2026 n'est supprimée. `dateLimite` = date limite opérationnelle utilisée
+// par l'application (null quand elle n'est pas publiée : on ne l'invente jamais).
 // Note: la date précédente (26 mai 2026) est conservée pour permettre la sélection
 // d'apprenants inscrits sur cette session même après son passage.
+export const AVERTISSEMENT_DATE_LIMITE_JUILLET_2027 = "Date limite officielle à confirmer par la CMA : son calendrier indique actuellement le 2 juillet 2026 à 12h pour cette session du 20 juillet 2027.";
+
 export interface ExamenTheoriqueDate {
   date: string;
   lieu: string;
@@ -19,6 +22,10 @@ export interface ExamenTheoriqueDate {
   dateLimite: string | null;
   /** Texte exact de la date limite (ex. « 8 janvier 2027 à 12h ») */
   dateLimiteLibelle: string | null;
+  /** Jauge officielle de la session, seulement si elle est publiée */
+  capaciteCandidats?: number;
+  /** Réserve publique sans remplacement automatique de la date opérationnelle */
+  avertissementDateLimite?: string;
 }
 
 export const ALL_DATES_EXAMEN_THEORIQUE: ExamenTheoriqueDate[] = [
@@ -31,8 +38,8 @@ export const ALL_DATES_EXAMEN_THEORIQUE: ExamenTheoriqueDate[] = [
   { date: "26 janvier 2027", iso: "2027-01-26", lieu: "Rhône – ParcExpo, 21 Avenue de l'Europe, 69400 Villefranche-sur-Saône", horaire: "", dateLimite: "2027-01-08", dateLimiteLibelle: "8 janvier 2027 à 12h" },
   { date: "30 mars 2027", iso: "2027-03-30", lieu: "Rhône – ParcExpo, 21 Avenue de l'Europe, 69400 Villefranche-sur-Saône", horaire: "", dateLimite: "2027-03-12", dateLimiteLibelle: "12 mars 2027 à 12h" },
   { date: "25 mai 2027", iso: "2027-05-25", lieu: "Puy-de-Dôme – Polydome, Place du 1er mai, 63100 Clermont-Ferrand", horaire: "", dateLimite: "2027-05-07", dateLimiteLibelle: "7 mai 2027 à 12h" },
-  { date: "20 juillet 2027", iso: "2027-07-20", lieu: "Rhône – Matmut Stadium, 353 avenue Jean Jaurès, 69100 Villeurbanne", horaire: "", dateLimite: "2027-07-02", dateLimiteLibelle: "2 juillet 2027 à 12h" },
-  { date: "28 septembre 2027", iso: "2027-09-28", lieu: "Lieu à confirmer", horaire: "", dateLimite: "2027-09-10", dateLimiteLibelle: "10 septembre 2027 à 12h" },
+  { date: "20 juillet 2027", iso: "2027-07-20", lieu: "Rhône – LDLC Arena, 5 avenue Simone Veil, 69150 Décines-Charpieu", horaire: "", dateLimite: "2027-07-02", dateLimiteLibelle: "2 juillet 2027 à 12h", capaciteCandidats: 650, avertissementDateLimite: AVERTISSEMENT_DATE_LIMITE_JUILLET_2027 },
+  { date: "28 septembre 2027", iso: "2027-09-28", lieu: "Puy-de-Dôme – Polydome, place du 1er Mai, 63100 Clermont-Ferrand", horaire: "", dateLimite: "2027-09-10", dateLimiteLibelle: "10 septembre 2027 à 12h" },
   { date: "7 décembre 2027", iso: "2027-12-07", lieu: "Rhône – ParcExpo, 21 Avenue de l'Europe, 69400 Villefranche-sur-Saône", horaire: "", dateLimite: "2027-11-19", dateLimiteLibelle: "19 novembre 2027 à 12h" },
 ];
 
@@ -81,7 +88,7 @@ export function getProchaineDateExamenTheorique(now: Date = new Date()) {
 export const ALL_DATES_EXAMEN_THEORIQUE_SHORT = ALL_DATES_EXAMEN_THEORIQUE.map(d => ({
   ...d,
   lieu: d.lieu.includes("Double Mixte") ? "Villeurbanne – Double Mixte"
-    : d.lieu.includes("Matmut") ? "Villeurbanne – Matmut Stadium"
+    : d.lieu.includes("LDLC Arena") ? "Décines-Charpieu – LDLC Arena"
     : d.lieu.includes("Villefranche") ? "Villefranche-sur-Saône – ParcExpo"
     : d.lieu.includes("Clermont-Ferrand") ? "Clermont-Ferrand – Polydome" : d.lieu,
 }));
@@ -91,6 +98,8 @@ export const ALL_DATES_EXAMEN_THEORIQUE_VALUES = ALL_DATES_EXAMEN_THEORIQUE.map(
   value: d.date,
   label: d.horaire ? `${d.date} (${d.horaire})` : d.date,
   lieu: d.lieu,
+  capaciteCandidats: d.capaciteCandidats,
+  avertissementDateLimite: d.avertissementDateLimite,
 }));
 
 // Version pour Step5 onboarding (id/date/label/location)
@@ -103,6 +112,8 @@ export const ALL_DATES_EXAMEN_STEP5 = ALL_DATES_EXAMEN_THEORIQUE
       date: new Date(y, m - 1, j, 14, 0),
       label: d.horaire ? `${d.date} (${d.horaire})` : d.date,
       location: d.lieu,
+      capaciteCandidats: d.capaciteCandidats,
+      avertissementDateLimite: d.avertissementDateLimite,
     };
   });
 

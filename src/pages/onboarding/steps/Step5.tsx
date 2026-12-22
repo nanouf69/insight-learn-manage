@@ -81,6 +81,9 @@ export default function Step5() {
                         <MapPin className="w-4 h-4 flex-shrink-0 mt-0.5" />
                         {selectedExam.location}
                       </p>
+                      {selectedExam.capaciteCandidats && (
+                        <p className="text-gray-700 text-sm mt-1 font-medium">Session limitée à {selectedExam.capaciteCandidats} candidats.</p>
+                      )}
                     </>
                   ) : (
                     <p className="text-gray-500">Sélectionnez une date d'examen</p>
@@ -108,6 +111,9 @@ export default function Step5() {
                         <MapPin className="w-4 h-4 flex-shrink-0 mt-0.5" />
                         {exam.location}
                       </p>
+                      {exam.capaciteCandidats && (
+                        <p className="text-gray-700 text-sm mt-1 font-medium">Session limitée à {exam.capaciteCandidats} candidats.</p>
+                      )}
                     </button>
                   ))}
                 </div>

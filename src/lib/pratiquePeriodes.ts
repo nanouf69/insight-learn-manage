@@ -138,6 +138,8 @@ export interface TheoriqueDateResult {
   lieu: string | null;
   horaire: string | null;
   dateObj: Date | null;
+  capaciteCandidats?: number;
+  avertissementDateLimite?: string;
 }
 
 const parseDateFr = (label: string): Date | null => {
@@ -163,5 +165,12 @@ export function getTheoriqueDateForFormation(
 
   const found = candidats.find((d) => d.dateObj.getTime() >= fin.getTime());
   if (!found) return empty;
-  return { date: found.date, lieu: found.lieu, horaire: found.horaire, dateObj: found.dateObj };
+  return {
+    date: found.date,
+    lieu: found.lieu,
+    horaire: found.horaire,
+    dateObj: found.dateObj,
+    ...(found.capaciteCandidats !== undefined ? { capaciteCandidats: found.capaciteCandidats } : {}),
+    ...(found.avertissementDateLimite ? { avertissementDateLimite: found.avertissementDateLimite } : {}),
+  };
 }

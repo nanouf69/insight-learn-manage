@@ -159,6 +159,9 @@ export default function MonDossierFormation({ apprenantId, onOpenIntro }: Props)
                 <>
                   <p><span className="font-medium text-foreground">Examen :</span> {examen.date}</p>
                   <p><span className="font-medium text-foreground">Date limite d'inscription :</span> {examen.dateLimiteLibelle ?? "non communiquée"}</p>
+                  {examen.avertissementDateLimite && (
+                    <p className="text-destructive" data-testid="avertissement-date-limite-cma">⚠️ {examen.avertissementDateLimite}</p>
+                  )}
                 </>
               ) : (
                 <p>Date d'examen : à confirmer avec le centre.</p>

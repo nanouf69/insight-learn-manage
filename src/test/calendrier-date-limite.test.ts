@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { ALL_DATES_EXAMEN_THEORIQUE, ALL_DATES_EXAMEN_STEP5, trouverExamenTheorique, getProchaineDateExamenTheorique } from "@/lib/examDatesConfig";
+import { ALL_DATES_EXAMEN_THEORIQUE, ALL_DATES_EXAMEN_STEP5, ALL_DATES_EXAMEN_THEORIQUE_SHORT, ALL_DATES_EXAMEN_THEORIQUE_VALUES, AVERTISSEMENT_DATE_LIMITE_JUILLET_2027, trouverExamenTheorique, getProchaineDateExamenTheorique } from "@/lib/examDatesConfig";
 import { alerteDateLimiteDisponible, joursAvantDateLimite } from "@/lib/dossierFormation";
+import { getTheoriqueDateForFormation } from "@/lib/pratiquePeriodes";
 
 // Midi à Paris le jour donné
 const jour = (iso: string) => new Date(`${iso}T10:00:00Z`);
@@ -18,6 +19,39 @@ describe("Calendrier examens", () => {
       ["2027-01-26", "2027-01-08"], ["2027-03-30", "2027-03-12"], ["2027-05-25", "2027-05-07"],
       ["2027-07-20", "2027-07-02"], ["2027-09-28", "2027-09-10"], ["2027-12-07", "2027-11-19"],
     ]);
+  });
+  it("juillet et septembre 2027 reprennent les lieux CMA sans changer les dates opérationnelles", () => {
+    const juillet = trouverExamenTheorique("2027-07-20")!;
+    const septembre = trouverExamenTheorique("2027-09-28")!;
+    expect(juillet).toMatchObject({
+      lieu: "Rhône – LDLC Arena, 5 avenue Simone Veil, 69150 Décines-Charpieu",
+      capaciteCandidats: 650,
+      dateLimite: "2027-07-02",
+      dateLimiteLibelle: "2 juillet 2027 à 12h",
+      avertissementDateLimite: AVERTISSEMENT_DATE_LIMITE_JUILLET_2027,
+    });
+    expect(juillet.avertissementDateLimite).toContain("2 juillet 2026 à 12h");
+    expect(septembre).toMatchObject({
+      lieu: "Puy-de-Dôme – Polydome, place du 1er Mai, 63100 Clermont-Ferrand",
+      dateLimite: "2027-09-10",
+      dateLimiteLibelle: "10 septembre 2027 à 12h",
+    });
+    expect(septembre.capaciteCandidats).toBeUndefined();
+    expect(septembre.avertissementDateLimite).toBeUndefined();
+    expect(ALL_DATES_EXAMEN_THEORIQUE_SHORT.find((e) => e.iso === juillet.iso)?.lieu).toBe("Décines-Charpieu – LDLC Arena");
+    expect(ALL_DATES_EXAMEN_THEORIQUE_VALUES.find((e) => e.value === juillet.date)).toMatchObject({ lieu: juillet.lieu, capaciteCandidats: 650 });
+    expect(ALL_DATES_EXAMEN_STEP5.find((e) => e.id === juillet.iso)).toMatchObject({ location: juillet.lieu, capaciteCandidats: 650 });
+  });
+  it("les futures convocations reçoivent les deux lieux et la jauge de juillet", () => {
+    expect(getTheoriqueDateForFormation("2027-07-01")).toMatchObject({
+      date: "20 juillet 2027",
+      lieu: "Rhône – LDLC Arena, 5 avenue Simone Veil, 69150 Décines-Charpieu",
+      capaciteCandidats: 650,
+    });
+    expect(getTheoriqueDateForFormation("2027-08-01")).toMatchObject({
+      date: "28 septembre 2027",
+      lieu: "Puy-de-Dôme – Polydome, place du 1er Mai, 63100 Clermont-Ferrand",
+    });
   });
   it("dates limites 2026 publiées", () => {
     expect(trouverExamenTheorique("17 novembre 2026")?.dateLimite).toBe("2026-10-30");
@@ -39,6 +73,7 @@ describe("Calendrier examens", () => {
     const edge = readFileSync("supabase/functions/onboarding-invitation/index.ts", "utf8");
     for (const e of ALL_DATES_EXAMEN_THEORIQUE) {
       expect(edge).toContain(`date: "${e.date}", iso: "${e.iso}", dateLimite: ${e.dateLimite ? `"${e.dateLimite}"` : "null"}`);
+      if (e.avertissementDateLimite) expect(edge).toContain(`avertissementDateLimite: "${e.avertissementDateLimite}"`);
     }
   });
 });
