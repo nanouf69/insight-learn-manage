@@ -25,7 +25,7 @@ export const COMPTES: Record<string, string> = {
   "6226": "Honoraires", "623": "Publicité, publications, relations publiques", "6238": "Dons versés", "6251": "Voyages et déplacements", "6257": "Réceptions (repas)",
   "626": "Frais postaux et de télécommunications", "627": "Services bancaires et assimilés", "6288": "Autres services extérieurs (frais d'examen CMA)",
   "635": "Autres impôts, taxes et versements assimilés", "641": "Rémunérations du personnel", "645": "Cotisations de sécurité sociale et de prévoyance",
-  "651": "Redevances pour licences et logiciels", "658": "Charges diverses de gestion courante",
+  "651": "Redevances pour licences et logiciels", "658": "Charges diverses de gestion courante", "6582": "Pénalités, amendes fiscales et pénales",
   "661": "Charges d'intérêts", "66": "Charges financières", "67": "Charges exceptionnelles", "6811": "Dotations aux amortissements des immobilisations",
   "68": "Dotations aux amortissements, dépréciations et provisions", "695": "Impôts sur les bénéfices",
   "70610": "Prestations de services — formations TAXI", "70620": "Prestations de services — formations VTC", "70630": "Prestations de services — passerelles TAXI/VTC",
@@ -72,6 +72,7 @@ export const COMPTE_PAR_CATEGORIE: Record<string, { compte: string; reserve?: st
  * déjà catégorisée n'est reclassée d'office. « Paiement CPF » solde la créance client (411) : le produit est compté par la facture.
  */
 export const CLASSEMENT_MANUEL: Record<string, { compte: string; libelle: string; reserve: string }> = {
+  amendes_penalites: { compte: "6582", libelle: "⚖️ Amendes et pénalités", reserve: "amendes fiscales ou pénales : aucune TVA ni déductibilité fiscale retenue d'office ; pour une pénalité contractuelle ou de retard, vérifier la nature et adapter le compte selon la pièce" },
   expert_comptable: { compte: "6226", libelle: "🧾 Expert-comptable", reserve: "" },
   cpf: { compte: "411", libelle: "🎓 Paiement CPF", reserve: "paiement CPF : règle la créance de la facture (411), jamais compté une seconde fois en produit ; facture concernée non vérifiée ici" },
   remboursement_client: { compte: "411", libelle: "↩️ Remboursement client", reserve: "remboursement versé à un client : diminue ce qu'il a payé (411), ce n'est pas une charge ; aucun avoir n'est créé ici et la facture concernée n'est pas vérifiée" },

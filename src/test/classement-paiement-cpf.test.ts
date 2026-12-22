@@ -13,6 +13,16 @@ const p: PropositionRattachement = {
 const vide: ChoixRattachement = { compte: "", categorie: null, date: "2026-03-01", factureId: null };
 
 describe("Classement manuel « Paiement CPF »", () => {
+  it("Amendes et pénalités préremplit 6582 sans reclassement automatique ni justificatif inventé", () => {
+    const choix = avecCategorie(vide, "amendes_penalites");
+    expect(choix).toMatchObject({ compte: "6582", categorie: "amendes_penalites" });
+    expect(COMPTES_CLASSEMENT).toContain("6582");
+    expect(CLASSEMENT_MANUEL.amendes_penalites.reserve).toContain("aucune TVA ni déductibilité fiscale");
+    expect(categorieValidee("amendes_penalites")).toBeNull();
+    const demande = demandeClassement({ ...p, sortie: true }, choix, "op-amende-fictive");
+    expect(demande.lignes).toEqual([{ compte: "6582", montant: "1500.00" }]);
+    expect(demande.note).toContain("sans justificatif");
+  });
   it("Expert-comptable préremplit les honoraires 6226 et conserve le classement manuel sans justificatif inventé", () => {
     expect(CLASSEMENT_MANUEL.expert_comptable.libelle).toBe("🧾 Expert-comptable");
     const choix = avecCategorie(vide, "expert_comptable");
