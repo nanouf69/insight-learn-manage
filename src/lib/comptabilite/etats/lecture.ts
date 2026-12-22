@@ -1,5 +1,6 @@
 /** Lecture des sources et écritures de « Compte de résultat et bilan ». Pages complètes ; toute erreur de lecture est remontée, jamais de somme partielle. */
 import { supabase } from "@/integrations/supabase/client";
+import { categorieTransmise, type ClassementCategorie } from "./categorieCommune";
 import { lireTableauBordComptable } from "../tableauBordComptableLecture";
 import { reglementsCdcVerses } from "../tableauBordComptable";
 import { analyserVirements, type TransactionVirement } from "../virementsSansFacture";
@@ -34,7 +35,7 @@ export async function lireSourcesEtats(): Promise<DonneesEtats> {
     toutLire<PaiementFournisseurEtat>("fournisseur_paiements", "id,facture_id,montant,date_paiement"),
     toutLire<NoteFraisEtat>("notes_frais", "id,date_depense,montant,description,statut"),
     toutLire<ReleveEtat & { id: string; type_compte: string }>("releves_bancaires", "id,banque,mois_annee,nom_fichier,type_compte"),
-    toutLire<ClassementEtat>("compta_classements", "id,transaction_id,lignes,date_rattachement,note,cree_le,annule_le"),
+    toutLire<ClassementEtat>("compta_classements", "id,transaction_id,lignes,date_rattachement,note,cree_le,annule_le,categorie,categorie_synchronisee"),
     toutLire<RegleEtat>("compta_regles", "id,libelle_cle,sens,compte,annule_le"),
     toutLire<EcritureManuelleEtat>("compta_ecritures_manuelles", "id,piece_id,type,date_ecriture,compte,libelle,debit,credit,piece_justificative,annule_le"),
     toutLire<ExerciceEnregistre>("compta_exercices", "id,debut,fin"),
@@ -69,14 +70,21 @@ const rpc = async <T,>(nom: string, args: Record<string, unknown>): Promise<T> =
 export interface LigneClassement { compte: string; montant: string }
 /** Une erreur d'envoi ne prouve pas l'absence de décision : relire uniquement ces transactions, avec les droits de l'administrateur. */
 export async function lireClassementActif(transactionIds: string[]): Promise<ClassementEtat | null> {
-  const { data, error } = await supabase.from("compta_classements").select("id,transaction_id,lignes,date_rattachement,note,cree_le,annule_le")
+  const { data, error } = await supabase.from("compta_classements").select("id,transaction_id,lignes,date_rattachement,note,cree_le,annule_le,categorie,categorie_synchronisee")
     .in("transaction_id", transactionIds).is("annule_le", null).order("cree_le", { ascending: false }).limit(2);
   if (error) throw new Error(`Vérification du classement : ${error.message}`);
   // Deux décisions actives = ambiguïté : aucune disparition silencieuse.
   return data?.length === 1 ? data[0] as unknown as ClassementEtat : null;
 }
-export const classerOperation = (p: { operationId: string; transactionId: string; lignes: LigneClassement[]; dateRattachement?: string | null; note?: string; regleCle?: string | null }) =>
-  rpc<string>("compta_classer", { p_operation_id: p.operationId, p_transaction_id: p.transactionId, p_lignes: p.lignes, p_date_rattachement: p.dateRattachement || null, p_justificatif_id: null, p_note: p.note?.trim() || null, p_regle_cle: p.regleCle || null });
+/**
+ * Classement d'une opération. La catégorie (celle choisie, sinon la seule de la liste commune qui mène à ce compte) est posée
+ * par le serveur sur l'opération bancaire dans la même transaction : le rapprochement affiche alors la même catégorie.
+ */
+export const classerOperation = (p: { operationId: string; transactionId: string; lignes: LigneClassement[]; dateRattachement?: string | null; note?: string; regleCle?: string | null; categorie?: string | null }) =>
+  rpc<string>("compta_classer_categorie", {
+    p_operation_id: p.operationId, p_transaction_id: p.transactionId, p_lignes: p.lignes, p_date_rattachement: p.dateRattachement || null, p_justificatif_id: null,
+    p_note: p.note?.trim() || null, p_regle_cle: p.regleCle || null, p_categorie: p.lignes.length === 1 ? categorieTransmise(p.categorie, p.lignes[0].compte) : null,
+  });
 export const annulerClassement = (id: string) => rpc<boolean>("compta_classement_annuler", { p_id: id });
 export const annulerRegle = (id: string) => rpc<boolean>("compta_regle_annuler", { p_id: id });
 export interface LigneSaisie { compte: string; libelle: string; debit?: string; credit?: string }
@@ -84,3 +92,16 @@ export const enregistrerEcriture = (p: { operationId: string; type: "ouverture" 
   rpc<string>("compta_ecriture_enregistrer", { p_operation_id: p.operationId, p_type: p.type, p_date: p.date, p_lignes: p.lignes, p_piece_justificative: p.piece?.trim() || null });
 export const annulerEcriture = (pieceId: string) => rpc<boolean>("compta_ecriture_annuler", { p_piece_id: pieceId });
 export const ajouterExercice = (debut: string, fin: string) => rpc<string>("compta_exercice_ajouter", { p_debut: debut, p_fin: fin });
+
+/** Classements actifs, lus en entier (administrateurs seulement) ; une erreur de lecture est remontée, jamais confondue avec « aucun ». */
+export async function lireClassementsActifs(): Promise<Map<string, ClassementCategorie>> {
+  const parOperation = new Map<string, ClassementCategorie>();
+  for (let debut = 0; ; debut += 1000) {
+    const { data, error } = await (supabase.from("compta_classements" as any) as any)
+      .select("id,transaction_id,lignes,categorie,categorie_synchronisee,annule_le").is("annule_le", null).order("id", { ascending: true }).range(debut, debut + 999);
+    if (error) throw new Error(error.message);
+    for (const c of (data ?? []) as ClassementCategorie[]) parOperation.set(c.transaction_id, c);
+    if (!data || data.length < 1000) break;
+  }
+  return parOperation;
+}

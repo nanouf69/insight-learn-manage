@@ -68,13 +68,15 @@ export const COMPTE_PAR_CATEGORIE: Record<string, { compte: string; reserve?: st
   dons: { compte: "6238", reserve: "don versé : bénéficiaire, reçu fiscal et caractère déductible non vérifiés ; aucune réduction d'impôt ni TVA retenue d'office" },
 };
 /**
- * Catégories proposées seulement au classement manuel (colonne Actions) : jamais lues par le journal, donc aucune opération
- * déjà catégorisée n'est reclassée d'office. « Paiement CPF » solde la créance client (411) : le produit est compté par la facture.
+ * Catégories sans compte de charge automatique, communes au rapprochement et au classement manuel (colonne Actions).
+ * Posées sur une sortie dans le rapprochement, elles sont lues par le journal avec leur réserve ; « virement interne » posé dans
+ * le rapprochement reste à confirmer. « Paiement CPF » solde la créance client (411) : le produit est compté par la facture.
  */
 export const CLASSEMENT_MANUEL: Record<string, { compte: string; libelle: string; reserve: string }> = {
   amendes_penalites: { compte: "6582", libelle: "⚖️ Amendes et pénalités", reserve: "amendes fiscales ou pénales : aucune TVA ni déductibilité fiscale retenue d'office ; pour une pénalité contractuelle ou de retard, vérifier la nature et adapter le compte selon la pièce" },
   expert_comptable: { compte: "6226", libelle: "🧾 Expert-comptable", reserve: "" },
   cpf: { compte: "411", libelle: "🎓 Paiement CPF", reserve: "paiement CPF : règle la créance de la facture (411), jamais compté une seconde fois en produit ; facture concernée non vérifiée ici" },
+  virement_interne: { compte: "58", libelle: "🔄 Virement interne", reserve: "mouvement entre vos propres comptes : ni produit ni charge ; à ne choisir que si l'autre compte est bien le vôtre" },
   remboursement_client: { compte: "411", libelle: "↩️ Remboursement client", reserve: "remboursement versé à un client : diminue ce qu'il a payé (411), ce n'est pas une charge ; aucun avoir n'est créé ici et la facture concernée n'est pas vérifiée" },
 };
 /** Compte d'une catégorie pour le classement manuel : catégories validées du rapprochement, puis catégories manuelles. */

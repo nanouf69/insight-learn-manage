@@ -3261,8 +3261,12 @@ export type Database = {
       }
       compta_classements: {
         Row: {
+          annulation_motif: string | null
           annule_le: string | null
           annule_par: string | null
+          categorie: string | null
+          categorie_avant: string | null
+          categorie_synchronisee: boolean
           cree_le: string
           cree_par: string
           date_rattachement: string | null
@@ -3276,8 +3280,12 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          annulation_motif?: string | null
           annule_le?: string | null
           annule_par?: string | null
+          categorie?: string | null
+          categorie_avant?: string | null
+          categorie_synchronisee?: boolean
           cree_le?: string
           cree_par: string
           date_rattachement?: string | null
@@ -3290,8 +3298,12 @@ export type Database = {
           transaction_id: string
         }
         Update: {
+          annulation_motif?: string | null
           annule_le?: string | null
           annule_par?: string | null
+          categorie?: string | null
+          categorie_avant?: string | null
+          categorie_synchronisee?: boolean
           cree_le?: string
           cree_par?: string
           date_rattachement?: string | null
@@ -13503,6 +13515,19 @@ export type Database = {
       compta_classement_annuler: { Args: { p_id: string }; Returns: boolean }
       compta_classer: {
         Args: {
+          p_date_rattachement?: string
+          p_justificatif_id?: string
+          p_lignes: Json
+          p_note?: string
+          p_operation_id: string
+          p_regle_cle?: string
+          p_transaction_id: string
+        }
+        Returns: string
+      }
+      compta_classer_categorie: {
+        Args: {
+          p_categorie?: string
           p_date_rattachement?: string
           p_justificatif_id?: string
           p_lignes: Json

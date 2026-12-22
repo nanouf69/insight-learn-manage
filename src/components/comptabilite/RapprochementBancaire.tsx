@@ -1,5 +1,7 @@
 import { rechercherTransaction } from "@/lib/comptabilite/rechercheTransaction";
 import { CATEGORIES, getCat } from "@/lib/comptabilite/categoriesRapprochement";
+import { etatCategorie, type ClassementCategorie } from "@/lib/comptabilite/etats/categorieCommune";
+import { lireClassementsActifs } from "@/lib/comptabilite/etats/lecture";
 import { useState, useCallback, useRef, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -72,6 +74,8 @@ const NO_TVA_DEFAULT_CATS = new Set([
   "impots", "salaire", "salaires_formateurs", "urssaf", "retraite",
   "banque", "virement_interne", "dividendes", "compte_courant_associe",
   "frais_examen_cma", "cpf", "recette_formation",
+  // Ni charge soumise à TVA ni achat : aucun taux appliqué d'office.
+  "dons", "remboursement_client", "amendes_penalites",
 ]);
 
 function computeHtTva(tx: { montant: number; categorie?: string | null; tva_rate?: number | null; montant_ht?: number | null; montant_tva?: number | null }) {
@@ -293,6 +297,8 @@ export function RapprochementBancaire({ comptableToken, transactionCibleId }: { 
 
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [justificatifs, setJustificatifs] = useState<Justificatif[]>([]);
+  // Classements actifs de « Compte de résultat et bilan » (administrateurs) : null = non lus, jamais confondu avec « aucun ».
+  const [classements, setClassements] = useState<Map<string, ClassementCategorie> | null>(null);
   const [apprenants, setApprenants] = useState<ApprenantWithSession[]>([]);
   const [fournisseursList, setFournisseursList] = useState<{ id: string; nom: string }[]>([]);
   const [fournisseurCustomInput, setFournisseurCustomInput] = useState(false);
@@ -436,6 +442,7 @@ export function RapprochementBancaire({ comptableToken, transactionCibleId }: { 
       supabase.from("fournisseurs").select("id, nom").eq("actif", true).order("nom"),
     ]);
     if (txs) setTransactions(txs);
+    try { setClassements(await lireClassementsActifs()); } catch { setClassements(null); }
     if (fourData) setFournisseursList(fourData as { id: string; nom: string }[]);
     if (just) setJustificatifs(just as Justificatif[]);
     
@@ -706,6 +713,14 @@ export function RapprochementBancaire({ comptableToken, transactionCibleId }: { 
     }
   };
 
+  /** Catégorie changée ici alors qu'un classement comptable la portait : le serveur l'a remplacé, on le dit. */
+  const signalerClassementRemplace = (tx: Transaction, nouvelle: string | null) => {
+    const c = classements?.get(tx.id);
+    if (c?.categorie_synchronisee && c.categorie && (nouvelle || null) !== c.categorie && !isComptableMode) {
+      toast.info("« Compte de résultat et bilan » suit la nouvelle catégorie : l'ancien classement reste dans son historique.");
+    }
+  };
+
   const quickUpdate = async (id: string, updates: Partial<Transaction>) => {
     const tx = transactions.find(t => t.id === id);
     await preserveScroll(async () => {
@@ -718,6 +733,7 @@ export function RapprochementBancaire({ comptableToken, transactionCibleId }: { 
       }
       await fetchAll({ silent: true });
     });
+    if (tx && "categorie" in updates) signalerClassementRemplace(tx, updates.categorie ?? null);
     // Si une catégorie vient d'être posée, proposer la propagation
     if (tx && updates.categorie && updates.categorie !== tx.categorie) {
       proposeSimilarIfNeeded(tx, updates.categorie);
@@ -740,6 +756,7 @@ export function RapprochementBancaire({ comptableToken, transactionCibleId }: { 
       toast.success("Mise à jour !");
       await fetchAll({ silent: true });
     });
+    if (tx && "categorie" in editForm) signalerClassementRemplace(tx, editForm.categorie ?? null);
     // Proposer la propagation après le re-render
     if (tx && categorieChanged) {
       proposeSimilarIfNeeded(tx, newCategorie);
@@ -1630,6 +1647,24 @@ export function RapprochementBancaire({ comptableToken, transactionCibleId }: { 
                                   <StatutIcon className="h-2.5 w-2.5" />
                                   {statutCfg.label}
                                 </Badge>
+
+                                {/* Classement comptable : même opération, même lecture que « Compte de résultat et bilan » */}
+                                {(() => {
+                                  const etat = etatCategorie(tx.categorie, classements?.get(tx.id));
+                                  if (!etat.libelleComptes) return null;
+                                  return (
+                                    <>
+                                      <Badge variant="outline" className="text-[10px]" data-testid={`classement-${tx.id}`} title="Classement validé dans « Compte de résultat et bilan »">
+                                        Compte {etat.libelleComptes}
+                                      </Badge>
+                                      {etat.ecart && (
+                                        <Badge className="text-[10px] bg-orange-100 text-orange-800" data-testid={`ecart-categorie-${tx.id}`} title={`À revoir : ${etat.ecart}`}>
+                                          À revoir : catégorie différente du classement
+                                        </Badge>
+                                      )}
+                                    </>
+                                  );
+                                })()}
 
                                 {/* Category */}
                                 {tx.categorie ? (

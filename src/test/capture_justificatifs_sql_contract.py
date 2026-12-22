@@ -97,6 +97,9 @@ def main():
         sql((ROOT / 'docs/sql-revue/2026-12-17-capture-justificatifs.sql').read_text())
         sql((ROOT / 'docs/sql-revue/2026-12-17-capture-justificatifs-categorie.sql').read_text())
         sql((ROOT / 'docs/sql-revue/2026-12-21-categorie-dons.sql').read_text())
+        # Liste commune étendue par la synchronisation des catégories : seule la fonction de validité est rejouée ici.
+        import re as _re
+        sql(_re.search(r"CREATE OR REPLACE FUNCTION public\.capture_justificatif_categorie_valide.*?\$\$;", (ROOT / 'docs/sql-revue/2026-12-22-compta-synchro-categories.sql').read_text(), _re.S).group(0))
         sql(f"INSERT INTO public.user_roles VALUES('{ADMIN}','admin')")
         # Existant fictif, à retrouver intact à la fin.
         j_ancien = sql("INSERT INTO public.justificatifs(nom_fichier,url,statut) VALUES('ancien.pdf','https://exemple.test/a','traite') RETURNING id")
@@ -270,7 +273,7 @@ def main():
         assert sql(f"SELECT categorie FROM public.transactions_bancaires WHERE id='{tm}'") == 'fournitures'
         import re
         ecran = re.findall(r'value: "([a-z_]+)"', (ROOT / 'src/lib/comptabilite/categoriesRapprochement.ts').read_text())
-        assert len(ecran) == 32 and len(set(ecran)) == 32 and all(sql(f"SELECT public.capture_justificatif_categorie_valide('{v}')") == 't' for v in ecran)
+        assert len(ecran) == 35 and len(set(ecran)) == 35 and all(sql(f"SELECT public.capture_justificatif_categorie_valide('{v}')") == 't' for v in ecran)
         assert sql("SELECT public.capture_justificatif_categorie_valide('inventee')") == 'f'
         passe('catégorie existante appliquée seulement sur transaction sans catégorie, jamais de TVA écrite, retrait prudent à l’annulation')
 

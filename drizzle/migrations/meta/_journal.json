@@ -2682,6 +2682,13 @@
       "when": 1797878375998,
       "tag": "0382_releves_personnels",
       "breakpoints": true
+    },
+    {
+      "idx": 383,
+      "version": "7",
+      "when": 1797961628261,
+      "tag": "0383_compta_synchro_categories",
+      "breakpoints": true
     }
   ]
 }

@@ -45,7 +45,7 @@ describe("Rattachement direct — opérations en attente (non classées)", () =>
   it("le compte choisi part dans le même classement, et l'opération sort du compte d'attente", () => {
     const src = s(), p = prop(src, "a1");
     const d = demandeClassement(p, avecCompte(choixParDefaut(p), "611"), "op-a");
-    expect(d).toEqual({ operationId: "op-a", transactionId: "a1", lignes: [{ compte: "611", montant: "32766.30" }], dateRattachement: null, regleCle: null,
+    expect(d).toEqual({ operationId: "op-a", transactionId: "a1", lignes: [{ compte: "611", montant: "32766.30" }], dateRattachement: null, regleCle: null, categorie: null,
       note: "Rattachement direct — compte proposé confirmé — sans justificatif rattaché" });
     const apres = construireJournal({ ...src, classements: [{ id: "c", transaction_id: "a1", lignes: d.lignes, date_rattachement: null, note: d.note, cree_le: "2026-12-21T10:00:00Z", annule_le: null }] });
     expect(apres.ecritures.find(e => e.id === "banque:a1")!.lignes.some(l => l.compte === "4711")).toBe(false);
@@ -80,7 +80,7 @@ describe("Rattachement direct — propositions (calcul)", () => {
   it("demande d'enregistrement : même classement que la file « À vérifier », sans HT/TVA ni justificatif inventé", () => {
     const p = prop(base(), "l4");
     const d = demandeClassement(p, choixParDefaut(p), "op-1");
-    expect(d).toEqual({ operationId: "op-1", transactionId: "l4", lignes: [{ compte: "651", montant: "25.00" }], dateRattachement: null, regleCle: null,
+    expect(d).toEqual({ operationId: "op-1", transactionId: "l4", lignes: [{ compte: "651", montant: "25.00" }], dateRattachement: null, regleCle: null, categorie: "abonnement_logiciel",
       note: "Rattachement direct — catégorie « abonnement_logiciel » — proposition confirmée (3 décisions identiques) — sans justificatif rattaché" });
     expect(Object.keys(d)).not.toContain("justificatifId");
     const modifie = demandeClassement(p, { ...avecCompte(choixParDefaut(p), "6064"), date: "2026-03-31" }, "op-2");

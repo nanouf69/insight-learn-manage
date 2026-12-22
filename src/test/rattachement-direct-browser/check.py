@@ -13,7 +13,7 @@ async def main():
                 u = route.request.url
                 if u.startswith('http://localhost:8080'): return await route.continue_()
                 m = re.search(r'/rest/v1/rpc/(\w+)', u)
-                if m and m.group(1) == 'compta_classer':
+                if m and m.group(1) == 'compta_classer_categorie':
                     appels.append(json.loads(route.request.post_data)); return await route.fulfill(json='99999999-9999-4999-8999-999999999999')
                 if m and m.group(1) == 'compta_classement_annuler':
                     appels.append({'annule': json.loads(route.request.post_data)}); return await route.fulfill(json=True)

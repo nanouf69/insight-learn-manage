@@ -61,7 +61,7 @@ export default function FileAVerifier({ ecritures, sources, enLecture, onChange 
     if (!e.lien || validation) return;
     setValidation(e.id);
     try {
-      await classerOperation({ operationId: crypto.randomUUID(), transactionId: e.lien.id, lignes: [{ compte, montant: (montantDe(e) / 100).toFixed(2) }], dateRattachement: null, note: "Proposition validée", regleCle: null });
+      await classerOperation({ operationId: crypto.randomUUID(), transactionId: e.lien.id, lignes: [{ compte, montant: (montantDe(e) / 100).toFixed(2) }], dateRattachement: null, note: "Proposition validée", regleCle: null, categorie: /^« (.+?) »/.exec(e.proposition ?? "")?.[1] ?? null });
       toast.success(`Classé en ${compte} — ${libelleCompte(compte)}, ${dateReglement(e).toLowerCase()}`);
       onChange();
     } catch (x) { toast.error(`Classement refusé : ${(x as Error).message}`); }

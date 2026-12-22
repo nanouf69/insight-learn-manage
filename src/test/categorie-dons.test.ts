@@ -23,7 +23,7 @@ describe("Catégorie « Dons » du rapprochement bancaire", () => {
     expect(valeurs.filter(v => v === "dons")).toHaveLength(1);
     expect(new Set(valeurs).size).toBe(valeurs.length);
     expect(valeurs.indexOf("dons")).toBe(valeurs.indexOf("prestations_service") + 1);
-    expect(valeurs.filter(v => v !== "dons")).toEqual(["recette_formation", "cpf", "frais_examen_cma", "carburant", "repas", "materiel", "fournitures", "telephonie", "abonnement_logiciel",
+    expect(valeurs.filter(v => !["dons", "remboursement_client", "expert_comptable", "amendes_penalites"].includes(v))).toEqual(["recette_formation", "cpf", "frais_examen_cma", "carburant", "repas", "materiel", "fournitures", "telephonie", "abonnement_logiciel",
       "attente_facture_prestataire", "prestations_service", "loyer", "assurance", "salaires_formateurs", "salaire", "transport", "honoraires", "publicite", "banque", "impots",
       "virement_interne", "dividendes", "electricite", "entretien_locaux", "entretien_vehicule", "compte_courant_associe", "frais_postaux", "urssaf", "retraite", "inconnu", "autre"]);
   });

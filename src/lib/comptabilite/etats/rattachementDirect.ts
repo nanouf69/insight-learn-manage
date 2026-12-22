@@ -7,6 +7,7 @@ import type { Ecriture, FactureFournisseurEtat, SourcesEtats } from "./journal";
 import { centimes, sansAccents } from "./sourcesCommunes";
 import { categorieDIntitule } from "./intitulesConnus";
 import { CATEGORIES } from "@/lib/comptabilite/categoriesRapprochement";
+import { categorieTransmise } from "./categorieCommune";
 import { ATTENTE_ENCAISSEMENTS, ATTENTE_SORTIES, COMPTE_PAR_CATEGORIE, compteDeCategorie, comptesProposes, libelleCompte } from "./planComptable";
 
 export interface FactureCompatible { id: string; fournisseur: string; numero: string; date: string | null; montant: number }
@@ -118,6 +119,8 @@ export function demandeClassement(p: PropositionRattachement, c: ChoixRattacheme
   return {
     operationId, transactionId: p.transactionId, lignes: [{ compte: c.compte, montant: (p.montant / 100).toFixed(2) }],
     dateRattachement: c.date === p.datePaiement ? null : c.date, note, regleCle: null,
+    // Catégorie posée aussi sur l'opération bancaire (rapprochement) ; jamais pour le règlement d'une facture fournisseur.
+    categorie: facture ? null : categorieTransmise(c.categorie, c.compte),
   };
 }
 export const resumeChoix = (c: ChoixRattachement) => `${c.compte} — ${libelleCompte(c.compte)}`;

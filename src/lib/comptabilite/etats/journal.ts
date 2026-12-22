@@ -10,9 +10,10 @@
  */
 import { centimes, estFactureCpf, estVirementInterne, facturesRetenues, sansAccents, type TraceCorbeilleFactureLike } from "./sourcesCommunes";
 import {
-  ATTENTE_ENCAISSEMENTS, ATTENTE_FOURNISSEURS, ATTENTE_SORTIES, BANQUES, COMPTE_PAR_CATEGORIE, COMPTE_VENTE, SEUIL_IMMOBILISATION_CENTIMES,
+  ATTENTE_ENCAISSEMENTS, ATTENTE_FOURNISSEURS, ATTENTE_SORTIES, BANQUES, CLASSEMENT_MANUEL, COMPTE_PAR_CATEGORIE, COMPTE_VENTE, SEUIL_IMMOBILISATION_CENTIMES,
   familleFormation, libelleCompte,
 } from "./planComptable";
+import { etatCategorie } from "./categorieCommune";
 
 export type Confiance = "certaine" | "moyenne" | "a_verifier";
 export type SourceEcriture = "facture" | "banque" | "caisse" | "fournisseur" | "ouverture" | "inventaire";
@@ -50,7 +51,7 @@ export interface TransactionEtat {
   categorie?: string | null; fournisseur_client?: string | null; justificatif_id?: string | null; source?: string | null; releve_id?: string | null;
   created_at?: string | null; updated_at?: string | null;
 }
-export interface ClassementEtat { id: string; transaction_id: string; lignes: { compte: string; montant: number | string }[]; date_rattachement: string | null; note: string | null; cree_le: string | null; annule_le: string | null }
+export interface ClassementEtat { id: string; transaction_id: string; lignes: { compte: string; montant: number | string }[]; date_rattachement: string | null; note: string | null; cree_le: string | null; annule_le: string | null; categorie?: string | null; categorie_synchronisee?: boolean | null }
 export interface RegleEtat { id: string; libelle_cle: string; sens: number; compte: string; annule_le: string | null }
 export interface EcritureManuelleEtat { id: string; piece_id: string; type: "ouverture" | "inventaire"; date_ecriture: string; compte: string; libelle: string; debit: number | string; credit: number | string; piece_justificative: string | null; annule_le: string | null }
 export interface FactureFournisseurEtat { id: string; fournisseur: string; montant: number | string | null; statut: string | null; date_facture: string | null; mois_annee: string | null; date_paiement: string | null; numero_facture: string | null }
@@ -284,7 +285,8 @@ export function construireJournal(s: SourcesEtats): Journal {
   constat({ cle: "fournisseurs_sans_date", niveau: "orange", titre: "Factures fournisseurs sans date ni mois de prestation, non comptées", nb: ffSansDate.length, montant: ffSansDate.reduce((t, f) => t + centimes(f.montant), 0), consequence: "Charges minorées d'autant ; complétez la date de facture." });
   constat({ cle: "paiements_fournisseurs_non_retrouves", niveau: "orange", titre: "Paiements fournisseurs déclarés, non retrouvés en banque", nb: nonRetrouves, montant: montantNonRetrouve, consequence: "La charge est comptée une fois par la facture ; si la sortie bancaire existe sous un autre montant, elle figure aussi dans les opérations à classer : ne pas la classer en charge une seconde fois.", ecritureIds: idsNonRetrouves });
 
-  const aClasser: string[] = [], aIdentifier: string[] = [], deduits: string[] = [], materiel: string[] = [];
+  const aClasser: string[] = [], aIdentifier: string[] = [], deduits: string[] = [], materiel: string[] = [], ecartsCategorie: string[] = [];
+  let montantEcartsCategorie = 0;
   let montantAClasser = 0, montantAIdentifier = 0, montantDeduits = 0;
   for (const t of mouvements) {
     const date = jour(t.date_operation)!, m = centimes(t.montant), abs = Math.abs(m), banque = compteBanque(t.banque), sortie = m < 0;
@@ -312,6 +314,8 @@ export function construireJournal(s: SourcesEtats): Journal {
 
     const classement = idsDe(t).map(x => classementPar.get(x)).find(Boolean);
     if (classement) {
+      const ecart = etatCategorie(t.categorie, classement).ecart;
+      if (ecart) { ecartsCategorie.push(id); montantEcartsCategorie += abs; }
       const lignes = classement.lignes.map(l => contre(l.compte, centimes(l.montant)));
       if (lignes.reduce((x, l) => x + l.debit + l.credit, 0) === abs) {
         poser(lignes, jour(classement.date_rattachement), { confiance: "certaine", statut: `Classée par un administrateur — ${t.justificatif_id ? "justificatif rattaché" : "sans justificatif rattaché"}`, justification: `Classement validé par un administrateur${classement.cree_le ? ` le ${fr(classement.cree_le.slice(0, 10))}` : ""}${classement.note ? ` — ${classement.note}` : ""}.` });
@@ -369,6 +373,12 @@ export function construireJournal(s: SourcesEtats): Journal {
       poser([contre(def.compte)], null, { confiance: def.reserve ? "moyenne" : confiance, analogie: confiance === "moyenne" ? { categorie: c, compte: def.compte, decisions, reserve: def.reserve ?? null } : null, justification: `${origine} Compte ${def.compte} ${libelleCompte(def.compte)}${def.reserve ? ` — ${def.reserve}` : ""}. TVA non ventilée : le montant payé est repris en entier.` });
     };
     if (cat) { versCompte(cat, `Catégorie « ${cat} » validée dans le rapprochement bancaire.`, "certaine"); continue; }
+    // Catégorie commune sans compte de charge automatique (remboursement client, amende, expert-comptable, paiement CPF) posée dans le rapprochement.
+    const manuelle = CLASSEMENT_MANUEL[brut];
+    if (manuelle) {
+      poser([contre(manuelle.compte)], null, { confiance: "moyenne", justification: `Catégorie « ${brut} » posée dans le rapprochement bancaire. Compte ${manuelle.compte} ${libelleCompte(manuelle.compte)}${manuelle.reserve ? ` — ${manuelle.reserve}` : ""}. TVA non ventilée : le montant payé est repris en entier.` });
+      continue;
+    }
     const passe = historique.get(`${cle}|-1`);
     const total = passe ? [...passe.values()].reduce((a, b) => a + b, 0) : 0;
     if (passe && passe.size === 1 && total >= 3) { const c = [...passe.keys()][0]; versCompte(c, `Même libellé que ${total} opérations déjà classées « ${c} » dans le rapprochement, sans exception.`, "moyenne", total); continue; }
@@ -380,6 +390,7 @@ export function construireJournal(s: SourcesEtats): Journal {
   constat({ cle: "sorties_a_classer", niveau: "rouge", titre: "Sorties bancaires non classées (compte d'attente)", nb: aClasser.length, montant: montantAClasser, consequence: "Ces sorties ne sont dans aucune charge : le résultat est surévalué d'autant, au plus, tant qu'elles ne sont pas classées (certaines sont des immobilisations, des remboursements ou des mouvements de bilan).", ecritureIds: aClasser });
   constat({ cle: "encaissements_a_identifier", niveau: "orange", titre: "Encaissements sans facture certaine (compte d'attente)", nb: aIdentifier.length, montant: montantAIdentifier, consequence: "Ces encaissements ne sont pas comptés en produit. S'ils règlent une vente non facturée, le chiffre d'affaires est minoré ; s'ils règlent une facture existante, la créance client reste ouverte à tort.", ecritureIds: aIdentifier });
   constat({ cle: "classements_deduits", niveau: "orange", titre: "Charges classées par analogie avec vos décisions passées", nb: deduits.length, montant: montantDeduits, consequence: "Comptées en charge d'après le même libellé déjà classé au moins 3 fois sans exception ; à valider par une règle ou à corriger.", ecritureIds: deduits });
+  constat({ cle: "categories_en_ecart", niveau: "orange", titre: "Catégorie du rapprochement différente du classement comptable (à revoir)", nb: ecartsCategorie.length, montant: montantEcartsCategorie, consequence: "Le classement validé par un administrateur est compté ; la catégorie affichée dans le rapprochement ne lui correspond pas. Annulez le classement ou corrigez la catégorie : rien n'est tranché d'office.", ecritureIds: ecartsCategorie });
   constat({ cle: "materiel_a_qualifier", niveau: "orange", titre: "Achats de matériel de 500 € et plus à qualifier (charge ou immobilisation)", nb: materiel.length, montant: null, consequence: "Tant que la nature n'est pas choisie, ni charge ni immobilisation n'est comptée.", ecritureIds: materiel });
 
   // 4. Balance d'ouverture et écritures d'inventaire saisies par un administrateur.
