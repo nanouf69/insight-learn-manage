@@ -423,4 +423,4 @@ Prérequis global des lots serveur à risque : export de la base fait par l'util
 
 ## Identifiants des sessions — 23/12/2026
 - [x] Bouton « Identifiants » d'une session : crée le compte s'il manque, puis envoie le lien ; raison de chaque échec affichée (individuel, groupé, fiche élève, import).
-- [ ] MOUNIR mounir (FC VTC 23–24/12) : même adresse que son dossier de septembre, déjà liée à ce compte ; en attente du choix du dirigeant (garder l'ancien compte ou le rattacher à la nouvelle fiche).
+- [x] MOUNIR mounir (FC VTC 23–24/12) : compte jamais utilisé rattaché à la fiche de décembre sur choix du dirigeant, fiche de septembre conservée sans compte, opération journalisée ; l'e-mail d'accès reste à envoyer par le bouton « Identifiants ».
