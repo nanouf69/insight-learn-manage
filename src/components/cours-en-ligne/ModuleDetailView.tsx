@@ -26,7 +26,6 @@ import { decisionFinModule, MESSAGE_VERIFICATION_IMPOSSIBLE } from "@/lib/finMod
 import { chargerEtatCompletionServeur } from "@/lib/etatCompletionServeur";
 import { chargerPreuvesQuizModules, chargerQuestionsServeurModules, chargerReponsesQuizOrigine, avecPreuvesQuizConfirmees } from '@/lib/moduleProgressionReadModel';
 import { etatServeurQuizModule, idsQuizConfirmes, listesQuizModule, moduleConfirmeServeur, texteListesQuiz, type ListesQuiz } from '@/lib/quizStatutListes';
-import QuizStatutListes from './QuizStatutListes';
 import { MODULES_QUESTIONS_FACULTATIVES } from '@/lib/moduleCompletionEvidence';
 import { hasRecordedAnswer } from "@/lib/moduleCompletionEvidence";
 import { BilanSyncDiagnostic } from './BilanSyncDiagnostic';
@@ -10568,15 +10567,6 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
       <>
       <div className="max-w-[1760px] mx-auto">
         <AnswerSaveIndicator className="mb-2" />
-        {listesQuiz && listesQuiz.enAttente.length > 0 && (
-          <div className="mb-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3" data-testid="module-quiz-listes">
-            <p className="mb-1 text-sm font-semibold text-destructive">Quiz de ce module</p>
-            <QuizStatutListes listes={listesQuiz} onOuvrir={(id) => {
-              const page = pages.findIndex((p: any) => p?.type === "exercice-single" && String(p.exercice?.id) === id);
-              if (page >= 0) goToPage(page);
-            }} />
-          </div>
-        )}
       </div>
       <div className="flex gap-4 lg:gap-6 max-w-[1760px] mx-auto">
         {/* Vertical progress sidebar — desktop */}
