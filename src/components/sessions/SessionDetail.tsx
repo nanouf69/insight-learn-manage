@@ -1961,14 +1961,14 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
         if (sent) ok++;
         else echecs.push(`${a.nom} ${a.prenom}`);
       } catch (err: any) {
-        echecs.push(`${a.nom} ${a.prenom}`);
+        echecs.push(`${a.nom} ${a.prenom} — ${err?.message || 'cause inconnue'}`);
       }
     }
     queryClient.invalidateQueries({ queryKey: ['identifiants-sent'] });
     setBulkSendingCredentials(false);
     toast({
       title: `Identifiants envoyés à ${ok}/${cibles.length} apprenant(s)`,
-      description: echecs.length > 0 ? `Échecs : ${echecs.join(', ')}` : undefined,
+      description: echecs.length > 0 ? `Échecs : ${echecs.join(' ; ')}` : undefined,
       variant: echecs.length > 0 ? "destructive" : undefined,
     });
   };
@@ -1990,15 +1990,15 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
         const sent = await sendCredentialsToApprenant(a);
         if (sent) ok++;
         else echecs.push(`${a.nom} ${a.prenom}`);
-      } catch {
-        echecs.push(`${a.nom} ${a.prenom}`);
+      } catch (err: any) {
+        echecs.push(`${a.nom} ${a.prenom} — ${err?.message || 'cause inconnue'}`);
       }
     }
     queryClient.invalidateQueries({ queryKey: ['identifiants-sent'] });
     setBulkResendingCredentials(false);
     toast({
       title: `Identifiants renvoyés à ${ok}/${cibles.length} apprenant(s)`,
-      description: echecs.length > 0 ? `Échecs : ${echecs.join(', ')}` : undefined,
+      description: echecs.length > 0 ? `Échecs : ${echecs.join(' ; ')}` : undefined,
       variant: echecs.length > 0 ? "destructive" : undefined,
     });
   };
