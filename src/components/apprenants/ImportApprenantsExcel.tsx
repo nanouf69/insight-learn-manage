@@ -209,9 +209,15 @@ export function ImportApprenantsExcel({ onImported }: { onImported?: () => void 
     // les autres seront envoyés automatiquement à la date d'inscription.
     if (needCredentials) {
       try {
-        await supabase.functions.invoke("auto-send-credentials", { body: {} });
+        const { error } = await supabase.functions.invoke("auto-send-credentials", { body: {} });
+        if (error) throw error;
       } catch (err) {
         console.error("Erreur envoi identifiants cours en ligne:", err);
+        toast({
+          title: "Accès cours en ligne non envoyés",
+          description: "L'envoi immédiat des accès a échoué. Ouvrez la session et utilisez le bouton « Identifiants » pour les élèves concernés.",
+          variant: "destructive",
+        });
       }
     }
 

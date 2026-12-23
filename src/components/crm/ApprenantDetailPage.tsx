@@ -667,7 +667,7 @@ export default function ApprenantDetailPage({ apprenantId, onBack }: ApprenantDe
                     if (!(data as any)?.emailSent) throw new Error((data as any)?.message || "Envoi email impossible");
                     toast.success("Lien sécurisé envoyé par email à l'apprenant");
                   } catch (err: any) {
-                    toast.error(err?.message || "Erreur lors de l'envoi");
+                    toast.error(await readEdgeFunctionError(err, "Erreur lors de l'envoi"));
                   } finally {
                     setResendingCredentials(false);
                   }
@@ -922,7 +922,7 @@ export default function ApprenantDetailPage({ apprenantId, onBack }: ApprenantDe
                         if (!(data as any)?.emailSent) throw new Error((data as any)?.message || "Envoi email impossible");
                         toast.success("Lien sécurisé envoyé par email à l'apprenant");
                       } catch (err: any) {
-                        toast.error(err?.message || "Erreur lors de l'envoi");
+                        toast.error(await readEdgeFunctionError(err, "Erreur lors de l'envoi"));
                       } finally {
                         setResendingCredentials(false);
                       }
@@ -951,7 +951,7 @@ export default function ApprenantDetailPage({ apprenantId, onBack }: ApprenantDe
                         if (sent) toast.success("Mot de passe temporaire généré et envoyé");
                         else toast.error("Email non envoyé — le mot de passe temporaire est affiché à l'écran");
                       } catch (err: any) {
-                        toast.error(err?.message || "Erreur lors de l'envoi");
+                        toast.error(await readEdgeFunctionError(err, "Erreur lors de l'envoi"));
                       } finally {
                         setResendingCredentials(false);
                       }
@@ -1089,7 +1089,7 @@ export default function ApprenantDetailPage({ apprenantId, onBack }: ApprenantDe
                         if (!(data as any)?.emailSent) throw new Error((data as any)?.message || "Envoi email impossible");
                         toast.success("Lien sécurisé envoyé par email à l'apprenant");
                       } catch (err: any) {
-                        toast.error(err?.message || "Erreur lors de l'envoi");
+                        toast.error(await readEdgeFunctionError(err, "Erreur lors de l'envoi"));
                       } finally {
                         setResendingCredentials(false);
                       }
@@ -1120,7 +1120,7 @@ export default function ApprenantDetailPage({ apprenantId, onBack }: ApprenantDe
                         if (sent) toast.success("Mot de passe temporaire généré et envoyé");
                         else toast.error("Email non envoyé — le mot de passe temporaire est affiché à l'écran");
                       } catch (err: any) {
-                        toast.error(err?.message || "Erreur lors de l'envoi");
+                        toast.error(await readEdgeFunctionError(err, "Erreur lors de l'envoi"));
                       } finally {
                         setResendingCredentials(false);
                       }
@@ -1164,7 +1164,7 @@ export default function ApprenantDetailPage({ apprenantId, onBack }: ApprenantDe
                         if (!(data as any)?.emailSent) throw new Error((data as any)?.message || "Envoi email impossible");
                         toast.success("Lien sécurisé envoyé par email à l'apprenant");
                       } catch (err: any) {
-                        toast.error(err?.message || "Erreur lors de l'envoi");
+                        toast.error(await readEdgeFunctionError(err, "Erreur lors de l'envoi"));
                       } finally {
                         setResendingCredentials(false);
                       }
@@ -1195,7 +1195,7 @@ export default function ApprenantDetailPage({ apprenantId, onBack }: ApprenantDe
                         if (sent) toast.success("Mot de passe temporaire généré et envoyé");
                         else toast.error("Email non envoyé — le mot de passe temporaire est affiché à l'écran");
                       } catch (err: any) {
-                        toast.error(err?.message || "Erreur lors de l'envoi");
+                        toast.error(await readEdgeFunctionError(err, "Erreur lors de l'envoi"));
                       } finally {
                         setResendingCredentials(false);
                       }

@@ -7228,7 +7228,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
                       queryClient.invalidateQueries({ queryKey: ['identifiants-sent'] });
                       toast({ title: "Lien sécurisé envoyé par email à l'apprenant" });
                     } catch (e: any) {
-                      toast({ title: "Erreur", description: e?.message || "Erreur lors de l'envoi", variant: "destructive" });
+                      toast({ title: "Erreur", description: await readEdgeFunctionError(e, "Erreur lors de l'envoi"), variant: "destructive" });
                     } finally {
                       setResendingCredentials(false);
                     }
@@ -7259,7 +7259,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
                       if (sent) toast({ title: "Mot de passe temporaire généré et envoyé" });
                       else toast({ title: "Email non envoyé", description: "Le mot de passe temporaire est affiché à l'écran.", variant: "destructive" });
                     } catch (e: any) {
-                      toast({ title: "Erreur", description: e?.message || "Erreur lors de l'envoi", variant: "destructive" });
+                      toast({ title: "Erreur", description: await readEdgeFunctionError(e, "Erreur lors de l'envoi"), variant: "destructive" });
                     } finally {
                       setResendingCredentials(false);
                     }
@@ -7301,7 +7301,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
                       queryClient.invalidateQueries({ queryKey: ['identifiants-sent'] });
                       toast({ title: "Lien sécurisé envoyé par email à l'apprenant" });
                     } catch (e: any) {
-                      toast({ title: "Erreur", description: e?.message || "Erreur lors de l'envoi", variant: "destructive" });
+                      toast({ title: "Erreur", description: await readEdgeFunctionError(e, "Erreur lors de l'envoi"), variant: "destructive" });
                     } finally {
                       setResendingCredentials(false);
                     }
@@ -7333,7 +7333,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
                       if (sent) toast({ title: "Mot de passe temporaire généré et envoyé" });
                       else toast({ title: "Email non envoyé", description: "Le mot de passe temporaire est affiché à l'écran.", variant: "destructive" });
                     } catch (e: any) {
-                      toast({ title: "Erreur", description: e?.message || "Erreur lors de l'envoi", variant: "destructive" });
+                      toast({ title: "Erreur", description: await readEdgeFunctionError(e, "Erreur lors de l'envoi"), variant: "destructive" });
                     } finally {
                       setResendingCredentials(false);
                     }

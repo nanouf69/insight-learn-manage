@@ -420,3 +420,7 @@ Prérequis global des lots serveur à risque : export de la base fait par l'util
 - [x] Formulaire court, tarifs TAXI/VTC et options A/B ; détails conservés repliés, particulier par défaut, assurance propre au véhicule et médiateur CM2C.
 - [x] 106 tests Vitest (dont 34 non-régressions autres signatures), 6 contrôles PostgreSQL jetables et parcours PC/mobile fictifs PASS ; PDF téléchargé/texte relu, signature dessinée, original immuable, reçu et nouveau PDF signé, erreurs/reprise, confirmation avant chaque envoi/renvoi.
 - [x] Circuit activé après tests ; fonctions ciblées déployées et refus en ligne 401/404 vérifiés, protection PDF additive 0374 appliquée. Aucun mail réel ni contrat de test créé en production, aucune publication application.
+
+## Identifiants des sessions — 23/12/2026
+- [x] Bouton « Identifiants » d'une session : crée le compte s'il manque, puis envoie le lien ; raison de chaque échec affichée (individuel, groupé, fiche élève, import).
+- [ ] MOUNIR mounir (FC VTC 23–24/12) : même adresse que son dossier de septembre, déjà liée à ce compte ; en attente du choix du dirigeant (garder l'ancien compte ou le rattacher à la nouvelle fiche).
