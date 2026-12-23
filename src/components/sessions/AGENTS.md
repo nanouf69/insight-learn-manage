@@ -1,1 +1,2 @@
 - Driving-grid candidate selection is a read-only projection of the current enrollment session and track. Remount the editor by learner/session and block switching with unsaved input, because drafts, PDFs and recipients must never inherit another learner's identity.
+- Session credential actions go through envoyerIdentifiantsApprenant: create-apprenant-account only when no account is linked, resend-credentials otherwise, with a readback after creation; why: a resend can never create the missing account, and a retry must not duplicate an account or a mail.

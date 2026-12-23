@@ -98,6 +98,7 @@ import { fetchPlanningDaySlotsForDates, normalizePratiqueCreneau, resolvePratiqu
 import { generateEmargementPratiquePDF } from '@/lib/pdf/emargement-pratique';
 import { creneauxFeuillePratique } from '@/lib/emargementPratiqueCreneaux';
 import { readEdgeFunctionError } from "@/lib/edgeFunctionError";
+import { envoyerIdentifiantsApprenant } from "@/lib/envoiIdentifiants";
 import { calculerAccesCours } from "@/lib/accesCoursFenetre";
 import { construireConvocationHtml } from "@/lib/convocationFormation";
 import { isPresentielType } from "@/lib/agendaSlots";
@@ -1915,16 +1916,20 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
       toast({ title: "Email manquant", description: `${apprenant?.prenom || ''} ${apprenant?.nom || ''} n'a pas d'adresse email.`, variant: "destructive" });
       return false;
     }
-    const { data, error } = await supabase.functions.invoke("resend-credentials", {
-      body: { apprenant_id: apprenant.id, reset_password: false, debloquer },
-    });
-    if (error) throw error;
-    // La fonction journalise elle-même l'email envoyé : ne rien tracer si l'envoi a échoué,
-    // sinon le bouton passe au vert alors que l'apprenant n'a rien reçu.
-    if (!(data as any)?.emailSent) {
-      throw new Error((data as any)?.message || `L'email n'a pas pu être envoyé à ${apprenant.email}`);
+    const compteExistait = Boolean(apprenant.auth_user_id);
+    try {
+      await envoyerIdentifiantsApprenant(apprenant, { debloquer });
+      return true;
+    } finally {
+      // Si la création a réussi mais que sa réponse ou le mail a échoué, la fiche
+      // doit quand même retrouver le compte lié : le prochain clic fera un renvoi,
+      // jamais une seconde création. Un défaut de rafraîchissement ne transforme
+      // pas un envoi confirmé en erreur.
+      if (!compteExistait) {
+        void refetchApprenants();
+        void queryClient.invalidateQueries({ queryKey: ['identifiants-sent'] });
+      }
     }
-    return true;
   };
 
   const handleSendCredentials = async (apprenant: any) => {
