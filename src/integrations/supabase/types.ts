@@ -14150,6 +14150,7 @@ export type Database = {
         }
         Returns: Json
       }
+      desacquitter_facture: { Args: { p_facture_id: string }; Returns: Json }
       dmetaphone: { Args: { "": string }; Returns: string }
       dmetaphone_alt: { Args: { "": string }; Returns: string }
       document_admin_valide: {

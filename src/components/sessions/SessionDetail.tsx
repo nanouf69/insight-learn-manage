@@ -1,4 +1,5 @@
 import { estApprenantHandicap } from "@/lib/apprenantsHandicap";
+import { dateHeureEnvoi, derniersEnvoisFactures } from "@/lib/factureEnvois";
 import { dedoublonnerVirements, exclureVirementsLiesAilleurs, resumePaiement, virementsCorrespondants } from "@/lib/resumePaiement";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
@@ -21,7 +22,7 @@ import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { formatDateShortFR, formatDateFR } from "@/lib/safeDateParse";
 import { callOnboardingInvitation } from "@/lib/onboardingInvitation";
-import { 
+import { Undo2, 
   Calendar, 
   MapPin, 
   Users, 
@@ -1177,6 +1178,36 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
     },
     enabled: !!session?.id && open && factureIdsForPaiements.length > 0,
   });
+
+  // Date et heure du dernier envoi de chaque facture, lues dans l'historique des mails envoyés.
+  const apprenantIdsFactures = Array.from(new Set([
+    ...Object.keys(facturesFCMap as Record<string, any>),
+    ...Object.keys(extraFacturesByApprenantId as Record<string, any[]>),
+  ])).sort();
+  const { data: envoisFactures = {}, isError: envoisFacturesErreur, refetch: refetchEnvoisFactures } = useQuery({
+    queryKey: ['session-factures-envois', session?.id, apprenantIdsFactures.join(',')],
+    queryFn: async () => {
+      const mails: { subject: string | null; sent_at: string | null }[] = [];
+      for (let i = 0; i < apprenantIdsFactures.length; i += 50) {
+        const { data, error } = await supabase.from('emails')
+          .select('subject, sent_at')
+          .in('apprenant_id', apprenantIdsFactures.slice(i, i + 50))
+          .eq('type', 'sent').ilike('subject', 'Votre facture %')
+          .order('sent_at', { ascending: false }).order('id').limit(1000);
+        if (error) throw error;
+        mails.push(...(data || []));
+      }
+      return derniersEnvoisFactures(mails);
+    },
+    enabled: !!session?.id && open && apprenantIdsFactures.length > 0,
+  });
+  const [desacquittementId, setDesacquittementId] = useState<string | null>(null);
+  const mentionEnvoi = (numero: string | null | undefined) => {
+    const envoi = numero ? (envoisFactures as Record<string, string>)[numero] : undefined;
+    if (envoi) return <span className="text-xs font-medium text-blue-700" data-testid="facture-envoyee">Envoyée le {dateHeureEnvoi(envoi)}</span>;
+    if (envoisFacturesErreur) return <span className="text-xs text-destructive">Date d'envoi non lue</span>;
+    return null;
+  };
 
   // Charger les virements reçus (transactions_bancaires) correspondant aux apprenants de la session
   // pour afficher automatiquement date + montant à côté de chaque ligne facture.
@@ -3098,6 +3129,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
         fileName: result.fileName,
         blob: result.blob,
       });
+      void refetchEnvoisFactures();
       toast({ title: "Facture envoyée", description: `${ef.numero} → ${recipient}` });
     } catch (e: any) {
       toast({ title: "Erreur envoi", description: e?.message || "Impossible d'envoyer la facture.", variant: "destructive" });
@@ -3318,6 +3350,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
         }
       }
       await refetchFacturesFC();
+      void refetchEnvoisFactures();
       toast({
         title: "Envoi terminé",
         description: `${sent} envoyée(s)${skipped ? `, ${skipped} sans email financeur` : ''}${failed ? `, ${failed} échec(s)` : ''}.`,
@@ -3470,6 +3503,24 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
       toast({ title: "Erreur", description: e?.message || "Enregistrement impossible", variant: "destructive" });
     } finally {
       setAcquittementSaving(false);
+    }
+  };
+
+  // Désacquitter : retire les paiements d'une facture et la remet « Non payée » (paiements gardés au journal).
+  const handleDesacquitter = async (factureId: string, numero: string, totalPaye: number) => {
+    if (desacquittementId) return;
+    if (!window.confirm(`Désacquitter la facture ${numero} ?\n\nLes paiements enregistrés (${totalPaye.toFixed(2)} €) sont retirés et la facture redevient « Non payée ». La facture et son numéro ne changent pas ; les paiements retirés restent dans le journal.`)) return;
+    setDesacquittementId(factureId);
+    try {
+      const { data, error } = await (supabase.rpc as any)('desacquitter_facture', { p_facture_id: factureId });
+      if (error) throw error;
+      await Promise.all([refetchFacturesFC(), refetchExtraFactures(), refetchPaiements()]);
+      queryClient.invalidateQueries({ queryKey: ['factures'] });
+      toast({ title: "Facture désacquittée", description: `${numero} : ${(data as any)?.paiements_retires ?? 0} paiement(s) retiré(s), facture « Non payée ».` });
+    } catch (e: any) {
+      toast({ title: "Erreur", description: e?.message || "Désacquittement non confirmé : rien n'a été modifié.", variant: "destructive" });
+    } finally {
+      setDesacquittementId(null);
     }
   };
 
@@ -6256,6 +6307,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
                              </div>
                              <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-x-1 gap-y-1">
                                <span>Email facturation : {recipient || <span className="text-destructive">manquant</span>}</span>
+                               {facture?.numero && mentionEnvoi(facture.numero)}
                                <span>{' • '}Tél : {a.telephone ? <a href={`tel:${a.telephone}`} className="text-foreground font-medium hover:underline">{a.telephone}</a> : <span className="text-destructive">manquant</span>}</span>
                                <span>{' • '}Montant TTC :</span>
                                {editMontantFor === a.id ? (
@@ -6333,6 +6385,19 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
                                  {totalPaye > 0 ? 'Paiements' : 'Acquitter'}
                                </Button>
                               )}
+                              {facture && (totalPaye > 0 || facture.statut === 'payee') && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="gap-2 border-destructive/40 text-destructive hover:bg-destructive/10"
+                                  disabled={desacquittementId === facture.id}
+                                  onClick={() => handleDesacquitter(facture.id, facture.numero, totalPaye)}
+                                  title="Retirer les paiements et remettre la facture en « Non payée »"
+                                >
+                                  {desacquittementId === facture.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Undo2 className="w-4 h-4" />}
+                                  Désacquitter
+                                </Button>
+                              )}
                               <Button
                                 size="sm"
                                 variant="outline"
@@ -6390,6 +6455,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
                                             payé {efTotalPaye.toFixed(2)} €{efRestant > 0 ? ` (reste ${efRestant.toFixed(2)} €)` : ''}
                                           </span>
                                         )}
+                                        {mentionEnvoi(ef.numero)}
                                       </div>
                                     </div>
                                     <Button
@@ -6412,7 +6478,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
                                       title="Envoyer la facture par email au financeur"
                                     >
                                       {extraFactureActionId === ef.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-                                      Envoyer
+                                      {(envoisFactures as Record<string, string>)[ef.numero] ? 'Renvoyer' : 'Envoyer'}
                                     </Button>
                                     <Button
                                       size="sm"
@@ -6428,6 +6494,19 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
                                       <CheckCircle className="w-3.5 h-3.5" />
                                       {efTotalPaye > 0 ? 'Paiements' : 'Acquitter'}
                                     </Button>
+                                    {(efTotalPaye > 0 || ef.statut === 'payee') && (
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        className="gap-1.5 border-destructive/40 text-destructive hover:bg-destructive/10"
+                                        disabled={desacquittementId === ef.id}
+                                        onClick={() => handleDesacquitter(ef.id, ef.numero, efTotalPaye)}
+                                        title="Retirer les paiements et remettre la facture en « Non payée »"
+                                      >
+                                        {desacquittementId === ef.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Undo2 className="w-3.5 h-3.5" />}
+                                        Désacquitter
+                                      </Button>
+                                    )}
                                     <Button
                                       size="sm"
                                       variant="ghost"
