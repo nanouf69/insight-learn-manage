@@ -13242,6 +13242,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      aligner_identite_groupe: {
+        Args: { p_auteur: string; p_origine: string; p_racine: string }
+        Returns: number
+      }
       annuler_validation_edof: {
         Args: {
           _apprenant_id: string

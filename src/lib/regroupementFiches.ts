@@ -27,7 +27,9 @@ export interface ApercuRegroupement {
   fiches: FicheApercu[]; blocages: Signalement[]; avertissements: Signalement[];
 }
 export interface RegroupementActif {
-  id: string; racine_principale: string; racine_rattachee: string; dossiers: Array<{ id: string }>; created_at: string;
+  id: string; racine_principale: string; racine_rattachee: string; created_at: string;
+  /** Dossiers rattachés, avec l'identité qu'ils portaient avant le regroupement (rétablie à la séparation). */
+  dossiers: Array<{ id: string; ancien_principal?: string | null; nom?: string | null; prenom?: string | null; civilite?: string | null }>;
 }
 
 const CODES = ["P0650", "P0651", "P0652", "P0653", "P0654", "P0655", "P0656", "P0632", "P0633", "P0634"];
@@ -109,6 +111,16 @@ export function regrouperParPersonne<T extends Ligne>(filtres: T[], tous: T[]): 
     const representant = g.visibles.find((d) => d.auth_user_id) ?? g.visibles.find((d) => d.id === g.racine) ?? g.visibles[0];
     return { racine: g.racine, representant, dossiers };
   });
+}
+
+const propre = (t: string | null | undefined) => String(t ?? "").trim();
+export const nomComplet = (d: { civilite?: string | null; prenom?: string | null; nom?: string | null } | null | undefined): string =>
+  [propre(d?.civilite), propre(d?.prenom), propre(d?.nom)].filter(Boolean).join(" ");
+/** Anciens noms des fiches rattachées, quand ils différaient de l'identité de la fiche principale. */
+export function anciensNoms(r: RegroupementActif, principale: { prenom?: string | null; nom?: string | null } | null | undefined): string[] {
+  const actuel = `${propre(principale?.prenom)} ${propre(principale?.nom)}`;
+  return [...new Set(r.dossiers.filter((d) => d.nom != null || d.prenom != null)
+    .map((d) => `${propre(d.prenom)} ${propre(d.nom)}`).filter((n) => n.trim() && n !== actuel))];
 }
 
 export const LIBELLES_DONNEES: Record<string, string> = {

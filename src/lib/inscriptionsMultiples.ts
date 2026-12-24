@@ -160,7 +160,7 @@ export async function ajouterInscription(sourceId: string, bloc: BlocInscription
 }
 
 export interface DossierPersonne {
-  id: string; formation_choisie: string | null; type_apprenant: string | null; statut: string | null;
+  id: string; nom?: string | null; prenom?: string | null; civilite?: string | null; formation_choisie: string | null; type_apprenant: string | null; statut: string | null;
   date_debut_formation: string | null; date_fin_formation: string | null;
   date_debut_cours_en_ligne: string | null; date_fin_cours_en_ligne: string | null;
   auth_user_id: string | null; dossier_principal_id: string | null; abandonnee: boolean | null; created_at: string;
@@ -170,7 +170,7 @@ export interface DossierPersonne {
 export async function lireDossiersPersonne(apprenantId: string, principalId: string | null): Promise<DossierPersonne[]> {
   const racine = principalId ?? apprenantId;
   const { data, error } = await supabase.from("apprenants")
-    .select("id, formation_choisie, type_apprenant, statut, date_debut_formation, date_fin_formation, date_debut_cours_en_ligne, date_fin_cours_en_ligne, auth_user_id, dossier_principal_id, abandonnee, created_at" as any)
+    .select("id, nom, prenom, civilite, formation_choisie, type_apprenant, statut, date_debut_formation, date_fin_formation, date_debut_cours_en_ligne, date_fin_cours_en_ligne, auth_user_id, dossier_principal_id, abandonnee, created_at" as any)
     .or(`id.eq.${racine},dossier_principal_id.eq.${racine}`)
     .is("deleted_at", null)
     .order("created_at", { ascending: true }).order("id");

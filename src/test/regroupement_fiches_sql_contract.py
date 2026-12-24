@@ -11,6 +11,7 @@ import multi_inscriptions_sql_contract as base
 from multi_inscriptions_sql_contract import sql, err, as_user, ADMIN, S1
 
 MIGRATION = base.ROOT / 'docs/sql-revue/2026-12-24-regroupement-fiches.sql'
+IDENTITE = base.ROOT / 'docs/sql-revue/2026-12-24-identite-fiche-principale.sql'
 val = sql
 def a(n): return f'a1a1a1a1-0000-4000-8000-{n:012d}'
 def u(n): return f'b1b1b1b1-0000-4000-8000-{n:012d}'
@@ -40,8 +41,9 @@ def admin(x): return as_user(ADMIN, x)
 def rattacher(n, p, r, compte=None, conf='{}', uid=ADMIN):
     return as_user(uid, f"SELECT public.rattacher_fiches_existantes('{op(n)}','{p}','{r}',{q(compte)},'{conf}'::text[])")
 def empreinte(sans_lien=True):
-    moins = "- 'updated_at'" + (" - 'dossier_principal_id'" if sans_lien else '')
+    moins = "- 'updated_at'" + (" - 'dossier_principal_id' - 'nom' - 'prenom' - 'civilite'" if sans_lien else '')
     return val(f"SELECT md5(string_agg((to_jsonb(x) {moins})::text, '|' ORDER BY id)) FROM apprenants x")
+def identites(r): return val(f"SELECT string_agg(coalesce(civilite,'-')||' '||prenom||' '||nom, ' / ' ORDER BY created_at, id) FROM apprenants WHERE id='{r}' OR dossier_principal_id='{r}'")
 def groupe(r): return val(f"SELECT count(*) FROM apprenants WHERE id='{r}' OR dossier_principal_id='{r}'")
 
 def build():
@@ -61,6 +63,7 @@ def build():
     sql(admin(f"""SELECT public.ajouter_inscription_formation('{op(900)}','{A2}','{{"formation_choisie":"continue-taxi","statut":"inscrit","session_id":"{S1}","date_debut_formation":"2027-01-12","date_fin_formation":"2027-01-13"}}'::jsonb)"""))
     sql("DELETE FROM net.appels")
     sql(MIGRATION.read_text()); sql(MIGRATION.read_text())
+    sql(IDENTITE.read_text()); sql(IDENTITE.read_text())
     assert val("SELECT count(*) FROM rattachements_dossiers") == '0'
     print('[t] migration appliquée deux fois ; garde d\'envoi posée :',
           'app.regroupement_sans_envoi' in val("SELECT prosrc FROM pg_proc WHERE proname='verifier_acces_apres_modification_apprenant'"))
@@ -117,7 +120,9 @@ class Contrat(unittest.TestCase):
         self.assertEqual(val(f"SELECT count(*)||'|'||count(DISTINCT id) FROM apprenants WHERE (id='{D1}' OR dossier_principal_id='{D1}') AND lower(formation_choisie)='vtc'"), '2|2')
         self.assertIn('P0654', err(rattacher(61, F1, F2)))
         self.assertIn('"etat": "regroupe"', val(rattacher(61, F1, F2, conf='{nom_different}')))
-        self.assertEqual(val(f"SELECT nom FROM apprenants WHERE id='{F2}'"), 'BENALY')
+        # la fiche principale choisie fait foi ; le nom d'origine de la fiche rattachée reste au journal
+        self.assertEqual(val(f"SELECT nom FROM apprenants WHERE id='{F2}'"), 'BENALI')
+        self.assertEqual(val(f"SELECT dossiers->0->>'nom' FROM rattachements_dossiers WHERE racine_rattachee='{F2}'"), 'BENALY')
 
     def test_07_compte_change_depuis_la_comparaison(self):
         self.assertIn('P0655', err(rattacher(70, A1, A2, None)))
@@ -125,10 +130,16 @@ class Contrat(unittest.TestCase):
         self.assertEqual(groupe(A1), '1')
 
     def test_08_fiche_avec_compte_et_fiche_sans_compte_trois_dossiers(self):
+        sql(f"UPDATE apprenants SET civilite='Monsieur' WHERE id='{A1}'; DELETE FROM net.appels")
+        Contrat.a_avant = val(f"SELECT md5(string_agg((to_jsonb(x) - 'updated_at')::text, '|' ORDER BY id)) FROM apprenants x WHERE id IN ('{A1}','{A2}') OR dossier_principal_id='{A2}'")
         avant = empreinte(); sessions = val("SELECT md5(string_agg(to_jsonb(s)::text,'|' ORDER BY id)) FROM session_apprenants s")
         r = val(rattacher(80, A1, A2, UA)); self.assertIn('"etat": "regroupe"', r); self.assertIn('"dossiers": 2', r)
         self.assertEqual(groupe(A1), '3')
-        self.assertEqual(empreinte(), avant)                       # identités, formations, dates, comptes : inchangés
+        self.assertEqual(empreinte(), avant)                       # formations, dates, comptes, contacts : inchangés
+        # identité : celle de la fiche principale sur les trois dossiers ; originaux gardés et tracés
+        self.assertEqual(identites(A1), 'Monsieur Mounir ADDAD / Monsieur Mounir ADDAD / Monsieur Mounir ADDAD')
+        self.assertEqual(val(f"SELECT string_agg(e->>'prenom'||' '||(e->>'nom'), ',' ORDER BY e->>'id') FROM rattachements_dossiers r, jsonb_array_elements(r.dossiers) e WHERE racine_rattachee='{A2}' AND actif"), 'MOUNIR Addad,MOUNIR Addad')
+        self.assertEqual(val("SELECT count(*) FROM audit_journal WHERE operation='identite.alignement_fiche_principale' AND avant->>'nom'='Addad'"), '2')
         self.assertEqual(val("SELECT md5(string_agg(to_jsonb(s)::text,'|' ORDER BY id)) FROM session_apprenants s"), sessions)
         self.assertEqual(val(f"SELECT count(*)||'|'||min(id::text) FROM apprenants WHERE auth_user_id='{UA}'"), f'1|{A1}')
         self.assertEqual(val(f"SELECT count(*) FROM apprenants WHERE (id='{A1}' OR dossier_principal_id='{A1}') AND auth_user_id IS NOT NULL"), '1')
@@ -168,6 +179,21 @@ class Contrat(unittest.TestCase):
         self.assertEqual(val(as_user(UA, "SELECT id||'|'||formation_choisie FROM apprenants")), f'{A2}|continue-vtc')
         self.assertEqual(val(as_user(UA, f"SELECT public.est_proprietaire_apprenant('{A2}')||'|'||public.est_proprietaire_apprenant('{A1}')")), 'true|false')
         self.assertEqual(val(f"SELECT count(*) FROM apprenants WHERE auth_user_id='{UA}'"), '1')
+        # le dossier actif ne change jamais l'identité : l'élève voit le nom de la fiche principale
+        self.assertEqual(val(as_user(UA, "SELECT civilite||' '||prenom||' '||nom FROM apprenants")), 'Monsieur Mounir ADDAD')
+        # un administrateur ne renomme pas la personne depuis un dossier rattaché ; les autres champs s'enregistrent
+        self.assertIn('P0657', err(admin(f"UPDATE apprenants SET nom='ERREUR' WHERE id='{A2}'")))
+        sql(admin(f"UPDATE apprenants SET nom='ADDAD', prenom='Mounir', ville='Lyon' WHERE id='{A2}'"))
+        # écriture non interactive (formulaire élève, service) : identité conservée, tentative tracée, reste enregistré
+        sql(f"UPDATE apprenants SET nom='MOUNIR', prenom='mounir', adresse='1 rue Test' WHERE id='{A2}'")
+        self.assertEqual(val(f"SELECT prenom||' '||nom||'|'||adresse FROM apprenants WHERE id='{A2}'"), 'Mounir ADDAD|1 rue Test')
+        self.assertEqual(val("SELECT count(*) FROM audit_journal WHERE operation='identite.modification_ignoree' AND apres->>'nom_recu'='MOUNIR'"), '1')
+        # correction sur la fiche principale : appliquée à toutes ses formations, sans envoi
+        sql(f"UPDATE apprenants SET adresse=NULL, ville=NULL WHERE id='{A2}'; DELETE FROM net.appels")
+        sql(admin(f"UPDATE apprenants SET prenom='Mounir-Ali' WHERE id='{A1}'"))
+        self.assertEqual(identites(A1), 'Monsieur Mounir-Ali ADDAD / Monsieur Mounir-Ali ADDAD / Monsieur Mounir-Ali ADDAD')
+        sql(admin(f"UPDATE apprenants SET prenom='Mounir' WHERE id='{A1}'"))
+        self.assertEqual(val(f"SELECT count(*) FROM net.appels WHERE body->>'apprenantId' <> '{A1}'"), '0')
         # une adresse par personne : le dossier relié sans compte ne change pas d'adresse isolément
         self.assertIn('P0570', err(f"UPDATE apprenants SET email='x@example.test' WHERE id='{A1}'"))
 
@@ -179,11 +205,14 @@ class Contrat(unittest.TestCase):
         self.assertEqual(groupe(A1), '3')
         self.assertIn('bascule', val(admin(f"SELECT public.admin_activer_dossier_compte('{A1}')")))
         sql("DELETE FROM net.appels")
-        avant = empreinte()
+        sql("DELETE FROM net.appels"); avant = empreinte()
         self.assertIn('"etat": "delie"', val(admin(f"SELECT public.delier_fiches_regroupees('{rid}','erreur de personne')")))
         self.assertIn('deja_delie', val(admin(f"SELECT public.delier_fiches_regroupees('{rid}','erreur de personne')")))
         self.assertEqual(empreinte(), avant)
         self.assertEqual(groupe(A1) + groupe(A2), '12')
+        # chaque fiche retrouve exactement son état d'avant le regroupement, identité d'origine comprise
+        self.assertEqual(val(f"SELECT md5(string_agg((to_jsonb(x) - 'updated_at')::text, '|' ORDER BY id)) FROM apprenants x WHERE id IN ('{A1}','{A2}') OR dossier_principal_id='{A2}'"), Contrat.a_avant)
+        self.assertEqual(identites(A2), '- MOUNIR Addad / - MOUNIR Addad')
         self.assertEqual(val(f"SELECT coalesce(dossier_principal_id::text,'racine') FROM apprenants WHERE id='{A2}'"), 'racine')
         self.assertEqual(val(f"SELECT dossier_principal_id||'|'||active FROM inscriptions_formations WHERE operation_id='{op(900)}'"), f'{A2}|true')
         self.assertEqual(val(f"SELECT auth_user_id FROM apprenants WHERE id='{A1}'"), UA)
@@ -198,6 +227,29 @@ class Contrat(unittest.TestCase):
         self.assertEqual(val(f"SELECT compte_cote FROM rattachements_dossiers WHERE racine_rattachee='{A1}' AND actif"), 'rattache')
         self.assertEqual(val(f"SELECT count(*)||'|'||min(id::text) FROM apprenants WHERE auth_user_id='{UA}'"), f'1|{A1}')
         self.assertEqual(val(as_user(UA, "SELECT count(*) FROM public.mes_formations()")), '3')
+        # identité = celle de la fiche principale choisie cette fois, y compris sur le dossier qui porte le compte
+        # (cette fiche principale n'a pas de civilité : celle déjà connue d'un dossier n'est pas effacée)
+        self.assertEqual(identites(A2), 'Monsieur MOUNIR Addad / - MOUNIR Addad / - MOUNIR Addad')
+        self.assertEqual(val(as_user(UA, "SELECT prenom||' '||nom FROM apprenants")), 'MOUNIR Addad')
+
+    def test_15_regroupements_emboites_et_reprise_des_regroupements_existants(self):
+        # reprise : un regroupement fait AVANT cette règle (journal sans identité, noms non alignés)
+        sql(f"""SET app.identite_groupe_autorisee='on'; UPDATE apprenants SET nom='BENALY' WHERE id='{F2}';
+               UPDATE rattachements_dossiers SET dossiers=(SELECT jsonb_agg(e - 'nom' - 'prenom' - 'civilite') FROM jsonb_array_elements(dossiers) e) WHERE racine_rattachee='{F2}'""")
+        sql(IDENTITE.read_text())
+        self.assertEqual(val(f"SELECT nom FROM apprenants WHERE id='{F2}'"), 'BENALI')
+        self.assertEqual(val(f"SELECT dossiers->0->>'nom' FROM rattachements_dossiers WHERE racine_rattachee='{F2}'"), 'BENALY')
+        sql("DELETE FROM net.appels")
+        # emboîtement : D2 déjà rattachée à D1, puis D1 rattachée à une troisième fiche
+        sql(f"INSERT INTO apprenants(id,nom,prenom,civilite,email,telephone,statut) VALUES ('{a(40)}','DOUBLON','Samuel','Monsieur','sam@example.test','0666778899','inscrit')")
+        self.assertIn('"etat": "regroupe"', val(rattacher(150, a(40), D1, conf='{nom_different}')))
+        self.assertEqual(identites(a(40)), 'Monsieur Samuel DOUBLON / Monsieur Samuel DOUBLON / Monsieur Samuel DOUBLON')
+        rid = val(f"SELECT id FROM rattachements_dossiers WHERE racine_rattachee='{D1}' AND actif")
+        self.assertIn('"etat": "delie"', val(admin(f"SELECT public.delier_fiches_regroupees('{rid}','essai emboîté')")))
+        # D1 redevient principale avec son identité ; D2 reste rattachée à D1 et suit D1, pas son ancien nom
+        self.assertEqual(identites(D1), '- Sam DOUBLON / - Sam DOUBLON')
+        self.assertEqual(val(f"SELECT coalesce(dossier_principal_id::text,'-') FROM apprenants WHERE id='{D2}'"), D1)
+        self.assertEqual(val("SELECT count(*) FROM net.appels"), '0')
 
     def test_14_journal_reserve_aux_administrateurs_aucune_suppression(self):
         self.assertEqual(val(as_user(UA, "SELECT count(*) FROM rattachements_dossiers")), '0')

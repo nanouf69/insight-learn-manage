@@ -2710,6 +2710,13 @@
       "when": 1798129669813,
       "tag": "0386_regroupement_fiches_existantes",
       "breakpoints": true
+    },
+    {
+      "idx": 387,
+      "version": "7",
+      "when": 1798130956130,
+      "tag": "0387_identite_fiche_principale",
+      "breakpoints": true
     }
   ]
 }

@@ -54,3 +54,34 @@ describe("messages", () => {
     expect(resumeDonnees({})).toBe("Aucune donnée enregistrée");
   });
 });
+
+import { anciensNoms, nomComplet } from "@/lib/regroupementFiches";
+import { generateSignaturesRassembleesPdf } from "@/lib/pdf/signatures-rassemblees";
+import { rassemblerSignatures } from "@/lib/signaturesRassemblees";
+
+describe("identité de la fiche principale", () => {
+  const principale = { civilite: "Monsieur", prenom: "Mounir", nom: "ADDAD" };
+  const journal = { id: "r", racine_principale: "p", racine_rattachee: "x", created_at: "2026-12-24",
+    dossiers: [{ id: "x", nom: "MOUNIR", prenom: "mounir", civilite: null }, { id: "y", nom: "ADDAD", prenom: "Mounir" }] };
+  it("affiche l'identité principale et garde l'ancien nom seulement comme mention d'historique", () => {
+    expect(nomComplet(principale)).toBe("Monsieur Mounir ADDAD");
+    expect(anciensNoms(journal, principale)).toEqual(["mounir MOUNIR"]);
+    expect(anciensNoms({ ...journal, dossiers: [{ id: "z" }] }, principale)).toEqual([]);
+  });
+  it("PDF de signatures rassemblées d'un ancien dossier : nom principal, signatures sources inchangées", () => {
+    const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=";
+    const sources = [
+      { id: "s1", date_emargement: "2026-12-23", demi_journee: "matin", signed_at: "2026-12-23T08:01:00Z", signature_data_url: png, masque: false },
+      { id: "s2", date_emargement: "2026-12-23", demi_journee: "apres_midi", signed_at: "2026-12-23T12:05:00Z", signature_data_url: png, masque: false },
+    ];
+    const copie = JSON.stringify(sources);
+    const rows = rassemblerSignatures(sources as any, [], []);
+    // le dossier de formation (ancienne fiche « mounir MOUNIR ») porte désormais l'identité de la fiche principale
+    const dossierRattache = { id: "x", dossier_principal_id: "p", prenom: principale.prenom, nom: principale.nom };
+    const pdf = generateSignaturesRassembleesPdf(dossierRattache, rows);
+    expect(pdf.fileName).toMatch(/ADDAD/i);
+    expect(pdf.fileName).not.toMatch(/MOUNIR[_-]mounir|mounir[_-]MOUNIR/i);
+    expect(rows.map((r) => [r.id, r.signedAt, r.signature])).toEqual(sources.map((s) => [s.id, s.signed_at, s.signature_data_url]));
+    expect(JSON.stringify(sources)).toBe(copie);
+  });
+});

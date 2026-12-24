@@ -21,9 +21,9 @@ const f = (id: string, nom: string, prenom: string, email: string | null, teleph
   date_debut_cours_en_ligne: '2026-09-01', date_fin_cours_en_ligne: '2027-06-30', compte_cours_archive_at: null, created_at: `2026-0${(id.charCodeAt(0) % 8) + 1}-01T08:00:00Z`, ...extra });
 const initial = {
   dossiers: [
-    f('a1', 'ADDAD', 'Mounir', 'm.addad@example.test', '06 11 22 33 44', 'u-a', 'vtc-elearning'),
-    f('a2', 'Addad', 'MOUNIR', 'M.Addad@example.test', '+33611223344', null, 'continue-vtc'),
-    f('a3', 'Addad', 'MOUNIR', 'M.Addad@example.test', '+33611223344', null, 'continue-taxi', { dossier_principal_id: 'a2' }),
+    f('a1', 'ADDAD', 'Mounir', 'm.addad@example.test', '06 11 22 33 44', 'u-a', 'vtc-elearning', { civilite: 'Monsieur' }),
+    f('a2', 'MOUNIR', 'mounir', 'M.Addad@example.test', '+33611223344', null, 'continue-vtc', { civilite: null }),
+    f('a3', 'MOUNIR', 'mounir', 'M.Addad@example.test', '+33611223344', null, 'continue-taxi', { dossier_principal_id: 'a2', civilite: null }),
     f('b1', 'SANSCOMPTE', 'Élodie', 'sc@example.test', '0622334455', null, 'taxi'),
     f('b2', 'Sanscompte', 'elodie', 'sc@example.test', '06.22.33.44.55', null, 'vtc'),
     f('c1', 'DEUXCOMPTES', 'Ali', 'dc@example.test', '0633445566', 'u-c1', 'taxi'),
@@ -67,6 +67,7 @@ function apercu(p: string, r: string) {
   if (!((nom && (email || telephone)) || (email && telephone))) blocages.push({ code: 'P0651', message: 'Identité non prouvée : pour regrouper deux fiches il faut le même nom avec la même adresse e-mail, le même téléphone ou la même date de naissance. Un simple homonyme ne peut pas être regroupé.' });
   if (conflit) blocages.push({ code: 'P0652', message: 'Les deux fiches ont des adresses e-mail différentes. Une personne regroupée a une seule adresse : alignez d\'abord l\'adresse sur l\'une des fiches.' });
   if (comptes.length > 1) blocages.push({ code: 'P0653', message: 'Les deux fiches ont chacune un compte de connexion. Le regroupement est bloqué : aucun compte n\'est désactivé ni supprimé automatiquement, car chaque compte peut porter ses propres traces de connexion et un retrait ne serait pas vérifiable ni réversible à coup sûr.' });
+  if (!nom) avertissements.push({ code: 'nom_different', a_confirmer: true, message: 'Les noms ne sont pas écrits de la même façon sur les deux fiches (même e-mail et même téléphone). Confirmez qu\'il s\'agit bien de la même personne.' });
   if (doublons.length) avertissements.push({ code: 'doublon_inscription', a_confirmer: true, message: 'Les deux fiches contiennent la même formation pour la même session ou les mêmes dates. Les deux dossiers seront conservés séparément, rien n\'est fusionné ni écrasé : confirmez ce choix.' });
   const fiche = (cote: string, g: D[]) => ({ cote, racine: racine(g[0]), dossiers: g.map((d) => ({ ...d, compte_ferme_le: null, sessions: d.id === 'a2' ? ['Formation Continue VTC - 23 et 24 décembre 2026'] : [], donnees: d.id === 'a1' ? { factures: 1, apprenant_quiz_results: 12, emargements_fc: 0 } : d.id === 'a2' ? { factures: 1, emargements_fc: 4 } : {} })) });
   return { deja_regroupes: false, racine_principale: ra, racine_rattachee: rb, preuves: { nom, email, telephone, naissance: null }, comptes, doublons, fiches: [fiche('principal', ga), fiche('rattache', gb)], blocages, avertissements };
@@ -95,8 +96,10 @@ function apercu(p: string, r: string) {
       if (a.blocages.length) return fin(err(a.blocages[0].code, a.blocages[0].message + ' Rien n\'a été modifié.'));
       if (a.avertissements.some((x: D) => x.a_confirmer && !(args.p_confirmations ?? []).includes(x.code))) return fin(err('P0654', 'Une confirmation manque : relisez la comparaison et cochez chaque point signalé. Rien n\'a été modifié.'));
       if ((a.comptes[0]?.uid ?? null) !== (args.p_compte_attendu ?? null)) return fin(err('P0655', 'Les comptes de ces fiches ont changé depuis la comparaison : relancez la comparaison. Rien n\'a été modifié.'));
-      const deplaces = etat.dossiers.filter((d) => racine(d) === a.racine_rattachee).map((d) => ({ id: d.id, ancien_principal: d.dossier_principal_id }));
-      deplaces.forEach((x) => { etat.dossiers.find((d) => d.id === x.id)!.dossier_principal_id = a.racine_principale; });
+      const deplaces = etat.dossiers.filter((d) => racine(d) === a.racine_rattachee).map((d) => ({ id: d.id, ancien_principal: d.dossier_principal_id, nom: d.nom, prenom: d.prenom, civilite: d.civilite }));
+      const principale = etat.dossiers.find((d) => d.id === a.racine_principale)!;
+      // comme le serveur : l'identité de la fiche principale s'applique aux dossiers rattachés, originaux gardés au journal
+      deplaces.forEach((x) => { Object.assign(etat.dossiers.find((d) => d.id === x.id)!, { dossier_principal_id: a.racine_principale, nom: principale.nom, prenom: principale.prenom, civilite: principale.civilite }); });
       const id = crypto.randomUUID();
       etat.rattachements.push({ id, racine_principale: a.racine_principale, racine_rattachee: a.racine_rattachee, dossiers: deplaces, actif: true, created_at: '2026-12-24T16:30:00Z', compte_uid: a.comptes[0]?.uid ?? null, compte_cote: a.comptes[0]?.cote ?? null });
       etat.operations[args.p_operation_id] = a.racine_principale; persister();
@@ -109,7 +112,7 @@ function apercu(p: string, r: string) {
       const ids = r.dossiers.map((x: D) => x.id); const porteur = groupe(r.racine_principale).find((d) => d.auth_user_id);
       const cote = !porteur ? null : ids.includes(porteur.id) ? 'rattache' : 'principal';
       if ((porteur?.auth_user_id ?? null) !== r.compte_uid || cote !== r.compte_cote) return fin(err('P0656', 'Le compte de connexion n\'est plus sur la fiche où il se trouvait avant le regroupement : activez-le d\'abord sur une formation de sa fiche d\'origine, puis séparez. Rien n\'a été modifié.'));
-      r.dossiers.forEach((x: D) => { etat.dossiers.find((d) => d.id === x.id)!.dossier_principal_id = x.ancien_principal; });
+      r.dossiers.forEach((x: D) => { Object.assign(etat.dossiers.find((d) => d.id === x.id)!, { dossier_principal_id: x.ancien_principal, nom: x.nom, prenom: x.prenom, civilite: x.civilite }); });
       r.actif = false; r.motif = args.p_motif; persister();
       return fin({ data: { etat: 'delie' }, error: null });
     }
@@ -169,6 +172,7 @@ function Eleve() {
   return (
     <main className="p-6 space-y-4 max-w-3xl">
       <h1 className="text-xl font-bold" data-testid="formation-ouverte">{actif ? actif.formation_choisie : 'aucun dossier'}</h1>
+      <p data-testid="nom-eleve">{actif ? `${actif.prenom} ${actif.nom}` : ''}</p>
       {actif && <MesFormations apprenantId={actif.id} avantBascule={async () => true} />}
     </main>
   );

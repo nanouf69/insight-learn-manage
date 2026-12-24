@@ -35,6 +35,7 @@ async def main():
         await page.get_by_role('button', name='Regrouper les fiches').click()
         cand = dlg.get_by_test_id('candidats').get_by_role('listitem')
         await expect(cand).to_have_count(2)
+        await expect(cand.first).to_contain_text('mounir MOUNIR')   # identité historique différente de la fiche principale
         await expect(cand.first).to_contain_text('Même e-mail'); await expect(cand.first).to_contain_text('Même téléphone')
         await expect(dlg.get_by_text('MARTIN')).to_have_count(0)
         await cand.first.get_by_role('button', name='Comparer').click()
@@ -50,6 +51,8 @@ async def main():
 
         # 2. confirmation + double clic : une seule opération effective
         await dlg.get_by_label("J'ai vérifié qu'il s'agit bien de la même personne.").check()
+        await expect(bouton).to_be_disabled()
+        await dlg.get_by_label(re.compile('Les noms ne sont pas écrits de la même façon')).check()
         await expect(bouton).to_be_enabled()
         await bouton.dblclick()
         await expect(dlg.get_by_role('status')).to_contain_text('Les fiches sont regroupées')
@@ -62,10 +65,16 @@ async def main():
         fiche = page.get_by_test_id('dossiers-personne')
         await expect(fiche).to_contain_text('Formations de cette personne (3)')
         await expect(fiche.get_by_test_id('regroupement-actif')).to_contain_text('2 dossiers rattachés')
+        await expect(fiche.get_by_test_id('regroupement-actif')).to_contain_text('Ancien nom de la fiche rattachée, conservé à l\'historique : mounir MOUNIR')
+        await expect(fiche.get_by_test_id('identite-principale')).to_contain_text('Fiche principale : Monsieur Mounir ADDAD')
+        assert {d['prenom'] + ' ' + d['nom'] for d in e['dossiers'] if d['id'] in ('a1', 'a2', 'a3')} == {'Mounir ADDAD'}
         ok('regroupement confirmé : double clic = une seule opération, 3 dossiers, un compte, aucune fiche supprimée')
 
         # 3. dossier rattaché : plus de « Créer un compte », activation du compte unique
         await ouvrir(page, 'dossier=a2')
+        await expect(page.get_by_test_id('fiche-titre')).to_contain_text('Mounir ADDAD')
+        await expect(page.get_by_test_id('identite-principale')).to_contain_text('Dossier rattaché à la fiche principale : Monsieur Mounir ADDAD')
+        await expect(page.get_by_text(re.compile('MOUNIR')).filter(has_not_text='Ancien nom')).to_have_count(0)
         await expect(page.get_by_role('button', name='Activer le compte ici').first).to_be_visible()
         await expect(page.get_by_role('button', name='Créer un compte')).to_have_count(0)
         await page.get_by_role('button', name='Activer le compte ici').first.click()
@@ -78,10 +87,12 @@ async def main():
         # 4. élève après regroupement : trois formations, bascule, rechargement = même formation
         await ouvrir(page, 'vue=eleve&uid=u-a')
         await expect(page.get_by_test_id('formation-ouverte')).to_have_text('continue-vtc')
+        await expect(page.get_by_test_id('nom-eleve')).to_have_text('Mounir ADDAD')   # dossier actif = ancien dossier, identité = fiche principale
         await expect(page.get_by_test_id('mes-formations').get_by_role('listitem')).to_have_count(3)
         await page.get_by_test_id('mes-formations').get_by_role('listitem').filter(has_text='Formation VTC (E-learning)').get_by_role('button', name='Ouvrir cette formation').click()
         await page.get_by_role('alertdialog').get_by_role('button', name=re.compile('Ouvrir')).click()
         await expect(page.get_by_test_id('formation-ouverte')).to_have_text('vtc-elearning')
+        await expect(page.get_by_test_id('nom-eleve')).to_have_text('Mounir ADDAD')
         await ouvrir(page, 'vue=eleve&uid=u-a')
         await expect(page.get_by_test_id('formation-ouverte')).to_have_text('vtc-elearning')
         await ouvrir(page, 'vue=eleve&uid=u-c1')
@@ -96,6 +107,7 @@ async def main():
         e = await page.evaluate('window.getEtat()')
         assert {d['id']: d['dossier_principal_id'] for d in e['dossiers'] if d['id'] in ('a1', 'a2', 'a3')} == {'a1': None, 'a2': None, 'a3': 'a2'}
         assert e['rattachements'][0]['actif'] is False and e['rattachements'][0]['motif'] == 'erreur de personne'
+        assert {d['id']: d['prenom'] + ' ' + d['nom'] for d in e['dossiers'] if d['id'] in ('a1', 'a2', 'a3')} == {'a1': 'Mounir ADDAD', 'a2': 'mounir MOUNIR', 'a3': 'mounir MOUNIR'}
         ok('séparation tracée avec motif : fiches revenues à leur état d\'avant')
 
         # 6. homonyme : suggéré mais bloqué

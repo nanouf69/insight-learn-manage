@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { KeyRound } from "lucide-react";
 import { activerDossierCompte, estFormationPassee, libelleFormation, lireDossiersPersonne, periodeLisible } from "@/lib/inscriptionsMultiples";
-import { compteSurAutreDossier, lireRacinesAvecCompte, lireRegroupementsActifs, separerFiches } from "@/lib/regroupementFiches";
+import { anciensNoms, compteSurAutreDossier, lireRacinesAvecCompte, lireRegroupementsActifs, nomComplet, separerFiches } from "@/lib/regroupementFiches";
 
 interface Props {
   apprenantId: string;
@@ -47,6 +47,7 @@ export function DossiersPersonne({ apprenantId, principalId, onOuvrirDossier }: 
     } finally { setActivation(null); }
   };
 
+  const principale = data.find((d) => d.id === racine) ?? null;
   const separer = async (id: string) => {
     if (separation) return;
     const motif = window.prompt("Séparer ces fiches ? Les dossiers rattachés redeviennent une fiche indépendante, sans rien supprimer. Indiquez le motif (obligatoire) :");
@@ -69,6 +70,12 @@ export function DossiersPersonne({ apprenantId, principalId, onOuvrirDossier }: 
       <div>
         <h3 className="text-sm font-semibold">Formations de cette personne ({data.length})</h3>
         <p className="text-xs text-muted-foreground">Un seul compte et une seule adresse e-mail ; chaque formation a son propre dossier.</p>
+        {principale && (
+          <p className="text-sm" data-testid="identite-principale">
+            {apprenantId === racine ? "Fiche principale" : "Dossier rattaché à la fiche principale"} : <span className="font-semibold">{nomComplet(principale)}</span>.
+            {" "}Ce nom est celui de la personne sur tous ses dossiers, écrans et nouveaux documents ; il se corrige sur la fiche principale.
+          </p>
+        )}
       </div>
       <ul className="space-y-2">
         {data.map((d) => {
@@ -80,6 +87,7 @@ export function DossiersPersonne({ apprenantId, principalId, onOuvrirDossier }: 
                 <p className="font-medium">{libelleFormation(d.formation_choisie)}</p>
                 <p className="text-xs text-muted-foreground">{periodeLisible(d.date_debut_formation, d.date_fin_formation)}</p>
               </div>
+              {d.id === racine && <Badge variant="outline">Fiche principale</Badge>}
               {courant && <Badge>Dossier affiché</Badge>}
               {d.auth_user_id && <Badge variant="secondary">Compte actif ici</Badge>}
               {d.statut === "prospect" && <Badge variant="outline">Prospect</Badge>}
@@ -102,7 +110,8 @@ export function DossiersPersonne({ apprenantId, principalId, onOuvrirDossier }: 
         <div key={r.id} data-testid="regroupement-actif" className="flex flex-wrap items-center gap-2 rounded-md border border-dashed p-2 text-xs">
           <p className="min-w-0 flex-1">
             Fiche en double regroupée le {dateFr(r.created_at)} ({r.dossiers.length} dossier{r.dossiers.length > 1 ? "s" : ""} rattaché{r.dossiers.length > 1 ? "s" : ""}).
-            En cas d'erreur, la séparation remet les fiches dans leur état d'avant.
+            {anciensNoms(r, principale).length > 0 && <> Ancien nom de la fiche rattachée, conservé à l'historique : {anciensNoms(r, principale).join(", ")}.</>}
+            {" "}En cas d'erreur, la séparation remet les fiches dans leur état d'avant, ancien nom compris.
           </p>
           <Button size="sm" variant="outline" disabled={!!separation} onClick={() => separer(r.id)}>
             {separation === r.id ? "Séparation…" : "Séparer ces fiches"}
