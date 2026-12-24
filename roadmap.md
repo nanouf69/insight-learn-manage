@@ -1,4 +1,8 @@
 # Roadmap — chantiers ouverts (13/11/2026)
+## Plusieurs formations pour un même compte — 24/12/2026
+- [x] Base (0384, additive) : lien entre dossiers d'une même personne, ajout d'une formation sans compte ni mail, rejeu/doublon/concurrence, bascule élève et administrateur, adresse unique ; 16 contrôles sur base jetable PASS ; fiches réelles relues identiques avant/après.
+- [x] Écrans : « Ajouter une formation » et liste des formations sur la fiche CRM, « Mes formations » dans l'espace élève ; 8 parcours navigateur fictifs PASS, 10 tests + 111 voisins PASS, build OK. Envoi automatique des accès et fermeture après attestation adaptés et déployés.
+- [ ] Non fait : essai avec le compte réel du dirigeant et un vrai compte élève ; rattachement des anciens dossiers en double (décision un par un) ; relances automatiques et listes/statistiques qui comptent par dossier (à revoir avec le dirigeant) ; bouton « Créer un compte » encore affiché sur un dossier dont le compte est actif ailleurs ; publication.
 ## Jalons Franck SAINT-FELIX — 14/12/2026
 - [x] Validation serveur du module 7 respectée en live, sans fausse équivalence entre quiz ; 45 tests PASS (preuves absentes/refusées, gel inchangé), fiche réelle à 100 % vérifiée à 1280/390 px, build OK ; aucune écriture élève ni publication.
 ## Résolution automatique du suivi pédagogique — 11/12/2026 17:11 UTC
