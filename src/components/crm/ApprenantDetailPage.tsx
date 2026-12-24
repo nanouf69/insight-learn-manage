@@ -28,6 +28,7 @@ import { formatDateFROrRaw } from "@/lib/safeDateParse";
 import { toast } from "sonner";
 import { AjouterFormationDialog } from "./AjouterFormationDialog";
 import { BoutonCompteDossier, DossiersPersonne } from "./DossiersPersonne";
+import { AlertesInscription } from "@/components/shared/AlertesInscription";
 import { RegrouperFichesDialog } from "./RegrouperFichesDialog";
 import { DocumentsFormation } from "./apprenant-sections/DocumentsFormation";
 import { DocumentsDossier } from "./apprenant-sections/DocumentsDossier";
@@ -749,6 +750,7 @@ export default function ApprenantDetailPage({ apprenantId, onBack, onOuvrirDossi
       </div>
 
       <DossiersPersonne apprenantId={apprenantId} principalId={(apprenant as any).dossier_principal_id ?? null} onOuvrirDossier={onOuvrirDossier} />
+      <AlertesInscription apprenantIds={[apprenantId]} className="mb-4" />
       <RegrouperFichesDialog
         open={showRegrouper}
         onOpenChange={setShowRegrouper}

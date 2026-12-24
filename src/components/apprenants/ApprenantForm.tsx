@@ -433,12 +433,14 @@ export function ApprenantForm() {
         try {
           const result = await autoAssignToSession(
             newApprenant.id, formData.type_apprenant, formData.creneau_horaire,
-            formData.date_formation_catalogue, formData.montant_ttc, formData.formation_choisie
+            formData.date_formation_catalogue, formData.montant_ttc, formData.formation_choisie,
+            { debut: formData.date_debut_formation, fin: formData.date_fin_formation, modeFinancement: (formData as any).mode_financement, statut: formData.statut }
           );
           if (result.success && result.sessionName) {
-            sessionInfo = result.created
-              ? ` et assigné à la nouvelle session "${result.sessionName}"`
-              : ` et assigné à la session "${result.sessionName}"`;
+            sessionInfo = ` et assigné à la session "${result.sessionName}"`;
+          } else if (result.alerte) {
+            // Jamais silencieux : l'inscrit reste sans session, l'administrateur est prévenu.
+            aReprendre.push(`Session : ${result.alerte}`);
           }
         } catch (err: any) {
           aReprendre.push(`Session : l'affectation automatique a échoué (${err?.message ?? err}).`);

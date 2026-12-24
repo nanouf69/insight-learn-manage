@@ -103,6 +103,7 @@ import { generateEmargementPratiquePDF } from '@/lib/pdf/emargement-pratique';
 import { creneauxFeuillePratique } from '@/lib/emargementPratiqueCreneaux';
 import { readEdgeFunctionError } from "@/lib/edgeFunctionError";
 import { envoyerIdentifiantsApprenant } from "@/lib/envoiIdentifiants";
+import { AlertesInscription } from "@/components/shared/AlertesInscription";
 import { calculerAccesCours } from "@/lib/accesCoursFenetre";
 import { construireConvocationHtml } from "@/lib/convocationFormation";
 import { isPresentielType } from "@/lib/agendaSlots";
@@ -5558,6 +5559,9 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
 
           {/* Apprenants Tab */}
           <TabsContent value="apprenants" className="flex-1 min-h-0 flex flex-col mt-4">
+            {!isPratiqueType(session.type_session) && session.type_session !== "examen" && (
+              <AlertesInscription apprenantIds={apprenantsInSession.map((sa: any) => sa.apprenant_id).filter(Boolean)} afficherNom className="shrink-0 mb-3 max-h-56 overflow-auto" />
+            )}
             {/* Barre d'envoi groupé */}
             <div className="shrink-0 flex flex-wrap items-center gap-3 mb-3 p-3 rounded-lg bg-primary/5 border border-primary/20">
               <Checkbox 

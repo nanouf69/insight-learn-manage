@@ -1,5 +1,8 @@
 import { datesVtcAVenir, datesTaxiAVenir, sessionsAVenir, SESSIONS_VTC, SESSIONS_TAXI } from "@/lib/sessionsCatalogue";
 import { datesFCRetenues, inscrireDansSessionFC, messageInscriptionFC } from "@/lib/inscriptionSessionFC";
+import { autoAssignToSession } from "@/hooks/useAutoAssignSession";
+import { dateIso } from "@/lib/rattachementSession";
+import { maintenantParisAnomalies } from "@/lib/anomaliesInscription";
 import { DEFAULT_MODULES_BY_TYPE as CANONICAL_DEFAULT_MODULES_BY_TYPE } from "@/components/cours-en-ligne/modules-config";
 import { useState, useEffect, useRef } from "react";
 import { filterFutureExamDates, filterFutureDateStrings } from "@/lib/filterPastDates";
@@ -633,6 +636,17 @@ export function ApprenantEditForm({ apprenant, open, onOpenChange }: ApprenantEd
         modeFinancement: updateData.mode_financement, montant: updateData.montant_ttc, statut: updateData.statut,
       }));
       if (inscriptionFC) toast[inscriptionFC.type](inscriptionFC.texte, { duration: 12000 });
+      // Formation initiale en présentiel : ajout à la session correspondante (ajout seul, jamais de retrait ni de choix arbitraire).
+      // Formation déjà terminée : aucune inscription n'est ajoutée après coup.
+      const finFiche = dateIso(updateData.date_fin_formation as any);
+      const rattachement = finFiche && finFiche < maintenantParisAnomalies().aujourdhui ? { success: false } as Awaited<ReturnType<typeof autoAssignToSession>> : await autoAssignToSession(
+        apprenant.id, updateData.type_apprenant ?? null, updateData.creneau_horaire ?? null, updateData.date_formation_catalogue ?? null,
+        updateData.montant_ttc ?? null, updateData.formation_choisie ?? null,
+        { debut: updateData.date_debut_formation as any, fin: updateData.date_fin_formation as any, modeFinancement: updateData.mode_financement, statut: updateData.statut },
+      );
+      if (rattachement.alerte) toast.warning(`Session : ${rattachement.alerte}`, { duration: 15000 });
+      else if (rattachement.success && rattachement.autresSessions?.length) toast.warning(`Inscrit dans « ${rattachement.sessionName} ». Il reste aussi inscrit dans : ${rattachement.autresSessions.join(" ; ")} — retirez-le à la main si ce n'est plus voulu.`, { duration: 15000 });
+      queryClient.invalidateQueries({ queryKey: ['anomalies-inscription'] });
       queryClient.invalidateQueries({ queryKey: ['sessions'] });
 
       // Accès : le serveur vérifie à chaque modification (déclencheur
