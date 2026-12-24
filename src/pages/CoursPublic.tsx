@@ -53,6 +53,7 @@ import { resolveFormationId, normalizeFormationKey, normalizeModuleIdForDashboar
 import { progressionModulesEleve } from "@/lib/progressionModulesEleve";
 import { compterQuizModule } from "@/lib/moduleQuizCounter";
 import { exosSoumisDuModule as exosSoumisDuModuleDashboard } from "@/lib/moduleProgressionReadModel";
+import { creerActualisationProgression } from "@/lib/actualisationProgressionEleve";
 import { avecEtatServeur, chargerEtatCompletionServeur, type EtatCompletionServeur } from "@/lib/etatCompletionServeur";
 import { chargerPreuvesQuizModules, chargerQuestionsServeurModules, chargerReponsesQuizOrigine, projeterProgressionConfirmee } from '@/lib/moduleProgressionReadModel';
 import { etatServeurQuizModule, listesQuizModule, moduleConfirmeServeur, type ListesQuiz } from '@/lib/quizStatutListes';
@@ -1403,16 +1404,23 @@ const CoursPublic = ({ embedded, apprenantOverride }: CoursPublicProps) => {
   }, []);
   useEffect(() => { completionsLoadedRef.current = completionsLoaded; }, [completionsLoaded]);
 
+  // Module ouvert : relecture différée à la fermeture (voir actualisationProgressionEleve).
+  const moduleOuvertRef = useRef(false);
+  const actualisationRef = useRef<ReturnType<typeof creerActualisationProgression> | null>(null);
+  useEffect(() => {
+    moduleOuvertRef.current = !!selectedModule;
+    if (!selectedModule) actualisationRef.current?.moduleFerme();
+  }, [selectedModule]);
+
   // Same server evidence as CRM/EDOF; coalesce bursts, never mutate learner proofs.
   useEffect(() => {
     if (!apprenant?.id) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const refresh = () => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        setCompletionsReloadToken(t => t + 1);
-      }, 250);
-    };
+    const actualisation = creerActualisationProgression({
+      moduleOuvert: () => moduleOuvertRef.current,
+      relire: () => setCompletionsReloadToken(t => t + 1),
+    });
+    actualisationRef.current = actualisation;
+    const refresh = actualisation.demander;
     const channel = supabase.channel(`learner-module-proof-${apprenant.id}-${crypto.randomUUID()}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "apprenant_module_completion", filter: `apprenant_id=eq.${apprenant.id}` }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "reponses_apprenants", filter: `apprenant_id=eq.${apprenant.id}` }, refresh)
@@ -1422,7 +1430,8 @@ const CoursPublic = ({ embedded, apprenantOverride }: CoursPublicProps) => {
     const onVisible = () => { if (document.visibilityState === 'visible') refresh(); };
     document.addEventListener('visibilitychange', onVisible);
     return () => {
-      if (timer) clearTimeout(timer);
+      actualisation.annuler();
+      if (actualisationRef.current === actualisation) actualisationRef.current = null;
       window.removeEventListener("focus", refresh);
       window.removeEventListener("online", refresh);
       document.removeEventListener('visibilitychange', onVisible);
@@ -1600,6 +1609,7 @@ const CoursPublic = ({ embedded, apprenantOverride }: CoursPublicProps) => {
   // dossiers liés par l'administration), relue à la connexion, au retour sur l'onglet et après signature.
   const creneauxEleve = useCreneauxEmargement({ userId: user?.id, apprenantId: apprenant?.id, actif: !embedded && !!user && !!apprenant?.id, cleAuth, rafraichir: emargementRefreshTick });
   const [showCreneauxManquants, setShowCreneauxManquants] = useState(false);
+  const [modulesARevoirOuverts, setModulesARevoirOuverts] = useState(false);
 
 
   // Track section navigation (Accueil / Examens / Notes) so the activity report
@@ -1669,6 +1679,7 @@ const CoursPublic = ({ embedded, apprenantOverride }: CoursPublicProps) => {
 
   const handleBackFromModule = useCallback(async () => {
     setSelectedModule(null);
+    actualisationRef.current?.dejaRelue(); // relecture complète juste en dessous
     // Re-fetch completions to pick up any quiz results saved during the module
     if (apprenant?.id) {
       const requestId = ++completionsRequestRef.current;
@@ -2634,6 +2645,12 @@ const CoursPublic = ({ embedded, apprenantOverride }: CoursPublicProps) => {
 
             {/* Modules à revoir */}
             {completionsLoaded && !isElearningType(apprenant?.type_apprenant) && lowModules.length > 0 && (
+              <Button variant="ghost" size="sm" className="mb-4 gap-1.5 text-xs text-muted-foreground" aria-expanded={modulesARevoirOuverts} onClick={() => setModulesARevoirOuverts((v) => !v)}>
+                <Target className="w-3.5 h-3.5" />
+                {modulesARevoirOuverts ? "Masquer les modules à réviser" : "Voir les modules à réviser"}
+              </Button>
+            )}
+            {modulesARevoirOuverts && completionsLoaded && !isElearningType(apprenant?.type_apprenant) && lowModules.length > 0 && (
               <Card className="border-0 shadow-sm mb-8 overflow-hidden">
                 <div className="bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/20 dark:to-orange-950/20 px-6 py-3 border-b">
                   <h3 className="font-bold text-amber-800 dark:text-amber-200 flex items-center gap-2">

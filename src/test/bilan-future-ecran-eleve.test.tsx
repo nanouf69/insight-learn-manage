@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 
 const calls: { name: string; args: any }[] = [];
-const server = { drafts: {} as Record<string, string[]>, submitted: null as null | { correct_count: number; question_count: number } };
+const server = { drafts: {} as Record<string, string[]>, submitted: null as null | { correct_count: number; question_count: number }, muet: 0 };
 const QUESTIONS = [
   { id: 62, enonce: "Ce panneau annonce un passage à niveau :", image: "/images/q62.png", choix: [{ lettre: "A", texte: "Avec barrières" }, { lettre: "B", texte: "Sans barrières" }] },
   { id: 64, enonce: "Question 2", choix: [{ lettre: "A", texte: "Oui" }, { lettre: "B", texte: "Non" }] },
@@ -16,6 +16,7 @@ function rpc(name: string, args: any) {
   if (name === "bilan_future_open") return Promise.resolve({ data: RECEIPT, error: null });
   if (name === "bilan_future_questions") return Promise.resolve({ data: { version_id: "ver-1", questions: QUESTIONS }, error: null });
   if (name === "bilan_future_resume") return Promise.resolve({ data: { version_id: "ver-1", answers: Object.fromEntries(Object.entries(server.drafts).map(([k, v]) => [k, { answer: v, revision: 1 }])), submitted: !!server.submitted }, error: null });
+  if (name === "bilan_future_save_draft" && server.muet > 0) { server.muet--; return new Promise(() => {}); }
   if (name === "bilan_future_save_draft") { server.drafts[String(args.p_question)] = args.p_answer; return Promise.resolve({ data: null, error: null }); }
   if (name === "bilan_future_submit") { server.submitted = { correct_count: 1, question_count: 2 }; return Promise.resolve({ data: server.submitted, error: null }); }
   return Promise.resolve({ data: null, error: { code: "42883" } });
@@ -40,7 +41,7 @@ async function ouvrirMatiere(nom: string) {
   await waitFor(() => expect(screen.getByRole("heading", { name: `📝 ${nom}` })).toBeTruthy());
 }
 
-beforeEach(() => { calls.length = 0; server.drafts = {}; server.submitted = null; localStorage.clear(); });
+beforeEach(() => { calls.length = 0; server.drafts = {}; server.submitted = null; server.muet = 0; localStorage.clear(); });
 
 describe("Nouveau Bilan examen — écran élève", () => {
   it("la route serveur décide ; une erreur de lecture garde l'ancien écran", async () => {
@@ -91,5 +92,40 @@ describe("Nouveau Bilan examen — écran élève", () => {
     await screen.findByText(/Ce panneau annonce/);
     expect(calls.every(c => c.name.startsWith("bilan_future_"))).toBe(true);
     await waitFor(() => expect(lastOpen()).toEqual({ p_module: 11, p_exercise: 601 }));
+  });
+
+  it("stockage du navigateur plein : la case se coche quand même et la réponse part au serveur", async () => {
+    render(<BilanFutureExam moduleId={5} ownerId="u1" />);
+    await ouvrirMatiere("Sécurité routière");
+    await screen.findByText(/Ce panneau annonce/);
+    const plein = vi.spyOn(Object.getPrototypeOf(localStorage), "setItem").mockImplementation(() => { throw new Error("QuotaExceededError"); });
+    try {
+      fireEvent.click(choix(62, "B"));
+      await waitFor(() => expect(choix(62, "B").getAttribute("data-selected")).toBe("1"));
+      await waitFor(() => expect(server.drafts["62"]).toEqual(["B"]));
+    } finally { plein.mockRestore(); }
+  });
+
+  it("serveur muet : les cases restent utilisables et tout repart après le délai", async () => {
+    render(<BilanFutureExam moduleId={5} ownerId="u1" />);
+    await ouvrirMatiere("Sécurité routière");
+    await screen.findByText(/Ce panneau annonce/);
+    vi.useFakeTimers();
+    try {
+      server.muet = 1;
+      fireEvent.click(choix(62, "B"));
+      fireEvent.click(choix(64, "A"));
+      expect(choix(62, "B").getAttribute("data-selected")).toBe("1");
+      expect(choix(64, "A").getAttribute("data-selected")).toBe("1");
+      expect(server.drafts).toEqual({});
+      await vi.advanceTimersByTimeAsync(15_100);
+      expect(server.drafts).toEqual({ "62": ["B"], "64": ["A"] });
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("n'affiche plus le récapitulatif des remises au-dessus des questions", async () => {
+    render(<BilanFutureExam moduleId={5} ownerId="u1" />);
+    await ouvrirMatiere("Sécurité routière");
+    expect(screen.queryByText("Récapitulatif des remises")).toBeNull();
   });
 });
