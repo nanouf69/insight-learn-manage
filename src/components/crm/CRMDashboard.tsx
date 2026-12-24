@@ -219,6 +219,7 @@ export function CRMDashboard({ initialApprenantId, onApprenantOpened, onApprenan
       <ApprenantDetailPage 
         apprenantId={selectedApprenantId} 
         onBack={() => { setSelectedApprenantId(null); onApprenantClosed?.(); }} 
+        onOuvrirDossier={(id) => setSelectedApprenantId(id)}
       />
     );
   }

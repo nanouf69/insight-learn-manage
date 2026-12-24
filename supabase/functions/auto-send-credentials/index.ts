@@ -52,7 +52,7 @@ serve(async (req) => {
       while (true) {
         const { data: page, error: fetchErr } = await supabaseAdmin
           .from("apprenants")
-          .select("id, nom, prenom, email, auth_user_id, formation_choisie, type_apprenant, parcours_version, date_debut_cours_en_ligne, date_fin_cours_en_ligne, date_debut_formation, date_fin_formation")
+          .select("id, nom, prenom, email, auth_user_id, dossier_principal_id, formation_choisie, type_apprenant, parcours_version, date_debut_cours_en_ligne, date_fin_cours_en_ligne, date_debut_formation, date_fin_formation")
           .not("email", "is", null)
           .is("deleted_at", null)
           .order("id", { ascending: true })
@@ -89,7 +89,12 @@ serve(async (req) => {
 
     // On se base STRICTEMENT sur les dates du CRM de l'apprenant :
     // priorité aux dates "cours en ligne" si renseignées, sinon les dates de formation.
+    // Plusieurs formations pour une même personne : un seul compte, actif sur un dossier à la fois.
+    // Un autre dossier de cette personne n'a pas besoin d'un nouveau compte ni d'un nouveau mail d'accès.
+    const racineDossier = (a: any): string => a.dossier_principal_id ?? a.id;
+    const personnesAvecCompte = new Set<string>((apprenants || []).filter((a: any) => a.auth_user_id).map(racineDossier));
     const eligibleApprenants = (apprenants || []).filter((a: any) => {
+      if (!a.auth_user_id && personnesAvecCompte.has(racineDossier(a))) return false;
       const debut =
         normalizeDate(a.date_debut_cours_en_ligne) ??
         normalizeDate(a.date_debut_formation);

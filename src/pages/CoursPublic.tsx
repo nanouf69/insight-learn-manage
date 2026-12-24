@@ -90,7 +90,8 @@ import { lireFenetresEmargement, fenetresDues, delaiProchaineFenetre, horaireFen
 import { choisirFeuilleDue, clesTraitees, cleAuthentification, SuiviOuvertureEmargement } from "@/lib/emargementDu";
 import { useAuth } from "@/contexts/AuthContext";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { setAnswerSaveOwnership } from "@/lib/answerPersistence";
+import { setAnswerSaveOwnership, flushOwnAnswerSavesBeforeLogout } from "@/lib/answerPersistence";
+import { MesFormations } from "@/components/cours-en-ligne/MesFormations";
 import { flushToutesFilesAvantDeconnexion, MESSAGE_DECONNEXION_SUSPENDUE, messageDeconnexionSuspendue } from "@/lib/flushAvantDeconnexion";
 import { isLearnerPreviewReadOnly, setLearnerPreviewReadOnly } from "@/lib/learnerPreviewGuard";
 import { applyPratiqueUnlockElearning, computeServerCompletedModuleIds, computeUnlockState, getLearnerModuleDisplayState, isModuleLocked as computeIsModuleLocked } from "@/lib/moduleUnlockLogic";
@@ -2617,6 +2618,11 @@ const CoursPublic = ({ embedded, apprenantOverride }: CoursPublicProps) => {
 
             {/* Suivi pédagogique : message automatique après 2 échecs sur le même exercice (plateforme seulement) */}
             {isStudentSession && !selectedModule && apprenant?.id && <MessagesSuiviPedagogique apprenantId={apprenant.id} />}
+
+            {/* Plusieurs formations sur le même compte : bascule explicite ; rien pour un élève à une seule formation */}
+            {isStudentSession && !embedded && !selectedModule && apprenant?.id && (
+              <MesFormations apprenantId={apprenant.id} avantBascule={() => flushOwnAnswerSavesBeforeLogout()} />
+            )}
 
             {/* E-learning : « Mon dossier de formation » remplace « Modules à réviser » */}
             {apprenant?.id && isElearningType(apprenant?.type_apprenant) && (

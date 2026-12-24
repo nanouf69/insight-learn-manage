@@ -10,12 +10,18 @@ export function depsFermeture(db: SupabaseClient, adminId: string): FermetureDep
       return data as any;
     },
     async lireCompte(apprenantId) {
-      const { data: a, error } = await db.from("apprenants").select("auth_user_id").eq("id", apprenantId).maybeSingle();
+      const { data: a, error } = await db.from("apprenants").select("auth_user_id, dossier_principal_id").eq("id", apprenantId).maybeSingle();
       if (error || !a) throw error ?? new Error("Dossier introuvable");
       const userId = (a as any).auth_user_id as string | null;
-      if (!userId) return { userId: null, estAdmin: false, nombreDossiers: 1 };
-      const { count, error: e2 } = await db.from("apprenants").select("id", { count: "exact", head: true }).eq("auth_user_id", userId);
+      // Même personne, plusieurs formations (un seul compte) : le compte reste « partagé », jamais fermé d'office.
+      const racine = ((a as any).dossier_principal_id as string | null) ?? apprenantId;
+      const { count: groupe, error: e3 } = await db.from("apprenants").select("id", { count: "exact", head: true })
+        .or(`id.eq.${racine},dossier_principal_id.eq.${racine}`).is("deleted_at", null);
+      if (e3) throw e3;
+      if (!userId) return { userId: null, estAdmin: false, nombreDossiers: Math.max(1, groupe ?? 1) };
+      const { count: lies, error: e2 } = await db.from("apprenants").select("id", { count: "exact", head: true }).eq("auth_user_id", userId);
       if (e2) throw e2;
+      const count = Math.max(lies ?? 0, groupe ?? 0);
       const { data: adm } = await db.rpc("has_role", { _user_id: userId, _role: "admin" });
       return { userId, estAdmin: adm === true, nombreDossiers: count ?? 0 };
     },

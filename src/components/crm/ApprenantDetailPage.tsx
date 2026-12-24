@@ -26,6 +26,8 @@ import { fr } from "date-fns/locale";
 import { parseDateRange } from "@/lib/parseDateRange";
 import { formatDateFROrRaw } from "@/lib/safeDateParse";
 import { toast } from "sonner";
+import { AjouterFormationDialog } from "./AjouterFormationDialog";
+import { DossiersPersonne } from "./DossiersPersonne";
 import { DocumentsFormation } from "./apprenant-sections/DocumentsFormation";
 import { DocumentsDossier } from "./apprenant-sections/DocumentsDossier";
 import { DocumentsInscription } from "./apprenant-sections/DocumentsInscription";
@@ -204,6 +206,8 @@ function CoursAttribution({ apprenant, apprenantId, effectiveModules, activeForm
 interface ApprenantDetailPageProps {
   apprenantId: string;
   onBack: () => void;
+  /** Ouvre un autre dossier de formation de la même personne. */
+  onOuvrirDossier?: (apprenantId: string) => void;
 }
 
 const typeLabels: Record<string, string> = {
@@ -313,7 +317,8 @@ const FORMATION_TO_TYPE: Record<string, string> = {
   "ta-e-presentiel": "ta-e-presentiel",
 };
 
-export default function ApprenantDetailPage({ apprenantId, onBack }: ApprenantDetailPageProps) {
+export default function ApprenantDetailPage({ apprenantId, onBack, onOuvrirDossier }: ApprenantDetailPageProps) {
+  const [showAddFormation, setShowAddFormation] = useState(false);
   const queryClient = useQueryClient();
   const [compteRefresh, setCompteRefresh] = useState(0);
   const refreshCompte = () => {
@@ -700,6 +705,10 @@ export default function ApprenantDetailPage({ apprenantId, onBack }: ApprenantDe
             <Pencil className="w-4 h-4 mr-2" />
             Modifier
           </Button>
+          <Button variant="outline" size="sm" onClick={() => setShowAddFormation(true)}>
+            <Plus className="w-4 h-4 mr-2" />
+            Ajouter une formation
+          </Button>
           <Button
             variant={(apprenant as any).abandonnee ? "default" : "outline"}
             size="sm"
@@ -736,6 +745,13 @@ export default function ApprenantDetailPage({ apprenantId, onBack }: ApprenantDe
           </Button>
         </div>
       </div>
+
+      <DossiersPersonne apprenantId={apprenantId} principalId={(apprenant as any).dossier_principal_id ?? null} onOuvrirDossier={onOuvrirDossier} />
+      <AjouterFormationDialog
+        open={showAddFormation}
+        onOpenChange={setShowAddFormation}
+        apprenant={{ id: apprenantId, prenom: apprenant.prenom, nom: apprenant.nom }}
+      />
 
       {(apprenant as any).abandonnee === true && (
         <div className="rounded-lg border-2 border-destructive bg-destructive/10 px-4 py-3 flex flex-wrap items-center gap-3">

@@ -1078,6 +1078,7 @@ export type Database = {
           date_paiement: string | null
           deleted_at: string | null
           documents_complets: boolean | null
+          dossier_principal_id: string | null
           email: string | null
           emails_bloques: boolean
           facture_contact_email: string | null
@@ -1152,6 +1153,7 @@ export type Database = {
           date_paiement?: string | null
           deleted_at?: string | null
           documents_complets?: boolean | null
+          dossier_principal_id?: string | null
           email?: string | null
           emails_bloques?: boolean
           facture_contact_email?: string | null
@@ -1225,6 +1227,7 @@ export type Database = {
           date_paiement?: string | null
           deleted_at?: string | null
           documents_complets?: boolean | null
+          dossier_principal_id?: string | null
           email?: string | null
           emails_bloques?: boolean
           facture_contact_email?: string | null
@@ -1274,7 +1277,15 @@ export type Database = {
           updated_at?: string
           ville?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "apprenants_dossier_principal_id_fkey"
+            columns: ["dossier_principal_id"]
+            isOneToOne: false
+            referencedRelation: "apprenants"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       audit_journal: {
         Row: {
@@ -7341,6 +7352,68 @@ export type Database = {
         }
         Relationships: []
       }
+      inscriptions_formations: {
+        Row: {
+          active: boolean
+          apprenant_id: string
+          cle_doublon: string
+          created_at: string
+          cree_par: string | null
+          donnees: NonNullable<Json>
+          dossier_principal_id: string
+          id: string
+          operation_id: string
+          session_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          apprenant_id: string
+          cle_doublon: string
+          created_at?: string
+          cree_par?: string | null
+          donnees?: NonNullable<Json>
+          dossier_principal_id: string
+          id?: string
+          operation_id: string
+          session_id?: string | null
+        }
+        Update: {
+          active?: boolean
+          apprenant_id?: string
+          cle_doublon?: string
+          created_at?: string
+          cree_par?: string | null
+          donnees?: NonNullable<Json>
+          dossier_principal_id?: string
+          id?: string
+          operation_id?: string
+          session_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inscriptions_formations_apprenant_id_fkey"
+            columns: ["apprenant_id"]
+            isOneToOne: true
+            referencedRelation: "apprenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inscriptions_formations_dossier_principal_id_fkey"
+            columns: ["dossier_principal_id"]
+            isOneToOne: false
+            referencedRelation: "apprenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inscriptions_formations_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       intervenant_contresignatures_centre: {
         Row: {
           admin_user_id: string
@@ -13007,6 +13080,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      admin_activer_dossier_compte: {
+        Args: { p_apprenant_id: string }
+        Returns: Json
+      }
       admin_authorize_exam_subject_reset: {
         Args: {
           p_apprenant_id: string
@@ -13083,6 +13160,10 @@ export type Database = {
           semaine_debut: string
         }[]
       }
+      ajouter_inscription_formation: {
+        Args: { p_donnees: Json; p_operation_id: string; p_source: string }
+        Returns: Json
+      }
       alerter_qrc_ia_attente_24h: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -13146,6 +13227,10 @@ export type Database = {
           total: number
           validated: boolean
         }[]
+      }
+      basculer_dossier_formation: {
+        Args: { p_apprenant_id: string }
+        Returns: Json
       }
       bienvenue_regles_publier: {
         Args: { _regles: Json; _version_attendue: number }
@@ -14056,6 +14141,15 @@ export type Database = {
         }
         Returns: Json
       }
+      deplacer_compte_vers_dossier: {
+        Args: {
+          p_auteur: string
+          p_cible: string
+          p_origine: string
+          p_uid: string
+        }
+        Returns: Json
+      }
       dmetaphone: { Args: { "": string }; Returns: string }
       dmetaphone_alt: { Args: { "": string }; Returns: string }
       document_admin_valide: {
@@ -14070,6 +14164,7 @@ export type Database = {
         Args: { d: Json; p_doc: string; p_type: string }
         Returns: boolean
       }
+      dossier_racine: { Args: { _apprenant_id: string }; Returns: string }
       eb_notes_actualiser: {
         Args: {
           p_attempt_id: string
@@ -14562,6 +14657,21 @@ export type Database = {
           _user_id?: string
         }
         Returns: string
+      }
+      mes_formations: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          acces_debut: string
+          acces_fin: string
+          actif: boolean
+          apprenant_id: string
+          date_debut: string
+          date_fin: string
+          formation_choisie: string
+          ouvrable: boolean
+          sessions: string
+          type_apprenant: string
+        }[]
       }
       module_quiz_requis_actifs: {
         Args: { _module_id: number }
@@ -15694,6 +15804,7 @@ export type Database = {
           date_paiement: string | null
           deleted_at: string | null
           documents_complets: boolean | null
+          dossier_principal_id: string | null
           email: string | null
           emails_bloques: boolean
           facture_contact_email: string | null
