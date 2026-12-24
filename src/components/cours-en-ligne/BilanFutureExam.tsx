@@ -19,7 +19,7 @@ import {
   QuizResultPanels, WrongAnswersReviewDialog, RevisionModeBanner, ChoixApresQuiz, ProgressionStep, ProgressionBar, AnswersCompletionStrip,
   QuizPageNavigation, QUESTION_IMAGE_SIZES,
 } from "./learnerQuizUi";
-import { enqueueDraft, flushQueue, readQueue } from "@/lib/bilanFutureTransport";
+import { enqueueDraft, flushQueue, readQueue, jetonBrouillon, stockageBilanFuture } from "@/lib/bilanFutureTransport";
 import type { FutureReceipt } from "@/lib/bilanFutureVersion";
 import { lireCorrection, questionsFausses, reponseExacte, type Correction } from "@/lib/bilanFutureCorrection";
 import { baremeReference, examenReferenceBilan, moyenneBilan, noterMatiere, type BaremeMatiere, type NoteMatiere } from "@/lib/bilanFutureBareme";
@@ -32,7 +32,7 @@ import { BilanCorrigeActuel } from "./BilanCorrigeActuel";
 import { useBilanRevision } from '@/hooks/useBilanRevision';
 import { QuestionsFaussesEffectuees } from './QuestionsFaussesEffectuees';
 
-import { BilanMatiereSteps, BilanMatiereCard, BilanQuestionCard, BilanRemiseSummary, BilanRemisesRecap, NOMS_MATIERES_BILAN } from "./BilanFuturePresentation";
+import { BilanMatiereSteps, BilanMatiereCard, BilanQuestionCard, BilanRemiseSummary, NOMS_MATIERES_BILAN } from "./BilanFuturePresentation";
 export const FUTURE_SUBJECT_NAMES = NOMS_MATIERES_BILAN;
 
 type Q = { id: number; enonce: string; image?: string; imageSize?: string; support?: { numero: number; paragraphes: string[] }; choix: { lettre: string; texte: string }[] };
@@ -40,6 +40,14 @@ type Passage = { receipt: FutureReceipt; questions: Q[]; answers: Record<string,
 type Revision = { ids: number[]; answers: Record<string, string[]>; validee: boolean };
 
 const rpc = (name: string, args: Record<string, unknown>) => (supabase as any).rpc(name, args);
+
+/** Délai au-delà duquel un envoi sans réponse est repris plus tard (même jeton : sans effet en double côté serveur). */
+export const DELAI_ENVOI_BROUILLON_MS = 20_000;
+const avecDelai = <T,>(p: PromiseLike<T>, ms: number): Promise<T | { error: { message: string } }> =>
+  new Promise(resolve => {
+    const t = setTimeout(() => resolve({ error: { message: "délai dépassé" } }), ms);
+    Promise.resolve(p).then(v => { clearTimeout(t); resolve(v); }, () => { clearTimeout(t); resolve({ error: { message: "réseau" } }); });
+  });
 
 export type LectureResultatRemise =
   | { etat: "non_remise" }
@@ -150,6 +158,12 @@ export function BilanFutureExam({ moduleId, ownerId, apprenantId, titre, descrip
   const [showCalculator, setShowCalculator] = useState(false);
   const [mobileProgressOpen, setMobileProgressOpen] = useState(false);
   const flushing = useRef(false);
+  // Matière dont des réponses ont été cochées pendant un envoi : relancée dès la fin de cet envoi.
+  const aRelancer = useRef<FutureReceipt | null>(null);
+  const passageRef = useRef<Passage | null>(null);
+  passageRef.current = passage;
+  const [retard, setRetard] = useState(false);
+  const [stockageIndisponible, setStockageIndisponible] = useState(false);
   const ouvertureAuto = useRef(false);
   // Only the latest opened matière may update the screen (fast page changes never mix two passages).
   const ouvertureCourante = useRef(0);
@@ -178,18 +192,38 @@ export function BilanFutureExam({ moduleId, ownerId, apprenantId, titre, descrip
   }, []);
 
   const flush = useCallback(async (receipt: FutureReceipt) => {
-    if (flushing.current) return; flushing.current = true;
+    if (flushing.current) { aRelancer.current = receipt; return; }
+    flushing.current = true;
     try {
-      const res = await flushQueue(localStorage, receipt, (a) => rpc("bilan_future_save_draft", a));
-      setEnAttente(res.pending);
-      if (res.rejected.length) setErreur("Une réponse a été refusée par le serveur (onglet ancien ou passage remis). Rechargez la page.");
-    } finally { flushing.current = false; }
+      let r: FutureReceipt | null = receipt;
+      while (r) {
+        aRelancer.current = null;
+        const res = await flushQueue(stockageBilanFuture, r, (a) => avecDelai(rpc("bilan_future_save_draft", a), DELAI_ENVOI_BROUILLON_MS) as any);
+        if (passageRef.current?.receipt.passageId === r.passageId) {
+          setEnAttente(res.pending);
+          // Il reste des réponses alors que rien de nouveau n'a été coché : l'envoi est en retard.
+          setRetard(res.pending > 0 && !aRelancer.current);
+          if (res.rejected.length) setErreur("Une réponse a été refusée par le serveur (onglet ancien ou passage remis). Rechargez la page.");
+        }
+        r = aRelancer.current;
+      }
+    } catch (e) {
+      console.error("[BilanFuture] envoi des réponses", e);
+      setRetard(true);
+    } finally { flushing.current = false; setStockageIndisponible(stockageBilanFuture.degrade()); }
   }, []);
+  // Reprise automatique des envois en retard : retour du réseau, retour sur l'onglet, puis toutes les 10 s.
+  useEffect(() => {
+    const relancer = () => { const p = passageRef.current; if (p && !p.submitted && document.visibilityState !== "hidden") void flush(p.receipt); };
+    window.addEventListener("online", relancer); document.addEventListener("visibilitychange", relancer);
+    const t = retard ? setInterval(relancer, 10_000) : undefined;
+    return () => { window.removeEventListener("online", relancer); document.removeEventListener("visibilitychange", relancer); if (t) clearInterval(t); };
+  }, [flush, retard]);
 
   const ouvrir = useCallback(async (exo: number) => {
     const tok = ++ouvertureCourante.current;
     const actuel = () => tok === ouvertureCourante.current;
-    setErreur(null); setErreurRelire(null); setPassage(null); setCorrection(null); setRevisionMode(false); setRelecture(false); setNonRepondues(new Set()); setOuvert(exo);
+    setErreur(null); setErreurRelire(null); setEnAttente(0); setRetard(false); passageRef.current = null; setPassage(null); setCorrection(null); setRevisionMode(false); setRelecture(false); setNonRepondues(new Set()); setOuvert(exo);
     window.scrollTo?.({ top: 0, behavior: "smooth" });
     const o = await rpc("bilan_future_open", { p_module: moduleId, p_exercise: exo });
     if (!actuel()) return;
@@ -203,7 +237,7 @@ export function BilanFutureExam({ moduleId, ownerId, apprenantId, titre, descrip
     const answers: Record<string, string[]> = {}, revisions: Record<string, number> = {};
     for (const [k, v] of Object.entries<any>(rs.data.answers ?? {})) { answers[k] = v.answer; revisions[k] = v.revision; }
     // Unsent local drafts of this exact receipt/version win over the server copy (newer revision).
-    for (const d of readQueue(localStorage, receipt)) {
+    for (const d of readQueue(stockageBilanFuture, receipt)) {
       if ((revisions[d.questionId] ?? 0) < d.revision) { answers[d.questionId] = d.answer; revisions[d.questionId] = d.revision; }
     }
     const lecture = await lireResultatRemise(rs.data.submitted === true, () => (supabase as any).from("bilan_future_submissions").select("correct_count, question_count").eq("receipt_id", receipt.passageId).maybeSingle());
@@ -227,18 +261,30 @@ export function BilanFutureExam({ moduleId, ownerId, apprenantId, titre, descrip
   }, [statutsLus, statuts, base, ouvrir]);
 
   const cocher = (q: Q, lettre: string) => {
-    if (!passage || passage.submitted) return;
+    // Dernier état connu, même si deux appuis se suivent avant le rafraîchissement de l'écran.
+    const p = passageRef.current;
+    if (!p || p.submitted) return;
     const k = String(q.id);
-    const cur = passage.answers[k] ?? [];
+    const cur = p.answers[k] ?? [];
     const answer = (cur.includes(lettre) ? cur.filter(x => x !== lettre) : [...new Set([...cur, lettre])]).sort();
-    const rev = (passage.revisions[k] ?? 0) + 1;
-    enqueueDraft(localStorage, passage.receipt, { questionId: q.id, revision: rev, answer, token: crypto.randomUUID() });
-    setPassage({ ...passage, answers: { ...passage.answers, [k]: answer }, revisions: { ...passage.revisions, [k]: rev } });
+    const rev = (p.revisions[k] ?? 0) + 1;
+    // La case se coche d'abord : un stockage plein ou un réseau coupé ne bloque jamais l'écran.
+    const suivant = { ...p, answers: { ...p.answers, [k]: answer }, revisions: { ...p.revisions, [k]: rev } };
+    passageRef.current = suivant;
+    setPassage(suivant);
     setNonRepondues(prev => { if (!prev.has(q.id)) return prev; const n = new Set(prev); n.delete(q.id); return n; });
-    void flush(passage.receipt);
+    try {
+      enqueueDraft(stockageBilanFuture, p.receipt, { questionId: q.id, revision: rev, answer, token: jetonBrouillon() });
+    } catch (e) {
+      console.error("[BilanFuture] mise en file", e);
+      setRetard(true);
+    }
+    setStockageIndisponible(stockageBilanFuture.degrade());
+    void flush(p.receipt);
   };
 
   const remettre = async () => {
+    const passage = passageRef.current;
     if (!passage) return;
     const manquantes = passage.questions.filter(q => !(passage.answers[q.id]?.length));
     if (manquantes.length) {
@@ -384,7 +430,6 @@ export function BilanFutureExam({ moduleId, ownerId, apprenantId, titre, descrip
           })()}
 
           {/* Mobile/tablet collapsible progression */}
-          {moduleId===5 && <BilanRemisesRecap matieres={FUTURE_SUBJECT_NAMES.map((_,i)=>statutsLus ? statuts[base+i] ?? {submitted:false} : undefined)} />}
           <div className="md:hidden">
             <button
               onClick={() => setMobileProgressOpen(!mobileProgressOpen)}
@@ -429,6 +474,14 @@ export function BilanFutureExam({ moduleId, ownerId, apprenantId, titre, descrip
               <MatiereCard moduleId={moduleId} nom={nom} onCalculator={() => setShowCalculator(v => !v)}>
                   {erreur && <div role="alert" className="w-full rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-center">{erreur}{erreurRelire != null && <div className="mt-2"><Button variant="outline" onClick={() => void ouvrir(erreurRelire)}>Relire</Button></div>}</div>}
                   {!passage && !erreur && <p className="text-muted-foreground">Chargement de votre passage…</p>}
+                  {passage && soumis && !enRevision && <p role="status" data-testid="bilan-lecture-seule" className="rounded-lg border bg-muted/40 p-3 text-sm text-center">Matière déjà remise : vos réponses sont en lecture seule et ne peuvent plus être modifiées.</p>}
+                  {passage && !soumis && (retard || stockageIndisponible) && (
+                    <div role="status" data-testid="bilan-enregistrement-retard" className="rounded-lg border border-amber-400 bg-amber-50 p-3 text-sm text-center text-amber-900">
+                      {retard
+                        ? `Vos réponses sont bien cochées${enAttente > 0 ? `, mais ${enAttente} réponse(s) attendent encore l'enregistrement` : ", mais l'enregistrement est en retard"}. Gardez cette page ouverte : l'envoi reprend automatiquement.`
+                        : "Le stockage de cet appareil est plein ou bloqué : vos réponses sont envoyées directement. Gardez cette page ouverte jusqu'à la fin de la matière."}
+                    </div>
+                  )}
                   <QuestionsFaussesEffectuees confirme={reprise.revision?.submitted === true} />
                   {enRevision && (
                     <div data-testid="bilan-future-revision" className="space-y-2">

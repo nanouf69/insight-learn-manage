@@ -902,6 +902,8 @@ const CoursPublic = ({ embedded, apprenantOverride }: CoursPublicProps) => {
   const [apprenantFetchError, setApprenantFetchError] = useState<string | null>(null);
   const [fetchNonce, setFetchNonce] = useState(0);
   const [selectedModule, setSelectedModule] = useState<{ id: number; nom: string } | null>(null);
+  // Liste « Modules à réviser » fermée par défaut : ouverte seulement si l'élève le demande.
+  const [voirModulesAReviser, setVoirModulesAReviser] = useState(false);
   const [selectedExerciseTarget, setSelectedExerciseTarget] = useState<string | null>(null);
   const [deepLinkChecked, setDeepLinkChecked] = useState(false);
   const [selectedFormation, setSelectedFormation] = useState<FormationId | null>(null);
@@ -2634,6 +2636,14 @@ const CoursPublic = ({ embedded, apprenantOverride }: CoursPublicProps) => {
 
             {/* Modules à revoir */}
             {completionsLoaded && !isElearningType(apprenant?.type_apprenant) && lowModules.length > 0 && (
+              <div className="mb-4">
+                <Button variant="ghost" size="sm" className="gap-1.5 text-xs text-muted-foreground" aria-expanded={voirModulesAReviser} onClick={() => setVoirModulesAReviser(v => !v)}>
+                  <Target className="w-3.5 h-3.5" />
+                  {voirModulesAReviser ? "Masquer les modules à réviser" : "Voir les modules à réviser"}
+                </Button>
+              </div>
+            )}
+            {voirModulesAReviser && completionsLoaded && !isElearningType(apprenant?.type_apprenant) && lowModules.length > 0 && (
               <Card className="border-0 shadow-sm mb-8 overflow-hidden">
                 <div className="bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/20 dark:to-orange-950/20 px-6 py-3 border-b">
                   <h3 className="font-bold text-amber-800 dark:text-amber-200 flex items-center gap-2">

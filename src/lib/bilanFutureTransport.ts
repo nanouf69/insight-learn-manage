@@ -1,6 +1,6 @@
 /**
  * Receipt-scoped transport for isolated future Bilan passages (modules 5/11).
- * Not imported by any learner screen yet. Never reads or writes legacy `module_X_exo_Y` keys,
+ * Never reads or writes legacy `module_X_exo_Y` keys,
  * so an old tab's queue can never be replayed against the new bank, and vice versa.
  */
 import type { FutureReceipt } from "./bilanFutureVersion";
@@ -35,9 +35,47 @@ export function readQueue(kv: KV, r: FutureReceipt): FutureDraft[] {
 
 export function enqueueDraft(kv: KV, r: FutureReceipt, d: Omit<FutureDraft, "receiptId" | "versionId" | "ownerId">) {
   const key = futureQueueKey(r); assertFutureKey(key);
-  const q = readQueue(kv, r).filter(x => !(x.questionId === d.questionId && x.revision <= d.revision));
+  // Le serveur n'accepte une révision que si elle suit exactement la précédente : une révision
+  // plus ancienne pas encore confirmée reste donc en file et part avant la nouvelle. Seule une
+  // entrée de même numéro est remplacée.
+  const q = readQueue(kv, r).filter(x => !(x.questionId === d.questionId && x.revision === d.revision));
   q.push({ ...d, receiptId: r.passageId, versionId: r.versionId, ownerId: r.ownerId });
   kv.setItem(key, JSON.stringify(q));
+}
+
+/**
+ * Stockage qui ne lève jamais : quand l'appareil refuse une écriture (stockage plein, navigation
+ * privée, stockage bloqué), la file reste en mémoire pour la page ouverte et part quand même au serveur.
+ */
+export function stockageResistant(base: () => KV | null): KV & { degrade(): boolean } {
+  const mem = new Map<string, string | null>();
+  return {
+    degrade: () => [...mem.values()].some(v => v !== null),
+    getItem(k) {
+      if (mem.has(k)) return mem.get(k) ?? null;
+      try { return base()?.getItem(k) ?? null; } catch { return null; }
+    },
+    setItem(k, v) {
+      try { const b = base(); if (!b) throw new Error("stockage absent"); b.setItem(k, v); mem.delete(k); }
+      catch { mem.set(k, v); }
+    },
+    removeItem(k) {
+      try { const b = base(); if (!b) throw new Error("stockage absent"); b.removeItem(k); mem.delete(k); }
+      catch { mem.set(k, null); }
+    },
+  };
+}
+export const stockageBilanFuture = stockageResistant(() => (typeof localStorage === "undefined" ? null : localStorage));
+
+/** Identifiant d'opération, y compris sur les navigateurs sans crypto.randomUUID. */
+export function jetonBrouillon(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const b = new Uint8Array(16);
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") crypto.getRandomValues(b);
+  else for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
+  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map(x => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
 export const FUTURE_REJECT_PREFIX = "bilan-future-rejets:v1:";
