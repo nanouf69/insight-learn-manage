@@ -59,8 +59,8 @@ async def main():
         print('PASS 1  FC VTC 81 : « 60 € TTC » saisi puis Enregistrer sans quitter le champ → cours, banque et écran à 60 € TTC ; autres réponses et bonne réponse inchangées')
 
         # 2. Actualisation de la page, réouverture de l'éditeur, autres écrans (Bilan 4, cours 2).
-        await page.reload(wait_until='domcontentloaded')
-        await expect(page.get_by_role('tab', name='Édition')).to_be_visible(timeout=30000)
+        await page.close()
+        page = await ouvrir(ctx, 81)  # nouvelle ouverture complète de la page, même base fictive
         await deplier(page, 'Bilan Réglementation Spécifique VTC')
         ligne = page.locator('#question-anchor-106-72052')
         await expect(ligne).to_contain_text('B. 60 € TTC', timeout=15000)
