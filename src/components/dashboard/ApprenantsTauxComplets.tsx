@@ -48,6 +48,8 @@ const formatTaux = (value: number | null) => value === null
 
 export function ApprenantsTauxComplets({ onNavigateToApprenant }: { onNavigateToApprenant: (id: string) => void }) {
   const { user } = useAuth();
+  // Recalcul de tous les dossiers un par un : lancé seulement sur demande, jamais à l'ouverture du tableau de bord.
+  const [demande, setDemande] = useState(false);
   const [partiels, setPartiels] = useState<ApprenantTauxComplet[]>([]);
   const storageKey = `dashboard-taux-complets-retires:${user?.id ?? "sans-compte"}`;
   const [retraits, setRetraits] = useState<{ key: string; ids: string[] }>(() => ({ key: storageKey, ids: lireRetires(storageKey) }));
@@ -71,7 +73,7 @@ export function ApprenantsTauxComplets({ onNavigateToApprenant }: { onNavigateTo
 
   const query = useQuery({
     queryKey: ["apprenants-taux-complets", DEPUIS_SEPTEMBRE],
-    enabled: !!user,
+    enabled: !!user && demande,
     staleTime: 5 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
     refetchOnWindowFocus: false,
@@ -110,17 +112,18 @@ export function ApprenantsTauxComplets({ onNavigateToApprenant }: { onNavigateTo
   return <Card>
     <CardHeader className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <CardTitle className="flex items-center gap-2 text-base"><CheckCircle2 className="h-5 w-5 text-success" />Formations à 100 %{!query.isFetching && !query.isError && !!edof.data && ` (${lignes.length})`}</CardTitle>
+        <CardTitle className="flex items-center gap-2 text-base"><CheckCircle2 className="h-5 w-5 text-success" />Formations à 100 %{!!query.data && !query.isFetching && !query.isError && !!edof.data && ` (${lignes.length})`}</CardTitle>
         <div className="flex items-center gap-1">
           {idsRetires.length > 0 && <Button variant="ghost" size="sm" onClick={() => enregistrerRetraits([])}><RotateCcw className="mr-1 h-4 w-4" />Réafficher ({idsRetires.length})</Button>}
-          <Button variant="ghost" size="icon" title="Actualiser les taux" aria-label="Actualiser les taux" disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw className={`h-4 w-4 ${query.isFetching ? "animate-spin" : ""}`} /></Button>
+          <Button variant="ghost" size="icon" title="Actualiser les taux" aria-label="Actualiser les taux" disabled={query.isFetching} onClick={() => { if (demande) void query.refetch(); else setDemande(true); }}><RefreshCw className={`h-4 w-4 ${query.isFetching ? "animate-spin" : ""}`} /></Button>
         </div>
       </div>
       <p className="text-xs text-muted-foreground">Dossiers créés depuis le 1 septembre 2026 · au moins 100 % de jalons ou 100 % au taux total · dossiers déjà validés sur EDOF non affichés.</p>
     </CardHeader>
     <CardContent className="space-y-3">
       {erreurRetrait && <p role="alert" className="text-sm text-destructive">Retrait non enregistré. La personne reste dans la liste.</p>}
-      {query.isError ? <p role="alert" className="text-sm text-destructive">Lecture impossible. Aucune liste à 100 % n’est affirmée.</p>
+      {!demande && !query.data ? <Button variant="outline" size="sm" onClick={() => setDemande(true)}>Calculer la liste</Button>
+        : query.isError ? <p role="alert" className="text-sm text-destructive">Lecture impossible. Aucune liste à 100 % n’est affirmée.</p>
         : edof.isError ? <p role="alert" className="text-sm text-destructive">Lecture des validations EDOF impossible. La liste n’est pas affichée pour ne pas montrer un dossier déjà validé.</p>
         : <>
           {query.isFetching && <p role="status" className="text-sm text-muted-foreground">Analyse des dossiers depuis septembre… Les apprenants à 100 % s’affichent dès leur vérification.</p>}

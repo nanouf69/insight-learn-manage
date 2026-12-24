@@ -53,6 +53,7 @@ import { resolveFormationId, normalizeFormationKey, normalizeModuleIdForDashboar
 import { progressionModulesEleve } from "@/lib/progressionModulesEleve";
 import { compterQuizModule } from "@/lib/moduleQuizCounter";
 import { exosSoumisDuModule as exosSoumisDuModuleDashboard } from "@/lib/moduleProgressionReadModel";
+import { creerActualisationProgression } from "@/lib/actualisationProgressionEleve";
 import { avecEtatServeur, chargerEtatCompletionServeur, type EtatCompletionServeur } from "@/lib/etatCompletionServeur";
 import { chargerPreuvesQuizModules, chargerQuestionsServeurModules, chargerReponsesQuizOrigine, projeterProgressionConfirmee } from '@/lib/moduleProgressionReadModel';
 import { etatServeurQuizModule, listesQuizModule, moduleConfirmeServeur, type ListesQuiz } from '@/lib/quizStatutListes';
@@ -1405,16 +1406,23 @@ const CoursPublic = ({ embedded, apprenantOverride }: CoursPublicProps) => {
   }, []);
   useEffect(() => { completionsLoadedRef.current = completionsLoaded; }, [completionsLoaded]);
 
+  // Module ouvert : relecture différée à la fermeture (voir actualisationProgressionEleve).
+  const moduleOuvertRef = useRef(false);
+  const actualisationRef = useRef<ReturnType<typeof creerActualisationProgression> | null>(null);
+  useEffect(() => {
+    moduleOuvertRef.current = !!selectedModule;
+    if (!selectedModule) actualisationRef.current?.moduleFerme();
+  }, [selectedModule]);
+
   // Same server evidence as CRM/EDOF; coalesce bursts, never mutate learner proofs.
   useEffect(() => {
     if (!apprenant?.id) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const refresh = () => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        setCompletionsReloadToken(t => t + 1);
-      }, 250);
-    };
+    const actualisation = creerActualisationProgression({
+      moduleOuvert: () => moduleOuvertRef.current,
+      relire: () => setCompletionsReloadToken(t => t + 1),
+    });
+    actualisationRef.current = actualisation;
+    const refresh = actualisation.demander;
     const channel = supabase.channel(`learner-module-proof-${apprenant.id}-${crypto.randomUUID()}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "apprenant_module_completion", filter: `apprenant_id=eq.${apprenant.id}` }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "reponses_apprenants", filter: `apprenant_id=eq.${apprenant.id}` }, refresh)
@@ -1424,7 +1432,8 @@ const CoursPublic = ({ embedded, apprenantOverride }: CoursPublicProps) => {
     const onVisible = () => { if (document.visibilityState === 'visible') refresh(); };
     document.addEventListener('visibilitychange', onVisible);
     return () => {
-      if (timer) clearTimeout(timer);
+      actualisation.annuler();
+      if (actualisationRef.current === actualisation) actualisationRef.current = null;
       window.removeEventListener("focus", refresh);
       window.removeEventListener("online", refresh);
       document.removeEventListener('visibilitychange', onVisible);
@@ -1671,6 +1680,7 @@ const CoursPublic = ({ embedded, apprenantOverride }: CoursPublicProps) => {
 
   const handleBackFromModule = useCallback(async () => {
     setSelectedModule(null);
+    actualisationRef.current?.dejaRelue(); // relecture complète juste en dessous
     // Re-fetch completions to pick up any quiz results saved during the module
     if (apprenant?.id) {
       const requestId = ++completionsRequestRef.current;
