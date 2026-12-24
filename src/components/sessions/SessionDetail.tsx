@@ -1,5 +1,7 @@
 import { estApprenantHandicap } from "@/lib/apprenantsHandicap";
 import { dateHeureEnvoi, derniersEnvoisFactures } from "@/lib/factureEnvois";
+import { dernierEnvoiSession } from "@/lib/sessionMailEnvois";
+import { DateEnvoiMail } from "./DateEnvoiMail";
 import { dedoublonnerVirements, exclureVirementsLiesAilleurs, resumePaiement, virementsCorrespondants } from "@/lib/resumePaiement";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
@@ -1442,14 +1444,21 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
         .filter(Boolean);
       if (apprenantIds.length === 0) return [];
 
-      const { data, error } = await supabase
-        .from('emails')
-        .select('apprenant_id, subject, sent_at')
-        .in('apprenant_id', apprenantIds)
-        .eq('type', 'sent');
-
-      if (error) throw error;
-      return data || [];
+      const mails = [];
+      for (let offset = 0; ; ) {
+        const { data, error } = await supabase
+          .from('emails')
+          .select('id, apprenant_id, subject, sent_at')
+          .in('apprenant_id', apprenantIds)
+          .eq('type', 'sent')
+          .order('id')
+          .range(offset, offset + 499);
+        if (error) throw error;
+        if (!data?.length) break;
+        mails.push(...data);
+        offset += data.length;
+      }
+      return mails;
     },
     enabled: !!session?.id && open && apprenantsInSession.length > 0,
   });
@@ -1469,6 +1478,9 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
 
   const normalizeSubj = (s?: string | null) =>
     (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+  const dateMail = (id: string, correspond: (subject: string) => boolean) =>
+    dernierEnvoiSession(sentSessionEmails, id, subject => correspond(normalizeSubj(subject)));
 
   const bienvenueApprenantIds = useMemo(
     () =>
@@ -2817,6 +2829,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
       if (bloquesEnvoi.length) toast({ title: "Attestations non envoyées", description: bloquesEnvoi.join("\n"), variant: "destructive" });
     } finally {
       setBulkSendingAttestations(false);
+      await queryClient.invalidateQueries({ queryKey: ['convocations-sent', session?.id] });
     }
   };
 
@@ -4377,6 +4390,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
                           >
                             <Mail className="w-3 h-3" />
                             {hasRelanceBienvenueEmail(apprenant.id) ? "Relance envoyée" : "Relance"}
+                            <DateEnvoiMail date={dateMail(apprenant.id, s => s.includes("dossier d'inscription n'est pas complet"))} />
                           </Button>
                           <Button
                             type="button"
@@ -4953,6 +4967,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
                             >
                               <Send className="w-4 h-4" />
                               <span className="text-xs">📩 Confirmation formation continue</span>
+                              <DateEnvoiMail date={dateMail(apprenant.id, s => s.includes('confirmation') && s.includes('formation continue'))} />
                             </Button>
                           )}
 
@@ -4966,6 +4981,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
                           >
                             {hasBienvenueEmail(apprenant.id) ? <CheckCircle2 className="w-4 h-4" /> : <Send className="w-4 h-4" />}
                             <span className="text-xs">📄 Mail dossier de bienvenue</span>
+                            <DateEnvoiMail date={dateMail(apprenant.id, s => s.includes('bienvenue chez ftransport'))} />
                           </Button>
 
                           <Button
@@ -4978,6 +4994,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
                           >
                             {hasPreInfoEmail(apprenant.id) ? <CheckCircle2 className="w-4 h-4" /> : <Send className="w-4 h-4" />}
                             <span className="text-xs">📋 Mail pré-information</span>
+                            <DateEnvoiMail date={dateMail(apprenant.id, s => s.includes('pre-information') || s.includes('pre information') || s.includes('preinformation'))} />
                           </Button>
 
                           <Button
@@ -4990,6 +5007,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
                           >
                             {hasConvocation(apprenant.id) ? <CheckCircle2 className="w-4 h-4" /> : <Send className="w-4 h-4" />}
                             <span className="text-xs">📨 Convocation formation</span>
+                            <DateEnvoiMail date={dernierEnvoiSession(sentSessionEmails, apprenant.id, isConvocationSubject)} />
                           </Button>
 
                           <Button
@@ -5002,6 +5020,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
                           >
                             <Send className="w-4 h-4" />
                             <span className="text-xs">💻 Mail e-learning synchrone</span>
+                            <DateEnvoiMail date={dateMail(apprenant.id, s => s.includes('synchrone') && s.includes('assiduite'))} />
                           </Button>
 
                           <Button
@@ -5014,6 +5033,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
                           >
                             {hasRibEmail(apprenant.id) ? <CheckCircle2 className="w-4 h-4" /> : <Landmark className="w-4 h-4" />}
                             <span className="text-xs">🏦 RIB</span>
+                            <DateEnvoiMail date={dateMail(apprenant.id, s => s.includes('rib '))} />
                           </Button>
 
 
@@ -5028,9 +5048,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
                             {hasIdentifiants(apprenant.id) ? <CheckCircle2 className="w-4 h-4" /> : <KeyRound className="w-4 h-4" />}
                             <span className="text-xs">
                               🔑 Identifiants
-                              {hasIdentifiants(apprenant.id) && (
-                                <span className="font-semibold"> · {format(new Date(getIdentifiantsLastDate(apprenant.id)!), "dd/MM/yy", { locale: fr })}</span>
-                              )}
+                              <DateEnvoiMail date={getIdentifiantsLastDate(apprenant.id)} />
                             </span>
                           </Button>
 
@@ -6557,6 +6575,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
                       <div className="flex-1 min-w-[200px]">
                         <button type="button" onClick={() => onNavigateToApprenant?.(r.a.id)} className="font-medium text-sm hover:underline hover:text-primary text-left" title="Ouvrir la fiche CRM de l'apprenant">{r.a.prenom} {r.a.nom}</button>
                         <p className="text-xs text-muted-foreground">{r.a.email || 'Pas d\'e-mail'} · {r.heures} h de présence · Payé</p>
+                        <DateEnvoiMail date={dateMail(r.a.id, s => /^votre attestation de formation continue\s+(vtc|taxi)\b/.test(s))} />
                       </div>
                       <BoutonDemandeCoord a={r.a} />
                       <Button size="sm" variant="outline" className="gap-1" disabled={bulkDownloadingAttestations} onClick={() => handleBulkDownloadAttestations([r.sa])}>
