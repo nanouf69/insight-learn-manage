@@ -1,0 +1,350 @@
+{
+ "m2": {
+  "id": 2,
+  "nom": "Cours fictif",
+  "cours": [],
+  "exercices": [
+   {
+    "id": 72,
+    "titre": "Réglementation fictive",
+    "actif": true,
+    "questions": [
+     {
+      "id": 51,
+      "enonce": "Question fictive 51 : couleur du badge ?",
+      "choix": [
+       {
+        "lettre": "A",
+        "texte": "Bleu",
+        "correct": true
+       },
+       {
+        "lettre": "B",
+        "texte": "Vert"
+       },
+       {
+        "lettre": "C",
+        "texte": "Rouge"
+       }
+      ],
+      "_editedAt": "2026-01-01T00:00:00.000Z",
+      "manually_edited": true
+     },
+     {
+      "id": 52,
+      "enonce": "Question fictive 52 : prix du badge ?",
+      "choix": [
+       {
+        "lettre": "A",
+        "texte": "10 €"
+       },
+       {
+        "lettre": "B",
+        "texte": "6& € TTC",
+        "correct": true
+       },
+       {
+        "lettre": "C",
+        "texte": "30 €"
+       }
+      ],
+      "_editedAt": "2026-01-01T00:00:00.000Z",
+      "manually_edited": true
+     },
+     {
+      "id": 53,
+      "enonce": "Question fictive 53 : durée du badge ?",
+      "choix": [
+       {
+        "lettre": "A",
+        "texte": "1 an"
+       },
+       {
+        "lettre": "B",
+        "texte": "2 ans"
+       },
+       {
+        "lettre": "C",
+        "texte": "3 ans",
+        "correct": true
+       },
+       {
+        "lettre": "D",
+        "texte": "4 ans"
+       }
+      ],
+      "_editedAt": "2026-01-01T00:00:00.000Z",
+      "manually_edited": true,
+      "explication": "Explication fictive d'origine"
+     }
+    ]
+   }
+  ]
+ },
+ "m4": {
+  "id": 4,
+  "nom": "Bilan fictif",
+  "cours": [],
+  "exercices": [
+   {
+    "id": 101,
+    "titre": "Gestion fictive",
+    "actif": true,
+    "questions": [
+     {
+      "id": 1,
+      "enonce": "Question fictive gestion ?",
+      "choix": [
+       {
+        "lettre": "A",
+        "texte": "Oui",
+        "correct": true
+       },
+       {
+        "lettre": "B",
+        "texte": "Non"
+       }
+      ],
+      "_editedAt": "2026-01-01T00:00:00.000Z",
+      "manually_edited": true
+     }
+    ]
+   },
+   {
+    "id": 106,
+    "titre": "📕 Bilan Réglementation Spécifique VTC",
+    "actif": true,
+    "questions": [
+     {
+      "id": 72051,
+      "enonce": "Question fictive 51 : couleur du badge ?",
+      "choix": [
+       {
+        "lettre": "A",
+        "texte": "Bleu",
+        "correct": true
+       },
+       {
+        "lettre": "B",
+        "texte": "Vert"
+       },
+       {
+        "lettre": "C",
+        "texte": "Rouge"
+       }
+      ],
+      "_editedAt": "2025-06-01T00:00:00.000Z",
+      "manually_edited": true,
+      "source_exercice_id": "72",
+      "source_question_id": "51"
+     },
+     {
+      "id": 72052,
+      "enonce": "Question fictive 52 : prix du badge ?",
+      "choix": [
+       {
+        "lettre": "A",
+        "texte": "10 €"
+       },
+       {
+        "lettre": "B",
+        "texte": "66 € TTC",
+        "correct": true
+       },
+       {
+        "lettre": "C",
+        "texte": "30 €"
+       }
+      ],
+      "_editedAt": "2025-06-01T00:00:00.000Z",
+      "manually_edited": true,
+      "source_exercice_id": "72",
+      "source_question_id": "52"
+     },
+     {
+      "id": 72053,
+      "enonce": "Question fictive 53 : durée du badge ?",
+      "choix": [
+       {
+        "lettre": "A",
+        "texte": "1 an"
+       },
+       {
+        "lettre": "B",
+        "texte": "2 ans"
+       },
+       {
+        "lettre": "C",
+        "texte": "3 ans",
+        "correct": true
+       },
+       {
+        "lettre": "D",
+        "texte": "4 ans"
+       }
+      ],
+      "_editedAt": "2025-06-01T00:00:00.000Z",
+      "manually_edited": true,
+      "explication": "Explication fictive d'origine",
+      "source_exercice_id": "72",
+      "source_question_id": "53"
+     }
+    ]
+   }
+  ]
+ },
+ "m87": {
+  "id": 87,
+  "nom": "Bilan fin fictif",
+  "cours": [],
+  "exercices": [
+   {
+    "id": 200,
+    "titre": "📋 Bilan fin de formation — Formation Continue VTC",
+    "actif": true,
+    "questions": [
+     {
+      "id": 1,
+      "enonce": "Question fictive fin 1 ?",
+      "choix": [
+       {
+        "lettre": "A",
+        "texte": "Alpha",
+        "correct": true
+       },
+       {
+        "lettre": "B",
+        "texte": "Beta"
+       },
+       {
+        "lettre": "C",
+        "texte": "Gamma"
+       },
+       {
+        "lettre": "D",
+        "texte": "Delta"
+       }
+      ],
+      "_editedAt": "2026-01-01T00:00:00.000Z",
+      "manually_edited": true
+     },
+     {
+      "id": 2,
+      "enonce": "Question fictive fin 2 ?",
+      "choix": [
+       {
+        "lettre": "A",
+        "texte": "Un"
+       },
+       {
+        "lettre": "B",
+        "texte": "Deux",
+        "correct": true
+       }
+      ],
+      "_editedAt": "2026-01-01T00:00:00.000Z",
+      "manually_edited": true
+     }
+    ]
+   }
+  ]
+ },
+ "liaisons": [
+  {
+   "module_id": 2,
+   "quiz_id": "reglementation-specifique-vtc",
+   "exercise_id": 72,
+   "section_id": 72
+  }
+ ],
+ "banque": [
+  {
+   "question_id": "00000000-0000-4000-8000-000000000051",
+   "quiz_id": "reglementation-specifique-vtc",
+   "section_id": 72,
+   "legacy_question_id": 51,
+   "position": 1,
+   "enonce": "Question fictive 51 : couleur du badge ?",
+   "choix": [
+    {
+     "lettre": "A",
+     "texte": "Bleu",
+     "correct": true
+    },
+    {
+     "lettre": "B",
+     "texte": "Vert"
+    },
+    {
+     "lettre": "C",
+     "texte": "Rouge"
+    }
+   ],
+   "image": null,
+   "image_size": null,
+   "explication": null,
+   "active": true,
+   "updated_at": "2026-01-01T00:00:00+00:00"
+  },
+  {
+   "question_id": "00000000-0000-4000-8000-000000000052",
+   "quiz_id": "reglementation-specifique-vtc",
+   "section_id": 72,
+   "legacy_question_id": 52,
+   "position": 2,
+   "enonce": "Question fictive 52 : prix du badge ?",
+   "choix": [
+    {
+     "lettre": "A",
+     "texte": "10 €"
+    },
+    {
+     "lettre": "B",
+     "texte": "61 € TTC",
+     "correct": true
+    },
+    {
+     "lettre": "C",
+     "texte": "30 €"
+    }
+   ],
+   "image": null,
+   "image_size": null,
+   "explication": null,
+   "active": true,
+   "updated_at": "2026-01-01T00:00:00+00:00"
+  },
+  {
+   "question_id": "00000000-0000-4000-8000-000000000053",
+   "quiz_id": "reglementation-specifique-vtc",
+   "section_id": 72,
+   "legacy_question_id": 53,
+   "position": 3,
+   "enonce": "Question fictive 53 : durée du badge ?",
+   "choix": [
+    {
+     "lettre": "A",
+     "texte": "1 an"
+    },
+    {
+     "lettre": "B",
+     "texte": "2 ans"
+    },
+    {
+     "lettre": "C",
+     "texte": "3 ans",
+     "correct": true
+    },
+    {
+     "lettre": "D",
+     "texte": "4 ans"
+    }
+   ],
+   "image": null,
+   "image_size": null,
+   "explication": "Explication fictive d'origine",
+   "active": true,
+   "updated_at": "2026-01-01T00:00:00+00:00"
+  }
+ ]
+}

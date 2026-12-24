@@ -18,6 +18,7 @@ import { controleConnaissancesDisplay, canonicalRowsControle } from "@/lib/contr
 import { canonicalQuizIdsForDisplay, selectBilanTaxiNationaleRows, canonicalQuizIdsForNationalDisplay, selectBilanNationalDisplayRows } from "@/lib/bilanTaxiNationaleSelection";
 import { BILAN_SOMME_COURS_SOURCES, projectionSommeCoursActive, projeterBilanDepuisCours, retablirExercicesProjetesDuServeur } from "@/lib/bilanCoursSommeProjection";
 import { resoudreExercicesSourcesBilan } from "./bilanCoursSources";
+import { actionsBanquePourEditions, appliquerEditionsAuCours, contenuComparable, editionsAbsentesDuCours, editionsProjeteesVersSource } from "@/lib/bilanProjectionEcritureSource";
 import { applyQuestionSaveIntent, isCanonicalQuestionSaveIntent, explicitQuestionEditIds, questionsNonConservees } from "@/lib/adminQuestionSaveIntent";
 import { pendingModulePages, queueModulePagesStatus } from "@/lib/modulePagesPersistence";
 import { reponsesArchiveHorsRevision } from '@/lib/bilanRevisionPrecedence';
@@ -4469,13 +4470,29 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
   // Projection d'affichage en mémoire, jamais réécrite en base ; les IDs et
   // objets historiques restent conservés, les bilans d'examen/EB hors périmètre.
   const coursSommeExercicesRef = useRef<any[] | null>(null);
+  // Saisies Admin sur une question projetée, tant que le cours ne les a pas
+  // confirmées : une relecture de la projection ne doit jamais les effacer de
+  // l'écran (ni avant l'envoi, ni après un échec). Clé `exercice-question`.
+  const editionsProjeteesEnAttenteRef = useRef(new Map<string, any>());
+  // Dernier contenu confirmé dans le cours par cet éditeur, par question : une
+  // saisie déjà confirmée n'est jamais renvoyée par une sauvegarde ultérieure.
+  const editionsProjeteesConfirmeesRef = useRef(new Map<string, string>());
   const appliquerSommeCoursBilan = (data: ModuleData): ModuleData => {
     const config = projectionSommeCoursActive(Number(module.id)) ? BILAN_SOMME_COURS_SOURCES[Number(module.id)] : undefined;
     const coursExercices = coursSommeExercicesRef.current;
     if (!config || !coursExercices || !Array.isArray(data?.exercices)) return data;
     try {
       const sourceData = config.moduleCours === 2 ? VTC_COURS_DATA : TAXI_COURS_DATA;
-      return { ...data, exercices: projeterBilanDepuisCours(Number(module.id), data.exercices as any, coursExercices, { exercicesCoursDeReference: sourceData.exercices as any }) as any };
+      const projetes = projeterBilanDepuisCours(Number(module.id), data.exercices as any, coursExercices, { exercicesCoursDeReference: sourceData.exercices as any }) as any[];
+      const enAttente = editionsProjeteesEnAttenteRef.current;
+      if (studentOnly || enAttente.size === 0) return { ...data, exercices: projetes as any };
+      return {
+        ...data,
+        exercices: projetes.map((exercice) => !Array.isArray(exercice?.questions) ? exercice : {
+          ...exercice,
+          questions: exercice.questions.map((q: any) => enAttente.get(`${Number(exercice.id)}-${Number(q?.id)}`) ?? q),
+        }) as any,
+      };
     } catch (projectionError) {
       // Source indisponible : conserver l'affichage précédent, jamais fabriquer un vide.
       console.error("[BilanSommeCours] Projection indisponible", projectionError);
@@ -5914,6 +5931,108 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
     } | null;
   };
 
+  /**
+   * Bilans projetés (4, 9, 27, 29, 81, 82) : la question affichée est celle du
+   * module de cours (2 / 10). Une modification saisie dans le Bilan est donc
+   * écrite dans la question d'origine du cours, relue, reportée dans la banque
+   * de questions du cours quand elle existe, puis l'affichage projeté est
+   * recalculé et comparé à la saisie. Toute étape non confirmée lève une erreur :
+   * aucun succès n'est affiché et la saisie reste à l'écran.
+   */
+  const enregistrerEditionsProjeteesDansLeCours = async (dataToSave: ModuleEditorSavePayload) => {
+    const moduleBilanId = Number(dataToSave.module_id);
+    if (!projectionSommeCoursActive(moduleBilanId)) return;
+    const affiches = ((dataToSave.module_data as ModuleData)?.exercices ?? []) as any[];
+    const confirmees = editionsProjeteesConfirmeesRef.current;
+    const editions = editionsProjeteesVersSource(moduleBilanId, affiches, activeQuestionEdits)
+      .filter((edition) => confirmees.get(edition.cleBilan) !== contenuComparable(edition.question));
+    if (editions.length === 0) return;
+    const moduleCours = editions[0].moduleCours;
+    const sourceData = moduleCours === 2 ? VTC_COURS_DATA : TAXI_COURS_DATA;
+
+    let coursRelu: Awaited<ReturnType<typeof loadModuleEditorStateRow>> = null;
+    for (let essai = 0; ; essai += 1) {
+      const coursRow = await loadModuleEditorStateRow(moduleCours);
+      if (!coursRow?.module_data) throw new Error(`Lecture du module de cours ${moduleCours} impossible : aucune sauvegarde envoyée.`);
+      const { moduleData: coursSuivant, modifiees } = appliquerEditionsAuCours(coursRow.module_data as any, editions);
+      if (modifiees.length === 0) { coursRelu = coursRow; break; }
+      try {
+        await saveModuleEditorStateWithCas({
+          moduleId: moduleCours,
+          moduleData: coursSuivant as any,
+          deletedCours: coursRow.deleted_cours ?? [],
+          deletedExercices: coursRow.deleted_exercices ?? [],
+          sourceFingerprint: coursRow.source_fingerprint ?? null,
+          expectedUpdatedAt: coursRow.updated_at ?? null,
+        });
+      } catch (erreurCours) {
+        // Le cours a été enregistré ailleurs entre la lecture et l'écriture :
+        // une seule reprise, sur la version relue, avec la même modification.
+        if (essai === 0 && isStaleModuleEditorStateError(erreurCours)) continue;
+        throw erreurCours;
+      }
+      coursRelu = await loadModuleEditorStateRow(moduleCours);
+      break;
+    }
+    const absentes = editionsAbsentesDuCours(coursRelu?.module_data as any, editions);
+    if (!coursRelu?.module_data || absentes.length) {
+      throw new Error(`Relecture du module de cours ${moduleCours} : ${absentes.length || "toutes les"} question(s) non conservée(s) par la base (${absentes.map((e) => e.cleBilan).join(", ")}). Rien n'est affiché comme enregistré.`);
+    }
+
+    // Banque de questions du cours (affichée dans le module de cours) : même valeur.
+    const { data: liaisons, error: liaisonsError } = await supabase
+      .from("quiz_question_bindings")
+      .select("quiz_id,exercise_id,section_id")
+      .eq("module_id", moduleCours);
+    if (liaisonsError) throw liaisonsError;
+    const liaisonsUtiles = ((liaisons ?? []) as any[]).filter((l) => editions.some((e) => e.sourceExerciceId === Number(l.exercise_id)));
+    if (liaisonsUtiles.length > 0) {
+      const lireBanque = async () => {
+        const { data, error } = await supabase
+          .from("quiz_questions")
+          .select("quiz_id,section_id,legacy_question_id,position,enonce,choix,image,image_size,explication,active,updated_at")
+          .in("quiz_id", [...new Set(liaisonsUtiles.map((l) => String(l.quiz_id)))])
+          .in("legacy_question_id", [...new Set(editions.map((e) => e.sourceQuestionId))]);
+        if (error) throw error;
+        return (data ?? []) as any[];
+      };
+      const actions = actionsBanquePourEditions(editions, liaisonsUtiles, await lireBanque());
+      if (actions.length > 0) {
+        const { error: banqueError } = await (supabase as any).rpc("apply_admin_canonical_quiz_actions", {
+          p_module_id: moduleCours,
+          p_actions: toRpcCanonicalActions(actions as any) as any,
+        });
+        if (banqueError) throw banqueError;
+        const restantes = actionsBanquePourEditions(editions, liaisonsUtiles, await lireBanque());
+        if (restantes.length > 0) {
+          throw new Error(`Relecture de la banque de questions du cours ${moduleCours} : ${restantes.length} question(s) non conservée(s). Rien n'est affiché comme enregistré.`);
+        }
+      }
+    }
+
+    // L'écran doit montrer la valeur saisie : projection recalculée sur le cours relu.
+    const sources = resoudreExercicesSourcesBilan({
+      moduleBilanId,
+      exercicesEmbarques: sourceData.exercices as any,
+      moduleDataServeur: coursRelu.module_data as any,
+      deletedExercicesServeur: coursRelu.deleted_exercices,
+    });
+    const projetes = projeterBilanDepuisCours(moduleBilanId, affiches as any, sources, { exercicesCoursDeReference: sourceData.exercices as any });
+    const nonAffichees = questionsNonConservees({ exercices: affiches }, { exercices: projetes as any[] }, new Set(editions.map((e) => e.cleBilan)));
+    if (nonAffichees.length > 0) {
+      throw new Error(`Vérification de l'affichage : ${nonAffichees.length} question(s) ne reprennent pas la valeur saisie (${nonAffichees.join(", ")}). Rien n'est affiché comme enregistré.`);
+    }
+    coursSommeExercicesRef.current = sources;
+    const enAttente = editionsProjeteesEnAttenteRef.current;
+    for (const edition of editions) {
+      const contenu = contenuComparable(edition.question);
+      confirmees.set(edition.cleBilan, contenu);
+      // Une saisie plus récente (pendant l'envoi) reste en attente et à l'écran.
+      if (enAttente.has(edition.cleBilan) && contenuComparable(enAttente.get(edition.cleBilan)) === contenu) enAttente.delete(edition.cleBilan);
+    }
+    console.info(`[BilanSommeCours] Module ${moduleBilanId} : ${editions.length} question(s) enregistrée(s) dans le cours ${moduleCours} et relue(s).`);
+  };
+
   const exercicesAjoutesSessionRef = useRef<Set<number>>(new Set());
   // Only this mounted editor can issue deletions; hydrated tombstones are not commands.
   const questionsSupprimeesSessionRef = useRef<Set<string>>(new Set());
@@ -6031,6 +6150,9 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
       // échouait (« Lecture complète du module indisponible ») et, même réussie,
       // la relecture reprenait le parent → l'ancienne valeur revenait.
       // La modification est donc écrite directement dans le parent, puis relue.
+      // Bilans projetés : la question affichée vient du module de cours. Sa
+      // modification y est d'abord écrite et relue ; un échec arrête tout ici.
+      await enregistrerEditionsProjeteesDansLeCours(dataToSave);
       const fcParentDirect = FC_BILAN_PARENT_BY_MODULE_ID[Number(dataToSave.module_id)];
       if (fcParentDirect) {
         const parentRow = await loadModuleEditorStateRow(fcParentDirect);
@@ -6850,6 +6972,9 @@ const ModuleDetailView = ({ module, onBack, studentOnly = false, apprenantId, ap
           const changed = bilan ? explicitEdits.has(`${exerciceId}-${q.id}`) : inferredChange;
           const contenuChange = !bilan && (!prevQ || JSON.stringify(sansMeta(prevQ)) !== JSON.stringify(sansMeta(q)));
           if (changed || contenuChange) activeQuestionEdits.add(`${Number(exerciceId)}-${Number(q.id)}`);
+          if ((changed || contenuChange) && projectionSommeCoursActive(Number(module.id), Number(exerciceId))) {
+            editionsProjeteesEnAttenteRef.current.set(`${Number(exerciceId)}-${Number(q.id)}`, { ...q, _editedAt: now, manually_edited: true });
+          }
           // Mark as manually_edited when admin changes the question, so the cross-module
           // propagation system never overwrites it. Once true, the flag is preserved.
             if (changed || contenuChange) return { ...q, _editedAt: now, manually_edited: true } as any;
