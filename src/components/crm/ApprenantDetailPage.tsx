@@ -9,7 +9,7 @@ import { EdofFinFormationTab } from "@/components/crm/apprenant-sections/EdofFin
 import { EdofStatutInfos } from "@/components/crm/apprenant-sections/EdofStatutInfos";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowLeft, User, FileText, BookOpen, Calendar, Mail, Phone, MapPin, CreditCard, Edit2, Download, CheckCircle2, XCircle, Plus, CalendarIcon, Pencil, KeyRound, Loader2, Copy, Monitor, Send, BarChart3, Trash2, AlertTriangle, Eye, Sun, Moon } from "lucide-react";
+import { ArrowLeft, User, FileText, BookOpen, Calendar, Mail, Phone, MapPin, CreditCard, Edit2, Download, CheckCircle2, XCircle, Plus, CalendarIcon, Pencil, KeyRound, Loader2, Copy, Monitor, Send, BarChart3, Trash2, AlertTriangle, Eye, Sun, Moon, Users } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { MODULES_DATA, FORMATIONS, type FormationId } from "@/components/cours-en-ligne/formations-data";
 import { Button } from "@/components/ui/button";
@@ -27,7 +27,8 @@ import { parseDateRange } from "@/lib/parseDateRange";
 import { formatDateFROrRaw } from "@/lib/safeDateParse";
 import { toast } from "sonner";
 import { AjouterFormationDialog } from "./AjouterFormationDialog";
-import { DossiersPersonne } from "./DossiersPersonne";
+import { BoutonCompteDossier, DossiersPersonne } from "./DossiersPersonne";
+import { RegrouperFichesDialog } from "./RegrouperFichesDialog";
 import { DocumentsFormation } from "./apprenant-sections/DocumentsFormation";
 import { DocumentsDossier } from "./apprenant-sections/DocumentsDossier";
 import { DocumentsInscription } from "./apprenant-sections/DocumentsInscription";
@@ -319,6 +320,7 @@ const FORMATION_TO_TYPE: Record<string, string> = {
 
 export default function ApprenantDetailPage({ apprenantId, onBack, onOuvrirDossier }: ApprenantDetailPageProps) {
   const [showAddFormation, setShowAddFormation] = useState(false);
+  const [showRegrouper, setShowRegrouper] = useState(false);
   const queryClient = useQueryClient();
   const [compteRefresh, setCompteRefresh] = useState(0);
   const refreshCompte = () => {
@@ -692,14 +694,10 @@ export default function ApprenantDetailPage({ apprenantId, onBack, onOuvrirDossi
               </Button>
             </>
           )}
-          <Button
-            variant={hasExistingAccount ? "outline" : "default"}
-            size="sm"
-            onClick={() => setShowCreateDialog(true)}
-          >
-            <KeyRound className="w-4 h-4 mr-2" />
-            {hasExistingAccount ? "Configurer l'accès" : "Créer un compte"}
-          </Button>
+          <BoutonCompteDossier
+            apprenant={{ id: apprenantId, auth_user_id: (apprenant as any).auth_user_id, dossier_principal_id: (apprenant as any).dossier_principal_id }}
+            onConfigurer={() => setShowCreateDialog(true)}
+          />
           {apprenant.auth_user_id && <DesactiverCompteButton apprenantId={apprenantId} authUserId={apprenant.auth_user_id} nom={`${apprenant.prenom} ${apprenant.nom}`} onDesactive={refreshCompte} />}
           <Button variant="outline" size="sm" onClick={() => setShowEditDialog(true)}>
             <Pencil className="w-4 h-4 mr-2" />
@@ -708,6 +706,10 @@ export default function ApprenantDetailPage({ apprenantId, onBack, onOuvrirDossi
           <Button variant="outline" size="sm" onClick={() => setShowAddFormation(true)}>
             <Plus className="w-4 h-4 mr-2" />
             Ajouter une formation
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setShowRegrouper(true)}>
+            <Users className="w-4 h-4 mr-2" />
+            Regrouper les fiches
           </Button>
           <Button
             variant={(apprenant as any).abandonnee ? "default" : "outline"}
@@ -747,6 +749,11 @@ export default function ApprenantDetailPage({ apprenantId, onBack, onOuvrirDossi
       </div>
 
       <DossiersPersonne apprenantId={apprenantId} principalId={(apprenant as any).dossier_principal_id ?? null} onOuvrirDossier={onOuvrirDossier} />
+      <RegrouperFichesDialog
+        open={showRegrouper}
+        onOpenChange={setShowRegrouper}
+        apprenant={{ id: apprenantId, prenom: apprenant.prenom, nom: apprenant.nom }}
+      />
       <AjouterFormationDialog
         open={showAddFormation}
         onOpenChange={setShowAddFormation}

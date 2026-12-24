@@ -100,7 +100,7 @@ def build():
       INSERT INTO apprenant_connexions(id, apprenant_id, user_id, started_at, last_action_at) VALUES (gen_random_uuid(),'{P}','{UP}',now()-interval '5 minutes',now());""")
     for i in range(18):
         sql(f"INSERT INTO apprenants(id,nom,prenom) VALUES (gen_random_uuid(),'PLEIN','n{i}'); INSERT INTO session_apprenants(id,session_id,apprenant_id) SELECT gen_random_uuid(),'{SP}',id FROM apprenants WHERE prenom='n{i}'")
-    avant = sql("SELECT md5(string_agg(to_jsonb(a)::text, '|' ORDER BY id)) FROM apprenants a")
+    avant = sql("SELECT md5(string_agg((to_jsonb(a) - 'dossier_principal_id')::text, '|' ORDER BY id)) FROM apprenants a")
     sql(MIGRATION.read_text()); sql(MIGRATION.read_text())   # rejouable
     apres = sql("SELECT md5(string_agg((to_jsonb(a) - 'dossier_principal_id')::text, '|' ORDER BY id)) FROM apprenants a")
     assert apres == avant, 'la migration a modifié des fiches existantes'

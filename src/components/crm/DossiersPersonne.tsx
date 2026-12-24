@@ -3,7 +3,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { KeyRound } from "lucide-react";
 import { activerDossierCompte, estFormationPassee, libelleFormation, lireDossiersPersonne, periodeLisible } from "@/lib/inscriptionsMultiples";
+import { compteSurAutreDossier, lireRacinesAvecCompte, lireRegroupementsActifs, separerFiches } from "@/lib/regroupementFiches";
 
 interface Props {
   apprenantId: string;
@@ -18,6 +20,13 @@ export function DossiersPersonne({ apprenantId, principalId, onOuvrirDossier }: 
   const { data, isError } = useQuery({
     queryKey: ["dossiers-personne", principalId ?? apprenantId],
     queryFn: () => lireDossiersPersonne(apprenantId, principalId),
+  });
+  const racine = principalId ?? apprenantId;
+  const [separation, setSeparation] = useState<string | null>(null);
+  const regroupements = useQuery({
+    queryKey: ["regroupements-actifs", racine],
+    enabled: (data?.length ?? 0) > 1,
+    queryFn: () => lireRegroupementsActifs(racine),
   });
   if (isError) return <p role="alert" className="text-sm text-destructive">Les autres formations de cette personne n'ont pas pu être lues.</p>;
   if (!data || data.length < 2) return null;
@@ -37,6 +46,23 @@ export function DossiersPersonne({ apprenantId, principalId, onOuvrirDossier }: 
       toast.error(e instanceof Error ? e.message : "Changement non confirmé");
     } finally { setActivation(null); }
   };
+
+  const separer = async (id: string) => {
+    if (separation) return;
+    const motif = window.prompt("Séparer ces fiches ? Les dossiers rattachés redeviennent une fiche indépendante, sans rien supprimer. Indiquez le motif (obligatoire) :");
+    if (motif === null) return;
+    if (motif.trim().length < 3) { toast.error("Motif obligatoire : séparation non effectuée."); return; }
+    setSeparation(id);
+    try {
+      await separerFiches(id, motif.trim());
+      toast.success("Fiches séparées : chaque fiche retrouve son état d'avant le regroupement");
+      await Promise.all(["dossiers-personne", "regroupements-actifs", "racines-avec-compte", "apprenant-detail", "apprenants-crm"]
+        .map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Séparation non confirmée");
+    } finally { setSeparation(null); }
+  };
+  const dateFr = (d: string) => { const m = d.match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : d; };
 
   return (
     <section aria-label="Formations de cette personne" data-testid="dossiers-personne" className="rounded-lg border bg-card p-4 space-y-3">
@@ -71,6 +97,56 @@ export function DossiersPersonne({ apprenantId, principalId, onOuvrirDossier }: 
           );
         })}
       </ul>
+      {regroupements.isError && <p role="alert" className="text-xs text-destructive">Les regroupements de fiches n'ont pas pu être lus.</p>}
+      {(regroupements.data ?? []).map((r) => (
+        <div key={r.id} data-testid="regroupement-actif" className="flex flex-wrap items-center gap-2 rounded-md border border-dashed p-2 text-xs">
+          <p className="min-w-0 flex-1">
+            Fiche en double regroupée le {dateFr(r.created_at)} ({r.dossiers.length} dossier{r.dossiers.length > 1 ? "s" : ""} rattaché{r.dossiers.length > 1 ? "s" : ""}).
+            En cas d'erreur, la séparation remet les fiches dans leur état d'avant.
+          </p>
+          <Button size="sm" variant="outline" disabled={!!separation} onClick={() => separer(r.id)}>
+            {separation === r.id ? "Séparation…" : "Séparer ces fiches"}
+          </Button>
+        </div>
+      ))}
     </section>
+  );
+}
+
+interface BoutonCompteProps {
+  apprenant: { id: string; auth_user_id?: string | null; dossier_principal_id?: string | null };
+  onConfigurer: () => void;
+  onActive?: () => void;
+  className?: string;
+  compact?: boolean;
+}
+/**
+ * « Créer un compte » n'est proposé que si la personne n'a aucun compte. Quand son compte existe sur un
+ * autre de ses dossiers, le bouton devient « Activer le compte ici » : un seul compte par personne.
+ */
+export function BoutonCompteDossier({ apprenant, onConfigurer, onActive, className, compact }: BoutonCompteProps) {
+  const queryClient = useQueryClient();
+  const [activation, setActivation] = useState(false);
+  const racines = useQuery({ queryKey: ["racines-avec-compte"], queryFn: lireRacinesAvecCompte, staleTime: 30_000 });
+  const ailleurs = compteSurAutreDossier(apprenant, racines.data);
+  const activer = async () => {
+    if (activation) return;
+    if (!window.confirm("Cette personne a déjà un compte de connexion sur une autre de ses formations. Rendre ce compte actif sur cette formation ? Aucun nouveau compte n'est créé, aucun e-mail n'est envoyé, aucune donnée n'est modifiée.")) return;
+    setActivation(true);
+    try {
+      await activerDossierCompte(apprenant.id);
+      toast.success("Compte actif sur cette formation");
+      await Promise.all(["dossiers-personne", "racines-avec-compte", "apprenant-detail"].map((k) => queryClient.invalidateQueries({ queryKey: [k] })));
+      onActive?.();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Changement non confirmé");
+    } finally { setActivation(false); }
+  };
+  return (
+    <Button size="sm" variant={apprenant.auth_user_id || ailleurs ? "outline" : "default"} className={className} disabled={activation}
+      onClick={(e) => { e.stopPropagation(); if (ailleurs) void activer(); else onConfigurer(); }}>
+      <KeyRound className={compact ? "w-3.5 h-3.5" : "w-4 h-4 mr-2"} />
+      {apprenant.auth_user_id ? "Configurer l'accès" : ailleurs ? "Activer le compte ici" : "Créer un compte"}
+    </Button>
   );
 }

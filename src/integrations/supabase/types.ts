@@ -11571,6 +11571,76 @@ export type Database = {
           },
         ]
       }
+      rattachements_dossiers: {
+        Row: {
+          actif: boolean
+          compte_cote: string | null
+          compte_uid: string | null
+          constat: NonNullable<Json>
+          created_at: string
+          cree_par: string | null
+          delie_le: string | null
+          delie_par: string | null
+          dossiers: NonNullable<Json>
+          id: string
+          inscriptions: NonNullable<Json>
+          motif_deliaison: string | null
+          operation_id: string
+          racine_principale: string
+          racine_rattachee: string
+        }
+        ComputedFields: never
+        Insert: {
+          actif?: boolean
+          compte_cote?: string | null
+          compte_uid?: string | null
+          constat?: NonNullable<Json>
+          created_at?: string
+          cree_par?: string | null
+          delie_le?: string | null
+          delie_par?: string | null
+          dossiers: NonNullable<Json>
+          id?: string
+          inscriptions?: NonNullable<Json>
+          motif_deliaison?: string | null
+          operation_id: string
+          racine_principale: string
+          racine_rattachee: string
+        }
+        Update: {
+          actif?: boolean
+          compte_cote?: string | null
+          compte_uid?: string | null
+          constat?: NonNullable<Json>
+          created_at?: string
+          cree_par?: string | null
+          delie_le?: string | null
+          delie_par?: string | null
+          dossiers?: NonNullable<Json>
+          id?: string
+          inscriptions?: NonNullable<Json>
+          motif_deliaison?: string | null
+          operation_id?: string
+          racine_principale?: string
+          racine_rattachee?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rattachements_dossiers_racine_principale_fkey"
+            columns: ["racine_principale"]
+            isOneToOne: false
+            referencedRelation: "apprenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rattachements_dossiers_racine_rattachee_fkey"
+            columns: ["racine_rattachee"]
+            isOneToOne: false
+            referencedRelation: "apprenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rdv_carte_vtc_slots: {
         Row: {
           created_at: string
@@ -13180,6 +13250,10 @@ export type Database = {
         }
         Returns: Json
       }
+      apercu_regroupement_fiches: {
+        Args: { p_principal: string; p_rattache: string }
+        Returns: Json
+      }
       appliquer_email_apprenant: {
         Args: { p_apprenant: string; p_attendu: string; p_nouveau: string }
         Returns: Json
@@ -14119,6 +14193,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      delier_fiches_regroupees: {
+        Args: { p_motif: string; p_rattachement_id: string }
+        Returns: Json
       }
       deplacer_candidats_pratique: {
         Args: {
@@ -15272,6 +15350,36 @@ export type Database = {
         Args: { p_apprenant: string; p_attente: string }
         Returns: string
       }
+      rattacher_fiches_existantes: {
+        Args: {
+          p_compte_attendu: string
+          p_confirmations: string[]
+          p_operation_id: string
+          p_principal: string
+          p_rattache: string
+        }
+        Returns: Json
+      }
+      rechercher_fiches_a_regrouper: {
+        Args: { p_apprenant: string; p_recherche?: string }
+        Returns: {
+          a_compte: boolean
+          abandonnee: boolean
+          date_naissance: string
+          email: string
+          formation_choisie: string
+          id: string
+          meme_email: boolean
+          meme_naissance: boolean
+          meme_nom: boolean
+          meme_telephone: boolean
+          nom: string
+          prenom: string
+          racine: string
+          statut: string
+          telephone: string
+        }[]
+      }
       reconcilier_inscriptions_pratique: {
         Args: { p_depuis?: string }
         Returns: {
@@ -15280,6 +15388,13 @@ export type Database = {
           out_session_id: string
         }[]
       }
+      regroupement_apercu_interne: {
+        Args: { p_principal: string; p_rattache: string }
+        Returns: Json
+      }
+      regroupement_donnees_dossier: { Args: { p_id: string }; Returns: Json }
+      regroupement_norm_nom: { Args: { t: string }; Returns: string }
+      regroupement_norm_tel: { Args: { t: string }; Returns: string }
       releve_demander_resolution: {
         Args: Record<PropertyKey, never>
         Returns: undefined

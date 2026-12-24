@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import DemandesInscriptionUrgentes from "@/components/crm/DemandesInscriptionUrgentes";
-import { Search, Filter, MoreVertical, Mail, Phone, Calendar, GraduationCap, AlertTriangle } from "lucide-react";
+import { Search, Filter, MoreVertical, Mail, Phone, Calendar, GraduationCap, AlertTriangle, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -27,6 +27,9 @@ import { useSeuilsElearningCRM } from '@/hooks/useSeuilsElearningCRM';
 import { filtrerSeuilsElearning } from '@/lib/seuilElearning';
 import { ExportContactsEleves } from './ExportContactsEleves';
 import { useApprenantsListRefresh } from '@/hooks/useApprenantsListRefresh';
+import { regrouperParPersonne } from '@/lib/regroupementFiches';
+import { libelleFormation } from '@/lib/inscriptionsMultiples';
+import { RegrouperFichesDialog } from './RegrouperFichesDialog';
 const typeLabels: Record<string, string> = {
   'vtc': 'VTC',
   'vtc-e': 'VTC E',
@@ -91,6 +94,8 @@ export function CRMDashboard({ initialApprenantId, onApprenantOpened, onApprenan
   const [seuilFilter, setSeuilFilter] = useState(false);
   const [selectedApprenantId, setSelectedApprenantId] = useState<string | null>(initialApprenantId || null);
   const [visibleLimit, setVisibleLimit] = useState(INITIAL_VISIBLE_APPRENANTS);
+  const [dossiersDeplies, setDossiersDeplies] = useState<string[]>([]);
+  const [ficheARegrouper, setFicheARegrouper] = useState<{ id: string; prenom: string | null; nom: string | null } | null>(null);
   useApprenantsListRefresh(!selectedApprenantId);
 
   useEffect(() => {
@@ -119,7 +124,7 @@ export function CRMDashboard({ initialApprenantId, onApprenantOpened, onApprenan
         'mode_financement', 'organisme_financeur',
         'montant_ttc', 'montant_paye',
         'date_formation_catalogue', 'date_examen_theorique',
-        'type_examen', 'b2_vierge', 'numero_dossier_cma', 'notes', 'auth_user_id', 'abandonnee',
+        'type_examen', 'b2_vierge', 'numero_dossier_cma', 'notes', 'auth_user_id', 'abandonnee', 'dossier_principal_id',
       ].join(', ');
       const pageSize = 1000;
       let from = 0;
@@ -182,10 +187,13 @@ export function CRMDashboard({ initialApprenantId, onApprenantOpened, onApprenan
     return filterAndSortApprenants(list, searchQuery);
   }, [apprenants, searchQuery, formationFilter, seuilFilter, seuils.data]);
 
-  const displayedApprenants = useMemo(() => {
-    const unique = dedupeByStableId(filteredApprenants);
-    return unique.slice(0, visibleLimit);
-  }, [filteredApprenants, visibleLimit]);
+  // Une carte par personne : les dossiers reliés (plusieurs formations, fiches regroupées) sont réunis.
+  // Les compteurs du haut restent calculés par dossier d'inscription.
+  const groupesPersonnes = useMemo(
+    () => regrouperParPersonne(dedupeByStableId(filteredApprenants) as any[], apprenants as any[]),
+    [filteredApprenants, apprenants],
+  );
+  const displayedGroupes = useMemo(() => groupesPersonnes.slice(0, visibleLimit), [groupesPersonnes, visibleLimit]);
 
   const stats = useMemo(() => {
     const byType = apprenants.reduce((acc, a) => {
@@ -323,13 +331,14 @@ export function CRMDashboard({ initialApprenantId, onApprenantOpened, onApprenan
         <div className="text-center py-12 text-muted-foreground">Aucun apprenant trouvé</div>
       ) : (
         <>
-          {filteredApprenants.length > displayedApprenants.length && (
+          {groupesPersonnes.length > displayedGroupes.length && (
             <div className="text-sm text-muted-foreground">
-              {displayedApprenants.length} résultats affichés sur {filteredApprenants.length}. Affinez la recherche pour ouvrir la fiche plus vite.
+              {displayedGroupes.length} résultats affichés sur {groupesPersonnes.length}. Affinez la recherche pour ouvrir la fiche plus vite.
             </div>
           )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {displayedApprenants.map((apprenant, index) => {
+          {displayedGroupes.map(({ representant: apprenant, dossiers, racine }, index) => {
+            const deplie = dossiersDeplies.includes(racine);
             const typeLabel = typeLabels[apprenant.type_apprenant || ''] || apprenant.type_apprenant || '-';
             const typeColor = typeColors[apprenant.type_apprenant || ''] || 'bg-muted text-muted-foreground';
             const financementLabel = financementLabels[apprenant.mode_financement || ''] || apprenant.mode_financement || '-';
@@ -425,6 +434,9 @@ export function CRMDashboard({ initialApprenantId, onApprenantOpened, onApprenan
                         Voir fiche
                       </DropdownMenuItem>
                       <DropdownMenuItem>Modifier</DropdownMenuItem>
+                      <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setFicheARegrouper({ id: apprenant.id, prenom: apprenant.prenom, nom: apprenant.nom }); }}>
+                        Regrouper les fiches
+                      </DropdownMenuItem>
                       <DropdownMenuItem className="text-destructive">Supprimer</DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -477,6 +489,31 @@ export function CRMDashboard({ initialApprenantId, onApprenantOpened, onApprenan
                   })()}
                 </div>
 
+                {dossiers.length > 1 && (
+                  <div className="mt-3 rounded-md border bg-muted/40 p-2 text-sm" data-testid="dossiers-carte" onClick={(e) => e.stopPropagation()}>
+                    <button type="button" aria-expanded={deplie} className="flex w-full items-center justify-between gap-2 text-left font-medium"
+                      onClick={() => setDossiersDeplies((p) => (deplie ? p.filter((r) => r !== racine) : [...p, racine]))}>
+                      <span>{dossiers.length} formations : {dossiers.map((d: any) => libelleFormation(d.formation_choisie)).join(' · ')}</span>
+                      <ChevronDown className={`w-4 h-4 shrink-0 transition-transform ${deplie ? 'rotate-180' : ''}`} />
+                    </button>
+                    {deplie && (
+                      <ul className="mt-2 space-y-1">
+                        {dossiers.map((d: any) => (
+                          <li key={d.id}>
+                            <button type="button" className="flex w-full flex-wrap items-center gap-2 rounded px-2 py-1 text-left hover:bg-background" onClick={() => ouvrirApprenant(d.id)}>
+                              <span className="flex-1 min-w-0">{libelleFormation(d.formation_choisie)}</span>
+                              {d.auth_user_id && <Badge variant="secondary">Compte actif ici</Badge>}
+                              {d.statut === 'prospect' && <Badge variant="outline">Prospect</Badge>}
+                              {d.abandonnee && <Badge variant="outline">Annulée</Badge>}
+                              <span className="text-xs text-primary">Ouvrir</span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+
                 <div className="mt-4 pt-4 border-t border-border flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     <span className={`px-2.5 py-1 rounded-full text-xs font-medium ${financementColor}`}>
@@ -495,7 +532,7 @@ export function CRMDashboard({ initialApprenantId, onApprenantOpened, onApprenan
             );
           })}
           </div>
-          {filteredApprenants.length > displayedApprenants.length && (
+          {groupesPersonnes.length > displayedGroupes.length && (
             <div className="flex justify-center">
               <Button variant="outline" onClick={() => setVisibleLimit((limit) => limit + 80)}>
                 Afficher plus
@@ -503,6 +540,13 @@ export function CRMDashboard({ initialApprenantId, onApprenantOpened, onApprenan
             </div>
           )}
         </>
+      )}
+      {ficheARegrouper && (
+        <RegrouperFichesDialog
+          open
+          onOpenChange={(ouvert) => { if (!ouvert) setFicheARegrouper(null); }}
+          apprenant={ficheARegrouper}
+        />
       )}
     </div>
   );

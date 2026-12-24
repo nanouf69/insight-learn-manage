@@ -68,6 +68,7 @@ import { FactureCommuneFC } from "./FactureCommuneFC";
 import { DebloquerAttestationFC } from "./DebloquerAttestationFC";
 import { chargerPreuvesPapier } from "@/lib/fcSignaturesPapier";
 import { facturePourAttestationFC, factureFCReglee } from "@/lib/factureAttestationFC";
+import { BoutonCompteDossier } from "@/components/crm/DossiersPersonne";
 import { aPreuveSignatureEmargement } from "@/lib/preuveSignatureEmargement";
 import { MarquerPresentButton, estAbsentSession } from "./MarquerPresentButton";
 import { MODULES_DATA } from "@/components/cours-en-ligne/formations-data";
@@ -1006,6 +1007,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
             code_postal,
             ville,
             auth_user_id,
+            dossier_principal_id,
              mot_de_passe_plateforme,
             date_debut_cours_en_ligne,
             date_fin_cours_en_ligne,
@@ -5300,15 +5302,13 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
                             />
                           )}
 
-                          <Button
-                            size="sm"
-                            variant={apprenant.auth_user_id ? "outline" : "default"}
+                          <BoutonCompteDossier
+                            apprenant={apprenant}
+                            compact
                             className="h-8 gap-1 text-xs"
-                            onClick={(e) => { e.stopPropagation(); openAccountDialog(apprenant); }}
-                          >
-                            <KeyRound className="w-3.5 h-3.5" />
-                            {apprenant.auth_user_id ? "Configurer l'accès" : "Créer un compte"}
-                          </Button>
+                            onConfigurer={() => openAccountDialog(apprenant)}
+                            onActive={() => refetchApprenants()}
+                          />
                         </div>
                       </div>
     );
