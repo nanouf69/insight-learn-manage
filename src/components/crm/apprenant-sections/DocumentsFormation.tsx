@@ -139,6 +139,7 @@ export function DocumentsFormation({ apprenant, premiereActivite, derniereActivi
         const formation: 'VTC' | 'TAXI' = typeApp.includes('TAXI') ? 'TAXI' : 'VTC';
         const dateFin = apprenant.date_fin_formation || apprenant.date_debut_formation || new Date().toISOString().split('T')[0];
         await generateAttestationFCVTC({
+          apprenantId: apprenant.id,
           nom: apprenant.nom,
           prenom: apprenant.prenom,
           dateFin,
@@ -330,6 +331,7 @@ export function DocumentsFormation({ apprenant, premiereActivite, derniereActivi
       const dateFin = apprenant.date_fin_formation || apprenant.date_debut_formation || new Date().toISOString().split('T')[0];
 
       const result = await generateAttestationFCVTC({
+        apprenantId: apprenant.id,
         nom: apprenant.nom,
         prenom: apprenant.prenom,
         dateFin,

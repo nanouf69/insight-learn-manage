@@ -2540,6 +2540,8 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
     const fc: any = (financeursFCMap as any)?.[apprenant.id] || {};
     return {
       data: {
+        apprenantId: apprenant.id,
+        sessionId: session.id,
         nom: apprenant.nom,
         prenom: apprenant.prenom,
         dateFin: sessionApprenant?.date_fin_personnalisee || session.dateFin || apprenant.date_fin_formation || apprenant.date_debut_formation || new Date().toISOString().split('T')[0],
@@ -4898,11 +4900,14 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
                               className="h-8 gap-1.5 text-muted-foreground hover:text-primary"
                               title="Attestation Formation Continue VTC"
                               onClick={async () => {
+                                try {
                                 const ctrl = await controlerAttestationFC(apprenant.id);
                                 if (!ctrl.autorise) { toast({ title: "Attestation bloquée", description: messageRefusAttestationFC(ctrl), variant: "destructive" }); return; }
                                 const typeApp = `${apprenant.type_apprenant || ''} ${apprenant.formation_choisie || ''}`.toUpperCase();
                                 const formation: 'VTC' | 'TAXI' = typeApp.includes('TAXI') ? 'TAXI' : 'VTC';
-                                generateAttestationFCVTC({
+                                await generateAttestationFCVTC({
+                                  apprenantId: apprenant.id,
+                                  sessionId: session.id,
                                   nom: apprenant.nom,
                                   prenom: apprenant.prenom,
                                   dateFin: sessionApprenant.date_fin_personnalisee || session.dateFin || apprenant.date_fin_formation || apprenant.date_debut_formation || new Date().toISOString().split('T')[0],
@@ -4916,6 +4921,9 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
                                   formation,
                                 });
                                 toast({ title: "Attestation generee", description: `Attestation FC ${formation} pour ${apprenant.prenom} ${apprenant.nom} telechargee.` });
+                                } catch (error: any) {
+                                  toast({ title: "Attestation bloquée", description: error?.message || "Dates de présence non vérifiées.", variant: "destructive" });
+                                }
                               }}
                             >
                               <GraduationCap className="w-4 h-4" />

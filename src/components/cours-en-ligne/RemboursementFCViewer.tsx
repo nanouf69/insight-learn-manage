@@ -267,6 +267,7 @@ export default function RemboursementFCViewer({ apprenantId, completed, onComple
       setControleAttestation(ctrl);
       if (!ctrl.autorise) { toast.error(messageRefusAttestationFC(ctrl)); return; }
       await generateAttestationFCVTC({
+        apprenantId,
         nom: apprenant.nom || "",
         prenom: apprenant.prenom || "",
         dateFin: apprenant.date_fin_formation || new Date().toISOString().slice(0, 10),

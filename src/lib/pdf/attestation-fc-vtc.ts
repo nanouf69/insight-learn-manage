@@ -2,6 +2,7 @@ import jsPDF from 'jspdf';
 import logoImage from '@/assets/logo-ftransport-2.png';
 import tamponImage from '@/assets/tampon-entreprise.png';
 import signatureImage from '@/assets/signature-dirigeant.png';
+import { chargerDatesPresenceAttestationFC } from '@/lib/attestationFcVerrou';
 
 const COMPANY_INFO = {
   name: 'Services pro Ftransport',
@@ -14,6 +15,8 @@ const COMPANY_INFO = {
 };
 
 interface AttestationFCData {
+  apprenantId: string;
+  sessionId?: string;
   nom: string;
   prenom: string;
   dateFin: string; // YYYY-MM-DD
@@ -46,6 +49,8 @@ export async function generateAttestationFCVTC(
   data: AttestationFCData,
   options?: { returnBlob?: boolean; existingDoc?: jsPDF; addPage?: boolean; returnDoc?: boolean }
 ) {
+  const datesSignees = await chargerDatesPresenceAttestationFC(data.apprenantId, data.sessionId);
+  const derniereDateSignee = datesSignees[datesSignees.length - 1];
   const doc = options?.existingDoc ?? new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   if (options?.existingDoc && options?.addPage) {
     doc.addPage();
@@ -198,24 +203,24 @@ export async function generateAttestationFCVTC(
     doc.setDrawColor(0, 0, 0);
     doc.setLineWidth(0.3);
     doc.setFillColor(240, 240, 240);
-    doc.rect(tableX, y, fCol1W, rowH, 'F');
-    doc.rect(tableX, y, fCol1W, rowH);
-    doc.rect(tableX + fCol1W, y, fCol2W, rowH);
+    const lignes = doc.splitTextToSize(val, fCol2W - 4);
+    const hauteur = Math.max(rowH, lignes.length * 4 + 4);
+    doc.rect(tableX, y, fCol1W, hauteur, 'F');
+    doc.rect(tableX, y, fCol1W, hauteur);
+    doc.rect(tableX + fCol1W, y, fCol2W, hauteur);
     doc.setFont('helvetica', 'bold');
     doc.text(label, tableX + 2, y + 5.5);
     doc.setFont('helvetica', 'normal');
-    doc.text(val, tableX + fCol1W + 2, y + 5.5);
-    y += rowH;
+    doc.text(lignes, tableX + fCol1W + 2, y + 5.5);
+    y += hauteur;
   };
 
-  const dateDebutFR = data.dateDebut ? formatDateFR(data.dateDebut) : formatDateFR(data.dateFin);
-  const dateFinFR = formatDateFR(data.dateFin);
-  drawFormRow('DATE DE LA FORMATION', `Du ${dateDebutFR} AU ${dateFinFR}`);
+  drawFormRow('DATE DE LA FORMATION', datesSignees.map(formatDateFR).join(' et '));
   drawFormRow('HORAIRES', 'DE 09H00-12H00 / 13H00-17H00');
   drawFormRow('NOMBRE D\'HEURES', '14H');
 
-  // Date d'expiration = dateFin + 5 ans
-  const finParts = data.dateFin.split('-').map(Number);
+  // Date d'expiration = dernière journée signée + 5 ans
+  const finParts = derniereDateSignee.split('-').map(Number);
   const expYear = finParts[0] + 5;
   const dateExpFR = `${String(finParts[2]).padStart(2, '0')}/${String(finParts[1]).padStart(2, '0')}/${expYear}`;
   drawFormRow('DATE EXPIRATION', dateExpFR);
