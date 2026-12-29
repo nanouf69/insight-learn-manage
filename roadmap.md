@@ -1,4 +1,7 @@
 # Roadmap — chantiers ouverts (13/11/2026)
+## Sessions JEBABLI — 29/12/2026
+- [x] Diagnostic réel en lecture seule : novembre sur Haythem JEBABLI, décembre sur hayhem jebabli ; deux dossiers sans lien, deux comptes, adresses différentes, dates de naissance non confirmées. Les droits de lecture administrateur existent ; aucune inscription modifiée. Contrôle écran réel refusé par le compte disponible (accès cours expiré).
+- [ ] Identifier avec le dirigeant si ces deux fiches concernent bien la même personne ; aucun regroupement automatique ni contournement de la protection « deux comptes ».
 ## Plusieurs formations pour un même compte — 24/12/2026
 - [x] Base (0384, additive) : lien entre dossiers d'une même personne, ajout d'une formation sans compte ni mail, rejeu/doublon/concurrence, bascule élève et administrateur, adresse unique ; 16 contrôles sur base jetable PASS ; fiches réelles relues identiques avant/après.
 - [x] Écrans : « Ajouter une formation » et liste des formations sur la fiche CRM, « Mes formations » dans l'espace élève ; 8 parcours navigateur fictifs PASS, 10 tests + 111 voisins PASS, build OK. Envoi automatique des accès et fermeture après attestation adaptés et déployés.
