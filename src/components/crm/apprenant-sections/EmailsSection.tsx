@@ -22,6 +22,8 @@ import { MODELES_EMAIL_CPF } from "@/lib/modelesEmailCpf";
 import { MODELES_EMAIL_ENTRAINEMENT } from "@/lib/modelesEmailEntrainement";
 import { corpsConvocationAvecAccueil } from "@/lib/convocationFormation";
 import { useToast } from "@/hooks/use-toast";
+import { ToastAction } from "@/components/ui/toast";
+import { resultatEnvoiMail } from "@/lib/envoiMailSession";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 interface EmailsSectionProps {
@@ -603,7 +605,7 @@ export function EmailsSection({ apprenant }: EmailsSectionProps) {
 
   // Send email mutation
   const sendMutation = useMutation({
-    mutationFn: async ({ subject, body, attachments }: { subject: string; body: string; attachments: AttachmentFile[] }) => {
+    mutationFn: async ({ subject, body, attachments, forcer }: { subject: string; body: string; attachments: AttachmentFile[]; forcer?: boolean }) => {
       if (!apprenant.email) {
         throw new Error("L'apprenant n'a pas d'adresse email");
       }
@@ -621,13 +623,31 @@ export function EmailsSection({ apprenant }: EmailsSectionProps) {
             contentType: attachment.contentType,
             contentBytes: attachment.contentBytes,
           })),
+          ...(forcer ? { forceSend: true } : {}),
         },
       });
 
       if (error) throw error;
-      return data;
+      const resultat = resultatEnvoiMail(data);
+      if (resultat === 'echec') throw new Error((data as any)?.error || "L'envoi n'a pas abouti.");
+      return { resultat, subject, body, attachments };
     },
-    onSuccess: () => {
+    onSuccess: (r) => {
+      if (r.resultat === 'doublon') {
+        // Rien n'est parti : le même mail a déjà été envoyé depuis moins de 24 h. Le renvoi reste un clic explicite.
+        toast({
+          title: "Mail non renvoyé",
+          description: `Le même mail a déjà été envoyé à ${apprenant.email} il y a moins de 24 h. Rien n'est parti cette fois.`,
+          variant: "destructive",
+          duration: 120000,
+          action: (
+            <ToastAction altText="Renvoyer quand même" onClick={() => sendMutation.mutate({ subject: r.subject, body: r.body, attachments: r.attachments, forcer: true })}>
+              Renvoyer quand même
+            </ToastAction>
+          ),
+        });
+        return;
+      }
       queryClient.invalidateQueries({ queryKey: ['emails', apprenant.id] });
       setIsComposeOpen(false);
       resetComposeState();
@@ -662,10 +682,13 @@ export function EmailsSection({ apprenant }: EmailsSectionProps) {
           subject: email.subject,
           body,
           attachments: [],
+          // « Renvoyer » est une demande explicite : la protection 24 h ne doit pas l'annuler en silence.
+          forceSend: true,
         },
       });
 
       if (error) throw error;
+      if (resultatEnvoiMail(data) !== 'envoye') throw new Error((data as any)?.error || "Le renvoi n'a pas abouti.");
       return data;
     },
     onSuccess: () => {

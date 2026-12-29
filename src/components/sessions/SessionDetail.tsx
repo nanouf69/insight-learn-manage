@@ -77,6 +77,8 @@ import { MODULES_DATA } from "@/components/cours-en-ligne/formations-data";
 import { ALL_MODULES, FORMATION_MODULES, MANAGED_MODULE_IDS, DEFAULT_MODULES_BY_TYPE } from "@/components/cours-en-ligne/modules-config";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { ToastAction } from "@/components/ui/toast";
+import { bilanEnvoiMails, resultatEnvoiMail, type ResultatEnvoiMail } from "@/lib/envoiMailSession";
 import { reouvrirApresConfiguration } from "@/components/crm/apprenant-sections/desactiverCompte";
 import { generateEmargementPDF } from "./EmargementGenerator";
 import { generateEmargementIndividuelPDF, AgendaDaySlot } from "./EmargementIndividuelGenerator";
@@ -3859,6 +3861,36 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
     setEmailPreview({ templateId: 'relance-dossier-bienvenue', apprenant, subject, body, label: 'Relance dossier de bienvenue' });
   };
 
+  type MailSession = { apprenantId: string; to: string; subject: string; body: string };
+  // Le serveur ne renvoie pas un mail identique parti depuis moins de 24 h : l'écran le dit, et seul un clic explicite force le renvoi.
+  const envoyerMailSession = async (m: MailSession, forcer = false): Promise<ResultatEnvoiMail> => {
+    try {
+      const { data, error } = await supabase.functions.invoke('sync-outlook-emails', {
+        body: { action: 'send', apprenantId: m.apprenantId, userEmail: 'contact@ftransport.fr', to: m.to, subject: m.subject, body: m.body, ...(forcer ? { forceSend: true } : {}) },
+      });
+      return resultatEnvoiMail(data, error);
+    } catch {
+      return 'echec';
+    }
+  };
+  const proposerRenvoi = (doublons: MailSession[]) => {
+    if (doublons.length === 0) return;
+    toast({
+      title: doublons.length === 1 ? "Mail non renvoyé" : `${doublons.length} mails non renvoyés`,
+      description: `Déjà envoyé il y a moins de 24 h à : ${doublons.map(d => d.to).join(', ')}. Rien n'est parti cette fois.`,
+      variant: "destructive",
+      duration: 120000,
+      action: (
+        <ToastAction altText="Renvoyer quand même" onClick={async () => {
+          let ok = 0, ko = 0;
+          for (const d of doublons) ((await envoyerMailSession(d, true)) === 'envoye' ? ok++ : ko++);
+          toast({ title: ko ? "Renvoi incomplet" : "Renvoi effectué", description: bilanEnvoiMails(ok, 0, ko), variant: ko ? "destructive" : undefined });
+          await queryClient.invalidateQueries({ queryKey: ['convocations-sent'] });
+        }}>Renvoyer quand même</ToastAction>
+      ),
+    });
+  };
+
   const handleConfirmSendEmail = async () => {
     if (!emailPreview) return;
     const { apprenant, subject, body } = emailPreview;
@@ -3867,23 +3899,17 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
     setSendingEmailForApprenant(apprenant.id);
     setEmailPreview(null);
 
-    try {
-      await supabase.functions.invoke('sync-outlook-emails', {
-        body: {
-          action: 'send',
-          apprenantId: apprenant.id,
-          userEmail: 'contact@ftransport.fr',
-          to: apprenant.email,
-          subject,
-          body,
-        },
-      });
+    const mail: MailSession = { apprenantId: apprenant.id, to: apprenant.email, subject, body };
+    const resultat = await envoyerMailSession(mail);
+    if (resultat === 'envoye') {
       toast({
         title: "Email envoyé",
         description: `"${label}" envoyé à ${apprenant.prenom} ${apprenant.nom}.`,
       });
       await queryClient.invalidateQueries({ queryKey: ['convocations-sent'] });
-    } catch {
+    } else if (resultat === 'doublon') {
+      proposerRenvoi([mail]);
+    } else {
       toast({
         title: "Erreur",
         description: `Échec de l'envoi à ${apprenant.prenom} ${apprenant.nom}.`,
@@ -3943,6 +3969,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
     setBulkSending(true);
     let sent = 0;
     let failed = 0;
+    const doublons: MailSession[] = [];
 
     for (const apprenant of apprenants) {
       const subject = useEditedSubject ? replaceTemplateVars(editedSubject, apprenant) : replaceTemplateVars(template.subject_template, apprenant);
@@ -3951,27 +3978,17 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
       const body = estModeleConvocationFormation(template.id)
         ? habillerConvocation(apprenant, bodyBrut).html
         : template.id === 'confirmation-formation-continue' ? corpsConvocationAvecAccueil(bodyBrut) : bodyBrut;
-      try {
-        await supabase.functions.invoke('sync-outlook-emails', {
-          body: {
-            action: 'send',
-            apprenantId: apprenant.id,
-            userEmail: 'contact@ftransport.fr',
-            to: apprenant.email,
-            subject,
-            body,
-          },
-        });
-        sent++;
-      } catch {
-        failed++;
-      }
+      const mail: MailSession = { apprenantId: apprenant.id, to: apprenant.email, subject, body };
+      const resultat = await envoyerMailSession(mail);
+      if (resultat === 'envoye') sent++; else if (resultat === 'doublon') doublons.push(mail); else failed++;
     }
 
     toast({
       title: "Envoi groupé terminé",
-      description: `${sent} email(s) envoyé(s)${failed > 0 ? `, ${failed} échec(s)` : ''}.`,
+      description: bilanEnvoiMails(sent, doublons.length, failed),
+      variant: failed > 0 ? "destructive" : undefined,
     });
+    proposerRenvoi(doublons);
     await queryClient.invalidateQueries({ queryKey: ['convocations-sent'] });
     setBulkSending(false);
     setSelectedApprenants(new Set());
@@ -4018,29 +4035,20 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
     setBulkSending(true);
     let sent = 0;
     let failed = 0;
+    const doublons: MailSession[] = [];
 
     for (const item of items) {
-      try {
-        await supabase.functions.invoke('sync-outlook-emails', {
-          body: {
-            action: 'send',
-            apprenantId: item.apprenant.id,
-            userEmail: 'contact@ftransport.fr',
-            to: item.apprenant.email,
-            subject: item.subject,
-            body: item.body,
-          },
-        });
-        sent++;
-      } catch {
-        failed++;
-      }
+      const mail: MailSession = { apprenantId: item.apprenant.id, to: item.apprenant.email, subject: item.subject, body: item.body };
+      const resultat = await envoyerMailSession(mail);
+      if (resultat === 'envoye') sent++; else if (resultat === 'doublon') doublons.push(mail); else failed++;
     }
 
     toast({
-      title: "Convocations envoyées",
-      description: `${sent} convocation(s) envoyée(s)${failed > 0 ? `, ${failed} échec(s)` : ''}.`,
+      title: sent > 0 ? "Convocations envoyées" : "Aucune convocation envoyée",
+      description: bilanEnvoiMails(sent, doublons.length, failed),
+      variant: failed > 0 ? "destructive" : undefined,
     });
+    proposerRenvoi(doublons);
     await queryClient.invalidateQueries({ queryKey: ['convocations-sent'] });
     setBulkSending(false);
     setSelectedApprenants(new Set());
