@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Calendar, ExternalLink, Users, MapPin, Loader2 } from "lucide-react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
+import { lireDossiersPersonne } from "@/lib/inscriptionsMultiples";
 
 type SessionRow = {
   id: string;
@@ -19,41 +20,38 @@ type SessionRow = {
   heure_fin: string | null;
 };
 
-export function SessionsTab({ apprenant }: { apprenant: { id: string } }) {
+export function SessionsTab({ apprenant }: { apprenant: { id: string; dossier_principal_id?: string | null } }) {
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(true);
-  const [sessions, setSessions] = useState<Array<SessionRow & { participants: number }>>([]);
-
-  useEffect(() => {
-    (async () => {
-      setLoading(true);
-      const { data: links } = await supabase
-        .from("session_apprenants")
-        .select("session_id, sessions:session_id(id, nom, type_session, date_debut, date_fin, lieu, heure_debut, heure_fin)")
-        .eq("apprenant_id", apprenant.id);
-
+  const { data: sessions = [], isLoading: loading, isError, refetch } = useQuery({
+    queryKey: ["crm-sessions-personne", apprenant.id, apprenant.dossier_principal_id ?? null],
+    queryFn: async () => {
+      const dossiers = await lireDossiersPersonne(apprenant.id, apprenant.dossier_principal_id ?? null);
       const uniq = new Map<string, SessionRow>();
-      (links || []).forEach((l: any) => {
-        if (l.sessions?.id) uniq.set(l.sessions.id, l.sessions);
-      });
-      const ids = Array.from(uniq.keys());
-      let counts: Record<string, number> = {};
-      if (ids.length) {
-        const { data: allLinks } = await supabase
-          .from("session_apprenants")
-          .select("session_id")
-          .in("session_id", ids);
-        (allLinks || []).forEach((r: any) => {
-          counts[r.session_id] = (counts[r.session_id] || 0) + 1;
-        });
+      for (const id of new Set([apprenant.id, ...dossiers.map((d) => d.id)])) {
+        let offset = 0;
+        while (true) {
+          const { data: links, error } = await supabase
+            .from("session_apprenants")
+            .select("session_id, sessions:session_id(id, nom, type_session, date_debut, date_fin, lieu, heure_debut, heure_fin)")
+            .eq("apprenant_id", id).order("session_id").range(offset, offset + 499);
+          if (error) throw error;
+          if (!links?.length) break;
+          for (const l of links as any[]) {
+            if (!l.sessions?.id) throw new Error("Session inscrite non lisible");
+            uniq.set(l.sessions.id, l.sessions);
+          }
+          offset += links.length;
+        }
       }
-      const list = Array.from(uniq.values())
-        .map((s) => ({ ...s, participants: counts[s.id] || 0 }))
-        .sort((a, b) => (b.date_debut || "").localeCompare(a.date_debut || ""));
-      setSessions(list);
-      setLoading(false);
-    })();
-  }, [apprenant.id]);
+      const list = await Promise.all(Array.from(uniq.values()).map(async (s) => {
+        const { count, error } = await supabase.from("session_apprenants")
+          .select("session_id", { count: "exact", head: true }).eq("session_id", s.id);
+        if (error || count == null) throw error ?? new Error("Effectif non lisible");
+        return { ...s, participants: count };
+      }));
+      return list.sort((a, b) => (b.date_debut || "").localeCompare(a.date_debut || "") || a.id.localeCompare(b.id));
+    },
+  });
 
   if (loading) {
     return (
@@ -61,6 +59,13 @@ export function SessionsTab({ apprenant }: { apprenant: { id: string } }) {
         <Loader2 className="w-5 h-5 animate-spin mr-2" /> Chargement des sessions...
       </div>
     );
+  }
+
+  if (isError) {
+    return <Card className="p-6 text-sm text-destructive">
+      Impossible de lire toutes les sessions de cette personne. La liste n’est pas confirmée.
+      <Button variant="outline" className="ml-3" onClick={() => void refetch()}>Réessayer</Button>
+    </Card>;
   }
 
   if (sessions.length === 0) {
@@ -75,6 +80,7 @@ export function SessionsTab({ apprenant }: { apprenant: { id: string } }) {
 
   return (
     <div className="space-y-3">
+      <p className="text-sm text-muted-foreground">{sessions.length} session{sessions.length > 1 ? "s" : ""} d’inscription — tous les dossiers liés de cette personne</p>
       {sessions.map((s) => (
         <Card
           key={s.id}
