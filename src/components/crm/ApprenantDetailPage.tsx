@@ -710,7 +710,7 @@ export default function ApprenantDetailPage({ apprenantId, onBack, onOuvrirDossi
           </Button>
           <Button variant="outline" size="sm" onClick={() => setShowRegrouper(true)}>
             <Users className="w-4 h-4 mr-2" />
-            Regrouper les fiches
+            Fusionner les fiches
           </Button>
           <Button
             variant={(apprenant as any).abandonnee ? "default" : "outline"}

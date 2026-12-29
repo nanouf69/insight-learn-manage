@@ -73,7 +73,9 @@ export function detecterAnomalies(d: DossierAnomalie, c: ContexteAnomalies): Ano
     if (!d.email || !d.email.trim()) {
       out.push({ code: "sans_email", titre: "Compte non créé", cause: `Accès prévus depuis le ${fr(debut!)}, mais la fiche n'a pas d'adresse e-mail : aucun compte ne peut être créé.`, action: { type: "aucune" }, conseil: "Renseignez l'adresse e-mail sur la fiche." });
     } else if (essai && !essai.succes && essai.ignore) {
-      out.push({ code: "compte_bloque", titre: "Compte non créé — décision à prendre", cause: `Accès prévus depuis le ${fr(debut!)}. Dernier essai automatique le ${horodate(essai.date)} : « ${essai.erreur ?? "refus sans motif enregistré"} ».`, action: { type: "aucune" }, conseil: "Cette adresse a déjà un compte sur une autre fiche : regroupez les fiches (« Regrouper les fiches ») ou laissez ainsi si c'est voulu." });
+      out.push({ code: "compte_bloque", titre: "Compte non créé — décision à prendre", cause: `Accès prévus depuis le ${fr(debut!)}. Dernier essai automatique le ${horodate(essai.date)} : « ${essai.erreur ?? "refus sans motif enregistré"} ».`, action: { type: "aucune" }, conseil: c.doublons.length
+        ? "Cette adresse a déjà un compte sur une autre fiche : fusionnez-les avec le bouton du doublon signalé ci-dessous, ou laissez ainsi si c'est voulu."
+        : "Cette adresse a déjà un compte sur une autre fiche : utilisez « Fusionner les fiches » ou laissez ainsi si c'est voulu." });
     } else {
       out.push({
         code: "compte_non_cree", titre: "Compte non créé à la date prévue",

@@ -125,6 +125,13 @@ class Contrat(unittest.TestCase):
         self.assertEqual(val(f"SELECT string_agg(auth_user_id::text||coalesce(dossier_principal_id::text,'-'), ',' ORDER BY id) FROM apprenants WHERE id IN ('{C1}','{C2}')"), f'{UC1}-,{UC2}-')
 
     def test_05b_deux_comptes_deux_adresses_prenom_mal_ecrit(self):
+        # même adresse seule (alerte « même adresse e-mail ») : fusion possible, jamais sans confirmation
+        m1, m2 = a(53), a(54)
+        for i, nom, tel in ((m1, 'MEMEMAIL', '0699000021'), (m2, 'AUTRENOM', '0699000022')):
+            sql(f"INSERT INTO apprenants(id,nom,prenom,email,telephone,statut) VALUES ('{i}','{nom}','Alex','meme@example.test','{tel}','inscrit')")
+        self.assertIn('P0654', err(rattacher(54, m1, m2)))
+        self.assertIn('"etat": "regroupe"', val(rattacher(54, m1, m2, conf='{nom_different,doublon_inscription}')))
+        sql("DELETE FROM net.appels")
         g1, g2, g3, v1, v2 = a(50), a(51), a(52), u(50), u(51)
         for i, prenom, mail, compte in ((g1, 'Haythem', 'haythem@example.test', v1), (g2, 'hayhem', 'haithem@example.test', v2), (g3, 'Samir', 'samir@example.test', None)):
             sql(f"INSERT INTO apprenants(id,nom,prenom,email,telephone,auth_user_id,statut,formation_choisie) VALUES ('{i}','FICTIF','{prenom}','{mail}','0699000011',{q(compte)},'inscrit','continue-vtc')")
@@ -289,7 +296,7 @@ class Contrat(unittest.TestCase):
         self.assertNotEqual(val(admin("SELECT count(*) FROM rattachements_dossiers")), '0')
         self.assertIn('permission denied', err(admin("DELETE FROM rattachements_dossiers")))
         self.assertIn('permission denied', err(admin("UPDATE rattachements_dossiers SET actif=false")))
-        self.assertEqual(val("SELECT count(*) FROM apprenants WHERE id::text LIKE 'a1a1a1a1%'"), str(len(FICHES) + 3))
+        self.assertEqual(val("SELECT count(*) FROM apprenants WHERE id::text LIKE 'a1a1a1a1%'"), str(len(FICHES) + 5))
 
 def main():
     subprocess.run(base.AS_USER + [base.INITDB, '-D', base.DATA, '-A', 'trust', '--no-locale', '-E', 'UTF8', '-U', 'lovable'], env=base.ENV, check=True, stdout=subprocess.DEVNULL)

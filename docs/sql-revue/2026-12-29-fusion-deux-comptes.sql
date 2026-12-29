@@ -102,9 +102,9 @@ BEGIN
     WHERE COALESCE(d.dossier_principal_id, d.id) IN (v_ra, v_rb) AND d.deleted_at IS NULL
     GROUP BY COALESCE(d.dossier_principal_id, d.id)) x;
 
-  IF NOT ((v_nom AND (v_email OR v_tel OR v_naiss IS TRUE)) OR (v_email AND v_tel) OR v_proche) THEN
+  IF NOT ((v_nom AND (v_email OR v_tel OR v_naiss IS TRUE)) OR v_email OR v_proche) THEN
     v_blocages := v_blocages || jsonb_build_object('code', 'P0651', 'message',
-      'Identité non prouvée : pour regrouper deux fiches il faut le même nom avec la même adresse e-mail, le même téléphone ou la même date de naissance. Un simple homonyme ne peut pas être regroupé.');
+      'Identité non prouvée : pour regrouper deux fiches il faut le même nom avec la même adresse e-mail, le même téléphone ou la même date de naissance, ou bien la même adresse e-mail sur les deux fiches. Un simple homonyme ne peut pas être regroupé.');
   END IF;
   IF v_naiss IS FALSE THEN
     v_blocages := v_blocages || jsonb_build_object('code', 'P0651', 'message',

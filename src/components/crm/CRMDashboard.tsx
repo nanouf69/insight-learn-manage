@@ -435,7 +435,7 @@ export function CRMDashboard({ initialApprenantId, onApprenantOpened, onApprenan
                       </DropdownMenuItem>
                       <DropdownMenuItem>Modifier</DropdownMenuItem>
                       <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setFicheARegrouper({ id: apprenant.id, prenom: apprenant.prenom, nom: apprenant.nom }); }}>
-                        Regrouper les fiches
+                        Fusionner les fiches
                       </DropdownMenuItem>
                       <DropdownMenuItem className="text-destructive">Supprimer</DropdownMenuItem>
                     </DropdownMenuContent>

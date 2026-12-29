@@ -1,6 +1,6 @@
 # Roadmap — chantiers ouverts (13/11/2026)
 ## Sessions JEBABLI — 29/12/2026
-- [ ] Fusion depuis l'alerte de doublon (29/12, 17:29) : bouton « Fusionner avec… », choix du compte à garder, retour possible ; écran et fonctions testés sur fictif. Reste l'activation de `docs/sql-revue/2026-12-29-fusion-deux-comptes.sql` sur le site en ligne, en attente de l'accord du dirigeant.
+- [x] Fusion depuis l'alerte de doublon (accord 17:34, activée par la migration 0388) : bouton « Fusionner avec… », choix du compte à garder, séparation possible ; aucune fiche réelle fusionnée par l'activation. Publication de l'écran par le dirigeant.
 - [x] Diagnostic réel en lecture seule : novembre sur Haythem JEBABLI, décembre sur hayhem jebabli ; deux dossiers sans lien, deux comptes, adresses différentes, dates de naissance non confirmées. Les droits de lecture administrateur existent ; aucune inscription modifiée. Contrôle écran réel refusé par le compte disponible (accès cours expiré).
 - [x] Attestation FC JEBABLI (réponse 17:28) : refus de modifier les signatures et la règle serveur ; produire l'attestation PDF datée du 17/11/2026 et du 24/12/2026, jours où il a signé, sans écriture en base ni mail.
 - [ ] Identité non confirmée (29/12 à 17:23 UTC, « atten je sais pas si c la mem eperosnnes ») : les deux fiches restent séparées, aucune liaison ni fusion. Preuves lues : même nom et même téléphone 0609385289, e-mails différents (haythem_jebabli@hotmail.fr / haithem_jebabli@hotmail.fr), prénoms orthographiés différemment, aucune date de naissance sur aucune des deux fiches.

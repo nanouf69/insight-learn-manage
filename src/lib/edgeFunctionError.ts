@@ -16,7 +16,11 @@ export async function readEdgeFunctionError(
       const raw = await (ctx as Response).clone().text();
       if (raw) {
         try {
-          const parsed = JSON.parse(raw) as { error?: string; details?: string };
+          const parsed = JSON.parse(raw) as { error?: string; code?: string; linked_to?: { nom?: string | null; prenom?: string | null } };
+          if (parsed?.code === "email_already_linked") {
+            const autre = `${parsed.linked_to?.prenom ?? ""} ${parsed.linked_to?.nom ?? ""}`.trim();
+            return `Un compte existe déjà avec cette adresse e-mail sur une autre fiche${autre ? ` (${autre})` : ""}. Rien n'a été modifié. Si c'est la même personne, ouvrez la fiche et cliquez sur « Fusionner les fiches ».`;
+          }
           if (parsed?.error) return parsed.error;
         } catch {
           return raw;

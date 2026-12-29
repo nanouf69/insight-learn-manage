@@ -1,3 +1,4 @@
+import { readEdgeFunctionError } from "@/lib/edgeFunctionError";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 import { compteSurAutreDossier, messageErreurRegroupement, regrouperParPersonne, resumeDonnees } from "@/lib/regroupementFiches";
@@ -83,5 +84,12 @@ describe("identité de la fiche principale", () => {
     expect(pdf.fileName).not.toMatch(/MOUNIR[_-]mounir|mounir[_-]MOUNIR/i);
     expect(rows.map((r) => [r.id, r.signedAt, r.signature])).toEqual(sources.map((s) => [s.id, s.signed_at, s.signature_data_url]));
     expect(JSON.stringify(sources)).toBe(copie);
+  });
+});
+
+describe("compte déjà sur une autre fiche", () => {
+  it("le refus de création nomme l'autre fiche et oriente vers la fusion", async () => {
+    const m = await readEdgeFunctionError({ context: new Response(JSON.stringify({ error: "x", code: "email_already_linked", linked_to: { prenom: "Élève", nom: "FICTIF" } })) });
+    expect(m).toContain("Élève FICTIF"); expect(m).toContain("Fusionner les fiches");
   });
 });

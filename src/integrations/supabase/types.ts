@@ -15399,6 +15399,10 @@ export type Database = {
       regroupement_donnees_dossier: { Args: { p_id: string }; Returns: Json }
       regroupement_norm_nom: { Args: { t: string }; Returns: string }
       regroupement_norm_tel: { Args: { t: string }; Returns: string }
+      regroupement_prenom_proche: {
+        Args: { a: string; b: string }
+        Returns: boolean
+      }
       releve_demander_resolution: {
         Args: Record<PropertyKey, never>
         Returns: undefined
