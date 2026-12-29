@@ -13,6 +13,7 @@ from multi_inscriptions_sql_contract import sql, err, as_user, ADMIN, S1
 MIGRATION = base.ROOT / 'docs/sql-revue/2026-12-24-regroupement-fiches.sql'
 IDENTITE = base.ROOT / 'docs/sql-revue/2026-12-24-identite-fiche-principale.sql'
 FUSION = base.ROOT / 'docs/sql-revue/2026-12-29-fusion-deux-comptes.sql'
+ORTHO = base.ROOT / 'docs/sql-revue/2026-12-29-fusion-orthographe-attestation.sql'
 val = sql
 def a(n): return f'a1a1a1a1-0000-4000-8000-{n:012d}'
 def u(n): return f'b1b1b1b1-0000-4000-8000-{n:012d}'
@@ -66,6 +67,8 @@ def build():
     sql(MIGRATION.read_text()); sql(MIGRATION.read_text())
     sql(IDENTITE.read_text()); sql(IDENTITE.read_text())
     sql(FUSION.read_text()); sql(FUSION.read_text())
+    fusion = ORTHO.read_text(); fusion = fusion[fusion.index('CREATE OR REPLACE FUNCTION public.rattacher_fiches_existantes'):]
+    sql(fusion); sql(fusion)
     assert val("SELECT count(*) FROM rattachements_dossiers") == '0'
     print('[t] migration appliquée deux fois ; garde d\'envoi posée :',
           'app.regroupement_sans_envoi' in val("SELECT prosrc FROM pg_proc WHERE proname='verifier_acces_apres_modification_apprenant'"))
@@ -152,6 +155,16 @@ class Contrat(unittest.TestCase):
         sans_maj = "SELECT count(*) FROM apprenants WHERE dossier_principal_id IN ('%s','%s')" % (g1, g2)
         self.assertEqual(val(sans_maj), '0')
 
+    def test_05c_orthographe_de_l_autre_fiche_puis_retour_exact(self):
+        i1, i2, e = identites(F1), identites(F2), empreinte(False)
+        sql("DELETE FROM net.appels")
+        self.assertIn('regroupe', val(rattacher(57, F1, F2, None, '{nom_different,orthographe_rattachee}')))
+        self.assertEqual(val(f"SELECT string_agg(DISTINCT prenom||' '||nom, ',') FROM apprenants WHERE id IN ('{F1}','{F2}')"), 'Karim BENALY')
+        self.assertEqual(val("SELECT count(*) FROM net.appels"), '0')
+        rid = val(f"SELECT id FROM rattachements_dossiers WHERE operation_id='{op(57)}'")
+        self.assertIn('"etat": "delie"', val(admin(f"SELECT public.delier_fiches_regroupees('{rid}','essai')")))
+        self.assertEqual((identites(F1), identites(F2), empreinte(False)), (i1, i2, e))
+
     def test_06_doublon_exact_et_nom_different_demandent_confirmation(self):
         self.assertIn('P0654', err(rattacher(60, D1, D2)))
         self.assertIn('P0654', err(rattacher(60, D1, D2, conf='{nom_different}')))
@@ -162,7 +175,7 @@ class Contrat(unittest.TestCase):
         self.assertIn('"etat": "regroupe"', val(rattacher(61, F1, F2, conf='{nom_different}')))
         # la fiche principale choisie fait foi ; le nom d'origine de la fiche rattachée reste au journal
         self.assertEqual(val(f"SELECT nom FROM apprenants WHERE id='{F2}'"), 'BENALI')
-        self.assertEqual(val(f"SELECT dossiers->0->>'nom' FROM rattachements_dossiers WHERE racine_rattachee='{F2}'"), 'BENALY')
+        self.assertEqual(val(f"SELECT dossiers->0->>'nom' FROM rattachements_dossiers WHERE racine_rattachee='{F2}' AND actif"), 'BENALY')
 
     def test_07_compte_change_depuis_la_comparaison(self):
         self.assertIn('P0655', err(rattacher(70, A1, A2, None)))
@@ -278,7 +291,7 @@ class Contrat(unittest.TestCase):
                UPDATE rattachements_dossiers SET dossiers=(SELECT jsonb_agg(e - 'nom' - 'prenom' - 'civilite') FROM jsonb_array_elements(dossiers) e) WHERE racine_rattachee='{F2}'""")
         sql(IDENTITE.read_text())
         self.assertEqual(val(f"SELECT nom FROM apprenants WHERE id='{F2}'"), 'BENALI')
-        self.assertEqual(val(f"SELECT dossiers->0->>'nom' FROM rattachements_dossiers WHERE racine_rattachee='{F2}'"), 'BENALY')
+        self.assertEqual(val(f"SELECT dossiers->0->>'nom' FROM rattachements_dossiers WHERE racine_rattachee='{F2}' AND actif"), 'BENALY')
         sql("DELETE FROM net.appels")
         # emboîtement : D2 déjà rattachée à D1, puis D1 rattachée à une troisième fiche
         sql(f"INSERT INTO apprenants(id,nom,prenom,civilite,email,telephone,statut) VALUES ('{a(40)}','DOUBLON','Samuel','Monsieur','sam@example.test','0666778899','inscrit')")

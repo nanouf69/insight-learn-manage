@@ -434,3 +434,6 @@ Prérequis global des lots serveur à risque : export de la base fait par l'util
 ## Identifiants des sessions — 23/12/2026
 - [x] Bouton « Identifiants » d'une session : crée le compte s'il manque, puis envoie le lien ; raison de chaque échec affichée (individuel, groupé, fiche élève, import).
 - [x] MOUNIR mounir (FC VTC 23–24/12) : compte jamais utilisé rattaché à la fiche de décembre sur choix du dirigeant, fiche de septembre conservée sans compte, opération journalisée ; l'e-mail d'accès reste à envoyer par le bouton « Identifiants ».
+
+## Fusion : orthographe et attestation — 29/12/2026
+- [x] Orthographe à garder choisie à la fusion ; signatures de toutes les fiches comptées ; JEBABLI débloqué (17/11 et 24/12), contrôlé sur la vraie session, aucun mail.

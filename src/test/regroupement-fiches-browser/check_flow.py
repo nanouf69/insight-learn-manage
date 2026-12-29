@@ -53,6 +53,8 @@ async def main():
         await dlg.get_by_label("J'ai vérifié qu'il s'agit bien de la même personne.").check()
         await expect(bouton).to_be_disabled()
         await dlg.get_by_label(re.compile('Les noms ne sont pas écrits de la même façon')).check()
+        await expect(bouton).to_be_disabled()   # orthographe non choisie
+        await dlg.get_by_role('group', name='Orthographe à garder').get_by_role('radio').first.check()
         await expect(bouton).to_be_enabled()
         await bouton.dblclick()
         await expect(dlg.get_by_role('status')).to_contain_text('Les fiches sont regroupées')
@@ -127,12 +129,15 @@ async def main():
             await dlg.get_by_label(re.compile(l)).check()
         await expect(bouton).to_be_disabled()   # aucun compte choisi
         await dlg.get_by_label(re.compile('Compte de la fiche rattachée')).check()
+        await expect(bouton).to_be_disabled()   # orthographe non choisie
+        await dlg.get_by_role('group', name='Orthographe à garder').get_by_role('radio').last.check()
         await expect(bouton).to_be_enabled()
         await page.screenshot(path=f'{OUT}/deux-comptes.png')
         await bouton.click()
         await expect(dlg.get_by_role('status')).to_contain_text('Les fiches sont regroupées')
         e = await page.evaluate('window.getEtat()')
         assert {d['id']: (d['auth_user_id'], d['email'], d['dossier_principal_id']) for d in e['dossiers'] if d['id'] in ('g1', 'g2')} == {'g1': (None, 'haythem@example.test', None), 'g2': ('u-g2', 'haythem@example.test', 'g1')}
+        assert len({(d['prenom'], d['nom']) for d in e['dossiers'] if d['id'] in ('g1', 'g2')}) == 1 and next(d for d in e['dossiers'] if d['id'] == 'g1')['prenom'] == 'Hayhem', e['dossiers']
         ok('deux comptes : choix du compte obligatoire, fusion confirmée, deux dossiers conservés')
 
         # 8. deux fiches sans compte + choix de la fiche principale + recherche libre
@@ -145,6 +150,7 @@ async def main():
         await expect(dlg.get_by_test_id('fiche-principal')).to_contain_text('elodie Sanscompte')
         await expect(dlg.get_by_test_id('recapitulatif')).to_contain_text("Aucun compte de connexion n'existe")
         await dlg.get_by_label("J'ai vérifié qu'il s'agit bien de la même personne.").check()
+        await dlg.get_by_role('group', name='Orthographe à garder').get_by_role('radio').first.check()
         await bouton.click()
         await expect(dlg.get_by_role('status')).to_contain_text('Les fiches sont regroupées')
         e = await page.evaluate('window.getEtat()')
@@ -159,6 +165,7 @@ async def main():
         await dlg.get_by_label("J'ai vérifié qu'il s'agit bien de la même personne.").check()
         await expect(bouton).to_be_disabled()
         await dlg.get_by_label(re.compile('Les deux fiches contiennent la même formation')).check()
+        await dlg.get_by_role('group', name='Orthographe à garder').get_by_role('radio').first.check()
         await bouton.click()
         await expect(dlg.get_by_role('status')).to_contain_text('Les fiches sont regroupées')
         e = await page.evaluate('window.getEtat()')

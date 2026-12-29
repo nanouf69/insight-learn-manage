@@ -3,7 +3,7 @@ Fonctions recopiées en LECTURE SEULE depuis le catalogue réel ; aucune écritu
 Usage : python3 src/test/attestation_fc_verrou_sql_contract.py"""
 import os, subprocess, tempfile, unittest, json, shutil
 
-FNS = ['presentiel_signature_valide', 'attestation_fc_controle', 'attestation_fc_autorisee', 'garde_attestation_fc_emargements']
+FNS = ['presentiel_signature_valide', 'attestation_fc_autorisee', 'garde_attestation_fc_emargements']
 def live(q): return subprocess.check_output(['psql', '-X', '-At', '-v', 'ON_ERROR_STOP=1', '-c', q], text=True).strip()
 SIG = 'data:image/png;base64,' + 'A' * 400
 AS = ['setpriv', '--reuid=1000', '--regid=1000', '--clear-groups']
@@ -15,11 +15,12 @@ class Contrat(unittest.TestCase):
         defs = [live(f"select pg_get_functiondef('public.{f}'::regproc)") for f in FNS]
         cls.dir = tempfile.mkdtemp(dir='/tmp'); os.chown(cls.dir, 1000, 1000); env = {k: v for k, v in os.environ.items() if not k.startswith('PG')}
         cls.env = env; d = cls.dir
-        subprocess.run(AS + ['initdb', '-D', d + '/db', '-U', 'postgres', '-A', 'trust', '--no-locale'], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
-        subprocess.run(AS + ['pg_ctl', '-D', d + '/db', '-l', d + '/pg.log', '-o', f'-k {d} -p 55471 -h ""', '-w', 'start'], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
+        subprocess.run(AS + [os.path.realpath(shutil.which('initdb')), '-D', d + '/db', '-U', 'postgres', '-A', 'trust', '--no-locale'], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
+        subprocess.run(AS + [os.path.realpath(shutil.which('pg_ctl')), '-D', d + '/db', '-l', d + '/pg.log', '-o', f'-k {d} -p 55471 -h ""', '-w', 'start'], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
         cls.sql("""CREATE ROLE authenticated; CREATE ROLE anon; CREATE ROLE service_role;
           CREATE SCHEMA auth; CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ select nullif(current_setting('test.uid', true),'')::uuid $$;
-          CREATE TABLE apprenants (id uuid primary key, auth_user_id uuid);
+          CREATE TABLE apprenants (id uuid primary key, auth_user_id uuid, dossier_principal_id uuid, deleted_at timestamptz, abandonnee boolean);
+          CREATE TABLE audit_journal (event_id bigserial, operation text, cible_type text, cible_id text, apprenant_id uuid, auteur uuid, avant jsonb, apres jsonb, origine text);
           CREATE TABLE sessions (id uuid primary key default gen_random_uuid(), nom text, date_debut date, date_fin date, heure_debut text, heure_fin text);
           CREATE TABLE session_apprenants (apprenant_id uuid, session_id uuid, liste_attente boolean default false);
           CREATE TABLE emargements_fc (apprenant_id uuid, date_emargement date, demi_journee text, signature_data_url text, signed_at timestamptz, absent boolean default false, masque boolean default false);
@@ -28,18 +29,20 @@ class Contrat(unittest.TestCase):
           CREATE TABLE user_roles (user_id uuid, role text);
           CREATE FUNCTION has_role(u uuid, r text) RETURNS boolean LANGUAGE sql AS $$ select exists(select 1 from user_roles where user_id=u and role=r) $$;""")
         for d_ in defs: cls.sql(d_)
+        m = open('docs/sql-revue/2026-12-29-fusion-orthographe-attestation.sql').read()
+        cls.sql(m[:m.index('CREATE OR REPLACE FUNCTION public.rattacher_fiches_existantes')])
         cls.sql("CREATE TRIGGER trg BEFORE INSERT OR UPDATE ON documents_inscription FOR EACH ROW EXECUTE FUNCTION garde_attestation_fc_emargements();")
 
     @classmethod
     def tearDownClass(cls):
-        subprocess.run(AS + ['pg_ctl', '-D', cls.dir + '/db', '-m', 'immediate', 'stop'], capture_output=True, env=cls.env); shutil.rmtree(cls.dir, True)
+        subprocess.run(AS + [os.path.realpath(shutil.which('pg_ctl')), '-D', cls.dir + '/db', '-m', 'immediate', 'stop'], capture_output=True, env=cls.env); shutil.rmtree(cls.dir, True)
 
     @classmethod
     def sql(cls, q, check=True):
         return subprocess.run(['psql', '-X', '-At', '-h', cls.dir, '-p', '55471', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-c', q], capture_output=True, text=True, check=check, env=cls.env)
 
     def setUp(self):
-        self.sql(f"""TRUNCATE apprenants, sessions, session_apprenants, emargements_fc, documents_inscription, user_roles;
+        self.sql(f"""TRUNCATE audit_journal, apprenants, sessions, session_apprenants, emargements_fc, documents_inscription, user_roles;
           INSERT INTO apprenants VALUES ('{A}', '22222222-2222-2222-2222-222222222222');
           INSERT INTO sessions (id, nom, date_debut, date_fin) VALUES ('33333333-3333-3333-3333-333333333333','Formation Continue VTC - 21 et 22 juillet 2026','2026-07-21','2026-07-22');
           INSERT INTO session_apprenants VALUES ('{A}','33333333-3333-3333-3333-333333333333',false);""")
@@ -84,5 +87,38 @@ class Contrat(unittest.TestCase):
         self.assertEqual((r['autorise'], r['motif']), (False, 'Accès refusé'))
         r = json.loads(self.sql(f"set test.uid='22222222-2222-2222-2222-222222222222'; select attestation_fc_autorisee('{A}')").stdout.splitlines()[-1])
         self.assertTrue(r['autorise'])
+
+    # Deux fiches fusionnées : novembre (signée) et décembre (vide).
+    B = '44444444-4444-4444-4444-444444444444'
+    def deux_fiches(self, lien=True, debut='2026-07-28', fin='2026-07-29', nom='Formation Continue VTC - 28 et 29 juillet 2026'):
+        self.sql(f"""INSERT INTO apprenants (id, dossier_principal_id) VALUES ('{self.B}', {f"'{A}'" if lien else 'NULL'});
+          INSERT INTO sessions (id, nom, date_debut, date_fin) VALUES ('55555555-5555-5555-5555-555555555555','{nom}','{debut}','{fin}');
+          INSERT INTO session_apprenants VALUES ('{self.B}','55555555-5555-5555-5555-555555555555',false);""")
+    def ctrlb(self): return json.loads(self.sql(f"select attestation_fc_controle('{self.B}')").stdout)
+    def test_signatures_de_l_autre_fiche_fusionnee(self):
+        for d, c in self.QUATRE: self.signer([(d, c)], signed_at=f"'{d} 12:00+02'")
+        self.deux_fiches(lien=False); self.assertEqual((self.ctrlb()['autorise'], self.ctrlb()['signes']), (False, 0))
+        self.sql(f"UPDATE apprenants SET dossier_principal_id='{A}' WHERE id='{self.B}'")
+        r = self.ctrlb(); self.assertTrue(r['autorise'], r); self.assertEqual(r['dates'], ['2026-07-21', '2026-07-22'])
+        self.sql(f"INSERT INTO documents_inscription (apprenant_id, type_document, url) VALUES ('{self.B}','attestation-fc','x')")
+        self.sql("UPDATE emargements_fc SET masque=true WHERE demi_journee='matin' AND date_emargement='2026-07-22'")
+        self.assertFalse(self.ctrlb()['autorise'])
+    def test_autre_filiere_ou_trop_ancienne_jamais_comptee(self):
+        for d, c in self.QUATRE: self.signer([(d, c)], signed_at=f"'{d} 12:00+02'")
+        self.deux_fiches(nom='Formation Continue TAXI - x'); self.assertFalse(self.ctrlb()['autorise'])
+        self.sql("UPDATE sessions SET nom='Formation Continue VTC - x', date_debut='2031-07-21', date_fin='2031-07-22' WHERE id='55555555-5555-5555-5555-555555555555'")
+        self.assertFalse(self.ctrlb()['autorise'])
+    def test_signature_faite_un_jour_de_l_autre_session_a_confirmer(self):
+        self.signer(self.QUATRE[:2], signed_at="'2026-07-21 12:00+02'"); self.signer(self.QUATRE[2:], signed_at="'2026-07-29 09:49+02'")
+        self.deux_fiches(); prop = ['2026-07-21', '2026-07-29']
+        avant = self.sql('select md5(string_agg(e::text, chr(10) order by e::text)) from emargements_fc e').stdout
+        for r in (self.ctrl(), self.ctrlb()): self.assertEqual((r['autorise'], r['dates_a_confirmer']), (False, prop))
+        admin = "insert into user_roles values ('66666666-6666-6666-6666-666666666666','admin'); set test.uid='66666666-6666-6666-6666-666666666666';"
+        appel = lambda d: f"select attestation_fc_confirmer_dates('{self.B}','{d}'::text[])"
+        self.assertNotEqual(self.sql("set test.uid='22222222-2222-2222-2222-222222222222';" + appel('{2026-07-21,2026-07-29}'), check=False).returncode, 0)
+        self.assertNotEqual(self.sql(admin + appel('{2026-07-21,2026-07-22}'), check=False).returncode, 0)
+        self.assertEqual(self.sql(admin + appel('{2026-07-21,2026-07-29}'), check=False).returncode, 0)
+        for r in (self.ctrl(), self.ctrlb()): self.assertEqual((r['autorise'], r['dates']), (True, prop))
+        self.assertEqual(self.sql('select md5(string_agg(e::text, chr(10) order by e::text)) from emargements_fc e').stdout, avant)
 
 if __name__ == '__main__': unittest.main(verbosity=2)

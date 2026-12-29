@@ -92,6 +92,7 @@ export function RegrouperFichesDialog({ open, onOpenChange, apprenant, onRegroup
   const [recherche, setRecherche] = useState("");
   const [choisi, setChoisi] = useState<FicheChoisie | null>(autreFiche ?? null);
   const [compteGarde, setCompteGarde] = useState<string | null>(null);
+  const [orthographe, setOrthographe] = useState<"principal" | "rattache" | null>(null);
   const [principale, setPrincipale] = useState<"courante" | "autre">("courante");
   const [confirmations, setConfirmations] = useState<string[]>([]);
   const [verifie, setVerifie] = useState(false);
@@ -102,7 +103,7 @@ export function RegrouperFichesDialog({ open, onOpenChange, apprenant, onRegroup
   const verrou = useRef(false);
 
   useEffect(() => { const t = setTimeout(() => setRecherche(saisie.trim()), 300); return () => clearTimeout(t); }, [saisie]);
-  const reinitialiserChoix = () => { setConfirmations([]); setVerifie(false); setErreur(null); setCompteGarde(null); setOperationId(nouvelleCle()); };
+  const reinitialiserChoix = () => { setConfirmations([]); setVerifie(false); setErreur(null); setCompteGarde(null); setOrthographe(null); setOperationId(nouvelleCle()); };
   const fermer = (ouvert: boolean) => {
     if (envoi) return;
     if (!ouvert) { setSaisie(""); setRecherche(""); setChoisi(null); setPrincipale("courante"); setFait(null); reinitialiserChoix(); }
@@ -128,15 +129,22 @@ export function RegrouperFichesDialog({ open, onOpenChange, apprenant, onRegroup
   const aConfirmer = useMemo(() => (a?.avertissements ?? []).filter((x) => x.a_confirmer), [a]);
   const deuxComptes = (a?.comptes?.length ?? 0) > 1;
   const compte = (deuxComptes ? a?.comptes.find((c) => c.uid === compteGarde) : a?.comptes?.[0]) ?? null;
+  // Nom écrit autrement sur les deux fiches : l'administrateur choisit l'orthographe qui s'applique partout.
+  const noms = (a?.fiches ?? []).map((f) => {
+    const d = f.dossiers.find((x) => x.id === f.racine) ?? f.dossiers[0];
+    return { cote: f.cote, complet: [d?.prenom, d?.nom].map((x) => x?.trim() ? x : null), libelle: [d?.prenom, d?.nom].filter(Boolean).join(" ") };
+  });
+  const choixNom = noms.length === 2 && noms.every((n) => n.complet.every(Boolean)) && noms[0].libelle !== noms[1].libelle;
   const nbDossiers = (a?.fiches ?? []).reduce((n, f) => n + f.dossiers.length, 0);
-  const pret = !!a && !a.deja_regroupes && a.blocages.length === 0 && verifie && (!deuxComptes || !!compte)
+  const pret = !!a && !a.deja_regroupes && a.blocages.length === 0 && verifie && (!deuxComptes || !!compte) && (!choixNom || !!orthographe)
     && aConfirmer.every((x) => confirmations.includes(x.code));
 
   const valider = async () => {
     if (verrou.current || !pret || !a || !principalId || !rattacheId) return;
     verrou.current = true; setEnvoi(true); setErreur(null);
     try {
-      const r = await regrouperFiches({ operationId, principalId, rattacheId, compteAttendu: compte?.uid ?? null, confirmations });
+      const r = await regrouperFiches({ operationId, principalId, rattacheId, compteAttendu: compte?.uid ?? null,
+        confirmations: orthographe === "rattache" ? [...confirmations, "orthographe_rattachee"] : confirmations });
       setFait(r.racine);
       toast.success(r.etat === "regroupe" ? "Fiches regroupées" : "Ces fiches étaient déjà regroupées");
       await Promise.all([
@@ -145,6 +153,7 @@ export function RegrouperFichesDialog({ open, onOpenChange, apprenant, onRegroup
         queryClient.invalidateQueries({ queryKey: ["racines-avec-compte"] }),
         queryClient.invalidateQueries({ queryKey: ["apprenant-detail"] }),
         queryClient.invalidateQueries({ queryKey: ["apprenants-crm"] }),
+        queryClient.invalidateQueries({ queryKey: ["fc-controles-papier"] }),
       ]);
       void actualiserListesApprenants(queryClient);
       onRegroupe?.(r.racine);
@@ -233,6 +242,18 @@ export function RegrouperFichesDialog({ open, onOpenChange, apprenant, onRegroup
                     <p className="font-semibold flex items-center gap-2"><AlertTriangle className="h-4 w-4" />Regroupement impossible en l'état</p>
                     {a.blocages.map((b, i) => <p key={i}>{b.message}</p>)}
                   </div>
+                )}
+                {a.blocages.length === 0 && choixNom && (
+                  <fieldset className="rounded-lg border p-3 text-sm space-y-2">
+                    <legend className="px-1 font-semibold">Orthographe à garder</legend>
+                    {noms.map((n) => (
+                      <label key={n.cote} className="flex items-center gap-2">
+                        <input type="radio" name="orthographe" checked={orthographe === n.cote} disabled={envoi} onChange={() => setOrthographe(n.cote)} />
+                        {n.libelle}
+                      </label>
+                    ))}
+                    <p className="text-xs text-muted-foreground">Ce nom sera affiché sur toutes ses fiches et ses prochains documents. Les documents déjà signés et les factures déjà émises ne changent pas.</p>
+                  </fieldset>
                 )}
                 {a.blocages.length === 0 && deuxComptes && (
                   <fieldset className="rounded-lg border p-3 text-sm space-y-2">

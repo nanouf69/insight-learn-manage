@@ -102,6 +102,7 @@ function apercu(p: string, r: string) {
       const deplaces = etat.dossiers.filter((d) => racine(d) === a.racine_rattachee).map((d) => ({ id: d.id, ancien_principal: d.dossier_principal_id, nom: d.nom, prenom: d.prenom, civilite: d.civilite }));
       const principale = etat.dossiers.find((d) => d.id === a.racine_principale)!;
       // comme le serveur : l'identité de la fiche principale s'applique aux dossiers rattachés, originaux gardés au journal
+      if ((args.p_confirmations ?? []).includes('orthographe_rattachee')) { const x = etat.dossiers.find((d) => d.id === a.racine_rattachee)!; groupe(a.racine_principale).forEach((d) => Object.assign(d, { nom: x.nom, prenom: x.prenom })); }
       deplaces.forEach((x) => { Object.assign(etat.dossiers.find((d) => d.id === x.id)!, { dossier_principal_id: a.racine_principale, nom: principale.nom, prenom: principale.prenom, civilite: principale.civilite }); });
       const adresse = garde?.email ?? principale.email;
       groupe(a.racine_principale).forEach((d) => { if (d.auth_user_id && d.auth_user_id !== garde?.uid) d.auth_user_id = null; if (a.avertissements.some((x: D) => x.code === 'email_different')) d.email = adresse; });

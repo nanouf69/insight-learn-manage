@@ -1813,6 +1813,23 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
     queryFn: async () => Object.fromEntries(await Promise.all(apprenantsInSession.filter((s: any)=>s.apprenant).map(async (s: any) => [s.apprenant.id, await controlerAttestationFC(s.apprenant.id)]))),
   });
 
+  const coordonneesFusion = useQuery({
+    queryKey: ['fc-coordonnees-fiches-fusionnees', session?.id, apprenantsInSession.map((s: any) => s.apprenant?.id).join(',')],
+    enabled: controlesFC.isSuccess,
+    queryFn: async () => {
+      const incompletes = apprenantsInSession.map((s: any) => s.apprenant).filter((a: any) => a && !(a.adresse && a.code_postal && a.ville && a.telephone));
+      if (!incompletes.length) return {} as Record<string, any>;
+      const { data: liens, error } = await supabase.from('apprenants').select('id, dossier_principal_id' as any).in('id', incompletes.map((a: any) => a.id));
+      if (error) throw error;
+      const racines = [...new Set((liens as any[]).map((l) => l.dossier_principal_id ?? l.id))];
+      const { data: fiches, error: e2 } = await supabase.from('apprenants').select('id, dossier_principal_id, adresse, code_postal, ville, telephone' as any)
+        .or(`id.in.(${racines.join(',')}),dossier_principal_id.in.(${racines.join(',')})`).is('deleted_at', null).order('id');
+      if (e2) throw e2;
+      return Object.fromEntries((liens as any[]).map((l) => [l.id,
+        (fiches as any[]).find((f) => f.id !== l.id && (f.dossier_principal_id ?? f.id) === (l.dossier_principal_id ?? l.id) && f.adresse && f.code_postal && f.ville)]));
+    },
+  });
+
   // Heures effectuées en ligne EN DEHORS des dates de formation (e-learning à la maison)
   const { data: onlineHoursMap = {} } = useQuery({
     queryKey: ['online-hours-out', session?.id, session?.dateDebut, session?.dateFin, apprenantsInSession.map((sa: any) => sa.apprenant?.id).join(',')],
@@ -2534,10 +2551,17 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
     });
   };
 
+  // Adresse et téléphone : fiche, sinon financeur, sinon autre fiche fusionnée de la même personne.
+  const coordonneesSecours = (id: string): any => {
+    const fc: any = (financeursFCMap as any)?.[id] || {};
+    const autre: any = coordonneesFusion.data?.[id] || {};
+    return { ...fc, adresse: fc.adresse || autre.adresse, code_postal: fc.code_postal || autre.code_postal, ville: fc.ville || autre.ville, contact_telephone: fc.contact_telephone || autre.telephone };
+  };
+
   const buildAttestationDataForApprenant = (apprenant: any, sessionApprenant: any) => {
     const typeApp = `${apprenant.type_apprenant || ''} ${apprenant.formation_choisie || ''}`.toUpperCase();
     const formation: 'VTC' | 'TAXI' = typeApp.includes('TAXI') ? 'TAXI' : 'VTC';
-    const fc: any = (financeursFCMap as any)?.[apprenant.id] || {};
+    const fc = coordonneesSecours(apprenant.id);
     return {
       data: {
         apprenantId: apprenant.id,
@@ -2560,7 +2584,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
 
   const champsManquantsApprenant = (a: any): string[] => {
     if (!a) return [];
-    const fc: any = (financeursFCMap as any)?.[a.id] || {};
+    const fc = coordonneesSecours(a.id);
     const f: string[] = [];
     if (!(a.adresse || fc.adresse)?.trim()) f.push('adresse');
     if (!(a.code_postal || fc.code_postal)?.trim()) f.push('code postal');
@@ -2643,7 +2667,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
     for (const sa of (listArg || apprenantsInSession)) {
       const a = sa.apprenant;
       if (!a) continue;
-      const fc: any = (financeursFCMap as any)?.[a.id] || {};
+      const fc = coordonneesSecours(a.id);
       const adresse = a.adresse || fc.adresse;
       const cp = a.code_postal || fc.code_postal;
       const ville = a.ville || fc.ville;
@@ -4903,23 +4927,8 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
                                 try {
                                 const ctrl = await controlerAttestationFC(apprenant.id);
                                 if (!ctrl.autorise) { toast({ title: "Attestation bloquée", description: messageRefusAttestationFC(ctrl), variant: "destructive" }); return; }
-                                const typeApp = `${apprenant.type_apprenant || ''} ${apprenant.formation_choisie || ''}`.toUpperCase();
-                                const formation: 'VTC' | 'TAXI' = typeApp.includes('TAXI') ? 'TAXI' : 'VTC';
-                                await generateAttestationFCVTC({
-                                  apprenantId: apprenant.id,
-                                  sessionId: session.id,
-                                  nom: apprenant.nom,
-                                  prenom: apprenant.prenom,
-                                  dateFin: sessionApprenant.date_fin_personnalisee || session.dateFin || apprenant.date_fin_formation || apprenant.date_debut_formation || new Date().toISOString().split('T')[0],
-                                  dateDebut: sessionApprenant.date_debut || session.dateDebut || apprenant.date_debut_formation,
-                                  adresse: apprenant.adresse || '',
-                                  codePostal: apprenant.code_postal || '',
-                                  ville: apprenant.ville || '',
-                                  telephone: apprenant.telephone || '',
-                                  email: apprenant.email || '',
-                                  dateNaissance: apprenant.date_naissance || '',
-                                  formation,
-                                });
+                                const { data, formation } = buildAttestationDataForApprenant(apprenant, sessionApprenant);
+                                await generateAttestationFCVTC(data);
                                 toast({ title: "Attestation generee", description: `Attestation FC ${formation} pour ${apprenant.prenom} ${apprenant.nom} telechargee.` });
                                 } catch (error: any) {
                                   toast({ title: "Attestation bloquée", description: error?.message || "Dates de présence non vérifiées.", variant: "destructive" });
@@ -5518,7 +5527,10 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
         {(() => {
           const absentApprenants = (apprenantsInSession as any[]).filter((sa: any) => {
             const ap = sa.apprenant;
-            return estAbsentSession(sa.presence_pratique, ap?.resultat_examen, hasNoSignature(ap?.id));
+            // Présent si l'une des journées retenues pour son attestation tombe pendant cette session.
+            const debut = String(session.dateDebut ?? '').slice(0, 10), fin = String(session.dateFin ?? session.dateDebut ?? '').slice(0, 10);
+            const venu = controlesFC.data?.[ap?.id]?.dates?.some((d) => d >= debut && d <= fin);
+            return estAbsentSession(sa.presence_pratique, ap?.resultat_examen, !venu && hasNoSignature(ap?.id));
           });
 
           const absentCount = absentApprenants.length;
@@ -5530,8 +5542,9 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
           const attestationRows = (apprenantsInSession as any[]).filter((sa: any) => sa.apprenant).map((sa: any) => {
             const a = sa.apprenant;
             const isAbsent = absentIds.has(a.id);
-            const heures = Number((emargementsHoursMap as any)?.[a.id] || 0);
             const controle = controlesFC.data?.[a.id];
+            // Signatures réparties sur plusieurs sessions de la personne : 3 h le matin, 4 h l'après-midi.
+            const heures = controle?.dates?.length ? Number(controle.signes || 0) * 3.5 : Number((emargementsHoursMap as any)?.[a.id] || 0);
             const present = heures > 0 && controle?.autorise === true;
             const facture = facturePourAttestationFC(
               (facturesFCMap as any)?.[a.id], (extraFacturesByApprenantId as any)?.[a.id] || [],
@@ -5540,7 +5553,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
             const paiements: any[] = (facture?.id && (paiementsByFactureId as any)?.[facture.id]) || [];
             const paye = !!facture && factureFCReglee(facture, paiements);
             const raison = !controle ? 'Vérification des signatures en cours' : !controle.autorise ? messageRefusAttestationFC(controle) : heures <= 0 ? 'Aucune heure signée' : !facture ? 'Pas de facture' : !paye ? 'Facture non acquittée' : '';
-            return { sa, a, heures, present, paye, eligible: present && paye, raison };
+            return { sa, a, controle, heures, present, paye, eligible: present && paye, raison };
           });
           const attestationsEligibles = attestationRows.filter(r => r.eligible);
           const attestationsExclues = attestationRows.filter(r => !r.eligible);
@@ -6623,7 +6636,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
                         <button type="button" onClick={() => onNavigateToApprenant?.(r.a.id)} className="flex-1 hover:underline hover:text-primary text-left" title="Ouvrir la fiche CRM de l'apprenant">{r.a.prenom} {r.a.nom}</button>
                         <span className="text-xs text-muted-foreground">{r.raison}</span>
                         <BoutonDemandeCoord a={r.a} />
-                        <DebloquerAttestationFC inscription={r.sa} sessionId={session.id} raison={r.raison} eligible={r.eligible}
+                        <DebloquerAttestationFC inscription={r.sa} sessionId={session.id} raison={r.raison} eligible={r.eligible} datesAConfirmer={r.controle?.dates_a_confirmer}
                           onDownload={() => handleBulkDownloadAttestations([r.sa])}
                           onRefresh={async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ['emargements-hours'] }), controlesFC.refetch(), refetchFacturesFC(), refetchExtraFactures(), refetchPaiements()]); }} />
                       </div>
