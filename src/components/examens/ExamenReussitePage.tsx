@@ -38,6 +38,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Eye, Edit, IdCard, Car, Copy, KeyRound } from "lucide-react";
 import { generateEmargementPratiquePDF } from "@/lib/pdf/emargement-pratique";
 import { creneauxFeuillePratique } from '@/lib/emargementPratiqueCreneaux';
+import { texteAccueilConvocation } from "@/lib/convocationFormation";
 import { fetchPratiqueSignatures } from "@/lib/pratiqueEmargements";
 import { PRATIQUE_TYPES, THEORIQUE_TYPES } from "@/lib/sessionTypes";
 import { DecalerExamenButton } from "./DecalerExamenButton";
@@ -1532,11 +1533,12 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
         const dateFormatted = formatDateFR(date);
         const typeUpper = typeFormation.toUpperCase();
         const horaires = formatPratiqueCreneauxForMessage(dayTimeSlots[date], typeFormation as 'vtc' | 'taxi');
+        const accueil = texteAccueilConvocation(horaires);
         const exerciceLink = typeFormation === 'vtc' 
           ? 'https://app.formative.com/join/DNFDZS' 
           : 'https://app.formative.com/join/ZT924H';
         const subject = `Votre date de formation pratique ${typeUpper} - ${apprenant.prenom} ${apprenant.nom}`;
-        const body = `Bonjour ${apprenant.prenom},<br><br>Votre date de formation pratique ${typeUpper} a été fixée au :<br><br><strong>📅 ${dateFormatted}</strong><br><strong>🕐 Horaires : ${horaires}</strong><br><br>📍 RDV au 86 Route de Genas 69003 Lyon.<br>🍽️ Pause déjeuner à Confluences de 12h à 13h.<br><br>📚 Merci de bien réviser le cours sur la pratique et d'effectuer les exercices :<br><a href="${exerciceLink}">${exerciceLink}</a><br><br>⚠️ Attention, si vous n'effectuez pas les exercices et que vous n'apprenez pas les éléments de la ville, vous risquez fortement d'échouer votre examen pratique.<br><br>Cordialement,<br><br>FTRANSPORT<br>Centre de formation<br>86 Route de Genas 69003 Lyon<br>📞 04.28.29.60.91<br>De 9h à 17h sur rendez-vous`;
+        const body = `Bonjour ${apprenant.prenom},<br><br>Votre date de formation pratique ${typeUpper} a été fixée au :<br><br><strong>📅 ${dateFormatted}</strong><br><strong>🕐 Horaires : ${horaires}</strong><br>${accueil ? `<strong>⏰ ${accueil}</strong><br>` : ""}<br>📍 RDV au 86 Route de Genas 69003 Lyon.<br>🍽️ Pause déjeuner à Confluences de 12h à 13h.<br><br>📚 Merci de bien réviser le cours sur la pratique et d'effectuer les exercices :<br><a href="${exerciceLink}">${exerciceLink}</a><br><br>⚠️ Attention, si vous n'effectuez pas les exercices et que vous n'apprenez pas les éléments de la ville, vous risquez fortement d'échouer votre examen pratique.<br><br>Cordialement,<br><br>FTRANSPORT<br>Centre de formation<br>86 Route de Genas 69003 Lyon<br>📞 04.28.29.60.91<br>De 9h à 17h sur rendez-vous`;
         try {
           const noteHTML = await candidateNotes.emailNote(apprenantId);
           await supabase.functions.invoke('sync-outlook-emails', {

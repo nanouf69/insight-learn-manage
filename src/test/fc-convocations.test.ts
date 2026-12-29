@@ -68,12 +68,13 @@ describe('session et modèle officiels',()=>{
       expect(r.html).toContain('09:00–17:00');expect(r.html).toContain('Présence obligatoire');
       expect(r.html).toContain(session.date_debut==='2026-11-17'?'17 novembre':'19 novembre');
       expect(r.html).toContain(session.date_fin==='2026-11-18'?'18 novembre':'20 novembre');
-      expect(r.html).not.toContain('8h45');
+      expect(r.html).toContain('Accueil : 8h45');
+      expect(r.html).not.toMatch(/Horaires[^<]*8h45/i);
     }
   });
   it('informations personnalisées et nom HTML échappé',()=>{
     const r=rendreConvocationFc(m,{...a,nom:'<script>'},s,{...i,heure_debut_personnalisee:'13:00',heure_fin_personnalisee:'17:00'},'2026-11-05');
-    expect(r.html).toContain('13:00–17:00');expect(r.subject).toContain('<script>');expect(r.html).not.toContain('<script>');
+    expect(r.html).toContain('13:00–17:00');expect(r.html).not.toContain('Accueil : 8h45');expect(r.subject).toContain('<script>');expect(r.html).not.toContain('<script>');
   });
   it('template inconnu et session incomplète refusent',()=>{
     expect(()=>rendreConvocationFc({...m,body_template:'{{non_supportee}}'},a,s,i,'2026-11-05')).toThrow();

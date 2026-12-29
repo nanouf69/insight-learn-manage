@@ -105,7 +105,7 @@ import { readEdgeFunctionError } from "@/lib/edgeFunctionError";
 import { envoyerIdentifiantsApprenant } from "@/lib/envoiIdentifiants";
 import { AlertesInscription } from "@/components/shared/AlertesInscription";
 import { calculerAccesCours } from "@/lib/accesCoursFenetre";
-import { construireConvocationHtml } from "@/lib/convocationFormation";
+import { construireConvocationHtml, corpsConvocationAvecAccueil } from "@/lib/convocationFormation";
 import { isPresentielType } from "@/lib/agendaSlots";
 import { buildRibEmailHtml, RIB_EMAIL_SUBJECT } from "@/lib/ribEmail";
 
@@ -3814,6 +3814,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
 
     const subject = replaceTemplateVars(template.subject_template, apprenant);
     let body = replaceTemplateVars(template.body_template, apprenant);
+    if (templateId === 'confirmation-formation-continue') body = corpsConvocationAvecAccueil(body);
     if (estModeleConvocationFormation(templateId)) {
       const r = habillerConvocation(apprenant, body);
       body = r.html;
@@ -3925,7 +3926,9 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
     // Show preview with first apprenant as example
     const previewSubject = replaceTemplateVars(template.subject_template, selectedList[0]);
     const previewBodyBrut = replaceTemplateVars(template.body_template, selectedList[0]);
-    const previewBody = estModeleConvocationFormation(template.id) ? habillerConvocation(selectedList[0], previewBodyBrut).html : previewBodyBrut;
+    const previewBody = estModeleConvocationFormation(template.id)
+      ? habillerConvocation(selectedList[0], previewBodyBrut).html
+      : template.id === 'confirmation-formation-continue' ? corpsConvocationAvecAccueil(previewBodyBrut) : previewBodyBrut;
     if (estModeleConvocationFormation(template.id)) alerterAccesManquant(selectedList.filter((x: any) => habillerConvocation(x, '').accesManquant).map((x: any) => `${x.prenom} ${x.nom}`));
     setBulkPreview({ template, apprenants: selectedList, previewSubject, previewBody });
   };
@@ -3945,7 +3948,9 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
       const subject = useEditedSubject ? replaceTemplateVars(editedSubject, apprenant) : replaceTemplateVars(template.subject_template, apprenant);
       const bodyBrut = useEditedBody ? replaceTemplateVars(editedBody, apprenant) : replaceTemplateVars(template.body_template, apprenant);
       // Le corps édité reste un modèle brut : la mise en page convocation est appliquée par élève.
-      const body = estModeleConvocationFormation(template.id) ? habillerConvocation(apprenant, bodyBrut).html : bodyBrut;
+      const body = estModeleConvocationFormation(template.id)
+        ? habillerConvocation(apprenant, bodyBrut).html
+        : template.id === 'confirmation-formation-continue' ? corpsConvocationAvecAccueil(bodyBrut) : bodyBrut;
       try {
         await supabase.functions.invoke('sync-outlook-emails', {
           body: {

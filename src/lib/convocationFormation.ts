@@ -6,6 +6,47 @@
  */
 import type { ResultatAcces } from "./accesCoursFenetre";
 
+export const TEXTE_ACCUEIL_CONVOCATION_9H = "Accueil : 8h45 — début de la formation à 9h00. Les heures sont comptabilisées à partir de 9h00.";
+
+/** L'accueil est à 8h45, mais la formation et son décompte commencent à 9h. */
+export function texteAccueilConvocation(horaires?: string | null): string | null {
+  const h = (horaires ?? "").trim().toLowerCase().replace(/\s+/g, "");
+  return /^(?:0?9h(?:00)?|09:00|0?8h45|08:45)/.test(h) ? TEXTE_ACCUEIL_CONVOCATION_9H : null;
+}
+
+/** Projection d'anciens modèles : 8h45 était leur heure de cours, pas un horaire à conserver. */
+function normaliserHorairesConvocation(corps: string): string {
+  const ancienHoraire = /8h45|8\s*h\s*45|08h45|08:45/i;
+  if (!ancienHoraire.test(corps)) return corps;
+  const doc = new DOMParser().parseFromString(corps, "text/html");
+  let remplace = false;
+  for (const bloc of Array.from(doc.body.querySelectorAll("p, li"))) {
+    if (!/horaires/i.test(bloc.textContent ?? "")) continue;
+    const walker = doc.createTreeWalker(bloc, 4);
+    const noeuds: Text[] = [];
+    while (walker.nextNode()) noeuds.push(walker.currentNode as Text);
+    for (const noeud of noeuds) {
+      const avant = noeud.nodeValue ?? "";
+      const apres = avant.replace(/8h45|8\s*h\s*45|08h45|08:45/gi, "9h00");
+      if (apres !== avant) { noeud.nodeValue = apres; remplace = true; }
+    }
+  }
+  if (remplace) return doc.body.innerHTML;
+  // Certains modèles historiques sont du texte avec de simples <br>, sans <p>.
+  return corps.replace(/(Horaires[^<]*?)(?:8h45|8\s*h\s*45|08h45|08:45)/i, (_m, avant) => `${avant}9h00`);
+}
+
+/** Pour le composer CRM, qui n'utilise pas le récapitulatif professionnel. */
+export function corpsConvocationAvecAccueil(corps: string): string {
+  const normalise = normaliserHorairesConvocation(corps);
+  const doc = new DOMParser().parseFromString(normalise, "text/html");
+  const texte = (doc.body.textContent ?? "").replace(/\s+/g, " ").trim();
+  const ancien845 = /8h45|8\s*h\s*45|08h45|08:45/i.test(corps);
+  const commenceA9h = /horaires/i.test(texte) && (ancien845 || /Horaires[^:]{0,180}:\s*(?:de\s*)?(?:0?9h(?:00)?|09:00|0?8h45|08:45)/i.test(texte));
+  if (!commenceA9h || /Accueil\s*:\s*8h45/i.test(texte)) return normalise;
+  return `<p><strong>⏰ ${TEXTE_ACCUEIL_CONVOCATION_9H}</strong></p>${normalise}`;
+}
+
 /** Projection du mail uniquement : ne modifie ni modèle enregistré ni droits. */
 export function presentationConvocation(formationContinue: boolean, horaires?: string | null) {
   return {
@@ -15,7 +56,7 @@ export function presentationConvocation(formationContinue: boolean, horaires?: s
 }
 
 export function informationsPratiquesConvocation(corps: string, formationContinue: boolean, identite = ""): string {
-  const doc = new DOMParser().parseFromString(corps, "text/html");
+  const doc = new DOMParser().parseFromString(normaliserHorairesConvocation(corps), "text/html");
   // Les modèles sont composés de paragraphes : ne jamais enlever un conteneur
   // entier contenant aussi des consignes indépendantes.
   for (const bloc of Array.from(doc.body.querySelectorAll("p, li"))) {
@@ -84,6 +125,7 @@ export interface ConvocationParams {
 
 export function construireConvocationHtml(p: ConvocationParams): string {
   const presentation = presentationConvocation(p.formationContinue === true, p.horaires);
+  const accueil = p.presentiel ? texteAccueilConvocation(presentation.horaires) : null;
   const aConfirmer = '<em style="color:#b45309">à confirmer par l\'administration</em>';
   const v = (x?: string | null) => (x && x.trim() ? esc(x) : aConfirmer);
   const identite = [p.civilite, p.prenom, p.nom].filter(Boolean).join(" ");
@@ -112,6 +154,7 @@ export function construireConvocationHtml(p: ConvocationParams): string {
 ${ligne("Formation", v(p.intituleFormation))}
 ${ligne("Modalité", modalite)}
 ${ligne("Dates", dates)}
+${accueil ? ligne("Accueil", esc(accueil.replace(/^Accueil\s*:\s*/i, ""))) : ""}
 ${ligne("Horaires", p.presentiel ? v(presentation.horaires) : "Libres, pendant votre période d'accès")}
 ${ligne("Lieu", lieu)}
 </table></div>

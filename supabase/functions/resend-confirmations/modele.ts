@@ -19,6 +19,7 @@ export function corpsConfirmation(e: Eligible): string {
             <div style="background-color: #e2e8f0; border-radius: 10px; padding: 20px; text-align: center; margin: 20px 0;">
               <p style="font-size: 22px; font-weight: bold; color: #1a365d; margin: 0;">📅 ${dateFormatted}</p>
               <p style="color: #64748b; margin: 5px 0 0 0;">de 9h à 17h (pause 12h-13h)</p>
+              <p style="color: #1a365d; margin: 8px 0 0 0;"><strong>⏰ Accueil : 8h45</strong> — début de la formation à 9h00. Les heures sont comptabilisées à partir de 9h00.</p>
             </div>
             <div style="background-color: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px; margin: 20px 0;">
               <h3 style="margin-top: 0; color: #1a365d;">📍 Lieu de formation</h3>
