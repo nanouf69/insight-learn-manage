@@ -22,6 +22,27 @@ export function texteEmailPourSms(html: string, subject = ''): string {
   return [subject.trim(), text].filter(Boolean).join(' : ');
 }
 
+/** Retire les formules propres au mail sans toucher au mail original. */
+function simplifierFormulesEmail(text: string): string {
+  return text
+    .replace(/Afin de valider définitivement votre inscription à l'examen, merci de cliquer sur le lien ci-dessous et de suivre les étapes\.\s*Sans cela, vous ne serez pas inscrit à l'examen\./gi, "Complétez votre dossier pour valider votre inscription à l'examen.")
+    .replace(/Ce dossier est OBLIGATOIRE\.\s*Sans celui-ci complété, vous ne pourrez pas effectuer votre formation\./gi, 'Ce dossier est obligatoire.')
+    .replace(/CLIQUEZ ICI POUR COMPLÉTER VOTRE DOSSIER D'INSCRIPTION/gi, 'Dossier :')
+    .replace(/\s+Cordialement[,]?\s*(?:L['’]équipe\s+)?FTRANSPORT\b.*$/i, '')
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Projection SMS prête à vérifier : pas de sujet de mail ni de signature,
+ * liens complets conservés et limite de 480 caractères appliquée.
+ */
+export function adapterEmailPourSms(html: string, subject = ''): string {
+  const corps = texteEmailPourSms(html);
+  return reduireEmailSms(simplifierFormulesEmail(corps || subject.trim()));
+}
+
 /** Explicitly requested shortening; every complete URL is retained. */
 export function reduireEmailSms(text: string): string {
   const compact = text.replace(/\s+/g, ' ').trim();

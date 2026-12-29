@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { supabase } from '@/integrations/supabase/client';
-import { mobileSmsFrancais, reduireEmailSms, SMS_MAX_CARACTERES, texteEmailPourSms } from '@/lib/emailVersSms';
+import { adapterEmailPourSms, mobileSmsFrancais, reduireEmailSms, SMS_MAX_CARACTERES, texteEmailPourSms } from '@/lib/emailVersSms';
 
 interface Props {
   email: { subject: string; body_html: string | null; body_preview: string | null; has_attachments: boolean };
@@ -56,8 +56,11 @@ export function EmailVersSmsDialog({ email, telephone, nom }: Props) {
   return <>
     <Button size="sm" variant="outline" className="gap-1 text-xs" onClick={() => {
       setPhone(telephone ?? '');
-      setMessage(texteEmailPourSms(email.body_html || email.body_preview || '', email.subject));
-      setConfirmed(false); setShortened(false); setStatus(''); setAttempted(false); setOpen(true);
+      const source = email.body_html || email.body_preview || '';
+      const texteOriginal = texteEmailPourSms(source, email.subject);
+      const texteAdapte = adapterEmailPourSms(source, email.subject);
+      setMessage(texteAdapte);
+      setConfirmed(false); setShortened(texteAdapte !== texteOriginal); setStatus(''); setAttempted(false); setOpen(true);
     }}><MessageSquare className="h-3 w-3" />Envoyer par SMS</Button>
     <Dialog open={open} onOpenChange={value => { if (!busy) setOpen(value); }}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
@@ -65,10 +68,10 @@ export function EmailVersSmsDialog({ email, telephone, nom }: Props) {
         <div className="space-y-4 min-w-0">
           <div className="space-y-2"><Label htmlFor="email-sms-phone">Téléphone du destinataire</Label><Input id="email-sms-phone" type="tel" value={phone} disabled={busy || attempted} onChange={e => { setPhone(e.target.value); setConfirmed(false); }} />
             {phone && !mobileSmsFrancais(phone) && <p className="text-sm text-destructive">Numéro mobile français requis (06 ou 07).</p>}</div>
-          <div className="space-y-2"><Label htmlFor="email-sms-message">Texte du SMS</Label><Textarea id="email-sms-message" className="min-h-48" value={message} disabled={busy || attempted} onChange={e => { setMessage(e.target.value); setConfirmed(false); }} />
+          <div className="space-y-2"><Label htmlFor="email-sms-message">Texte du SMS</Label><Textarea id="email-sms-message" className="min-h-48" maxLength={SMS_MAX_CARACTERES} value={message} disabled={busy || attempted} onChange={e => { setMessage(e.target.value); setConfirmed(false); }} />
             <div className="flex flex-wrap items-center justify-between gap-2"><span className={message.trim().length > SMS_MAX_CARACTERES ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}>{message.trim().length} / {SMS_MAX_CARACTERES} caractères</span>
               <Button variant="outline" size="sm" disabled={busy || attempted || message.length <= SMS_MAX_CARACTERES} onClick={() => { setMessage(reduireEmailSms(message)); setShortened(true); setConfirmed(false); }}><Scissors className="h-4 w-4 mr-2" />Raccourcir</Button></div></div>
-          {shortened && <p className="text-sm text-destructive">Texte abrégé : vérifiez les dates, horaires et consignes avant l’envoi. Les liens sont conservés.</p>}
+          {shortened && <p className="text-sm text-destructive">Texte adapté au SMS : vérifiez les dates, horaires et consignes avant l’envoi. Les liens sont conservés.</p>}
           {email.has_attachments && <p className="text-sm text-muted-foreground">Les pièces jointes du mail ne seront pas envoyées par SMS.</p>}
           <p className="text-sm text-muted-foreground">Expéditeur : FTRANSPORT. Plusieurs SMS peuvent être facturés selon la longueur et les caractères.</p>
           <label className="flex items-start gap-3 text-sm"><Checkbox checked={confirmed} disabled={busy || attempted} onCheckedChange={v => setConfirmed(v === true)} /><span>J’ai vérifié le numéro et le texte, et je confirme cet envoi payant.</span></label>
