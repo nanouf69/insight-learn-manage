@@ -2708,6 +2708,15 @@ export function ComptabilitePage() {
           </div>
           <DialogFooter className="px-6 py-4">
             <Button variant="outline" onClick={() => setFactureLecture(null)}>Fermer</Button>
+            <Button onClick={() => {
+              if (!factureLecture) return;
+              generateDraftPDF(factureLecture._draftRaw ?? factureToDraftShape(factureLecture), { final: factureLecture.statut !== "brouillon" })
+                .then(() => toast.success("PDF téléchargé"))
+                .catch((err) => { console.error(err); toast.error("Erreur lors du téléchargement"); });
+            }}>
+              <Download className="h-4 w-4 mr-2" />
+              Télécharger PDF
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

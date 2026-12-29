@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Copy, ExternalLink } from "lucide-react";
+import { Copy, Download, ExternalLink, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { telechargerFactures } from "@/lib/comptabilite/telechargerFactures";
 import { numerosComposition, type Composition } from "@/lib/comptabilite/compositionMontants";
 
 const euros = (c: number) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(c / 100);
@@ -38,6 +39,18 @@ export default function PanneauComposition({ ouverture, onFermer }: { ouverture:
   const c = ouverture?.composition;
   const egal = !!ouverture && c!.total === ouverture.montantClique;
   const avecReglement = !!c?.lignes.some(l => l.reglement);
+  const ids = [...new Set((c?.lignes ?? []).flatMap(l => (l.factureId ? [l.factureId] : [])))];
+  const [enCours, setEnCours] = useState<string | null>(null);
+  const [avance, setAvance] = useState(0);
+  const telecharger = async (cle: string, factures: string[]) => {
+    if (enCours) return;
+    setEnCours(cle); setAvance(0);
+    try {
+      const n = await telechargerFactures(factures, setAvance);
+      toast.success(n > 1 ? `${n} factures téléchargées` : "Facture téléchargée");
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Téléchargement impossible, réessayez."); }
+    finally { setEnCours(null); }
+  };
   const copier = async () => {
     const texte = c ? numerosComposition(c) : "";
     if (!texte) { toast.error("Aucun n° de facture à copier"); return; }
@@ -68,7 +81,15 @@ export default function PanneauComposition({ ouverture, onFermer }: { ouverture:
                   {egal ? "Égal au montant cliqué." : `Écart avec le montant cliqué (${euros(ouverture.montantClique)}) : ${euros(c.total - ouverture.montantClique)}.`}
                 </p>
               </div>
-              <Button variant="outline" size="sm" className="gap-2" onClick={copier}><Copy className="h-4 w-4" /> Copier la liste des n°</Button>
+              <div className="flex flex-wrap gap-2">
+                {ids.length > 0 && (
+                  <Button size="sm" className="gap-2" disabled={!!enCours} onClick={() => telecharger("toutes", ids)}>
+                    {enCours === "toutes" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                    {enCours === "toutes" ? `Préparation ${avance}/${ids.length}` : `Tout télécharger (${ids.length})`}
+                  </Button>
+                )}
+                <Button variant="outline" size="sm" className="gap-2" onClick={copier}><Copy className="h-4 w-4" /> Copier la liste des n°</Button>
+              </div>
             </div>
             <div className="mt-4 overflow-x-auto">
               {c.lignes.length === 0 ? <p className="text-sm text-muted-foreground">Aucune facture dans ce montant.</p> : (
@@ -84,14 +105,18 @@ export default function PanneauComposition({ ouverture, onFermer }: { ouverture:
                     {c.lignes.slice(0, limite).map(l => (
                       <TableRow key={l.cle}>
                         <TableCell className="font-medium whitespace-nowrap">
-                          {l.factureId ? (
+                          {l.factureId ? (<span className="inline-flex items-center gap-1">
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-primary" disabled={!!enCours} title="Télécharger la facture en PDF"
+                              aria-label={`Télécharger la facture ${l.numero}`} onClick={() => telecharger(l.cle, [l.factureId!])}>
+                              {enCours === l.cle ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                            </Button>
                             <a
                               href={`/?section=comptabilite&onglet=factures&facture=${encodeURIComponent(l.factureId)}`} target="_blank" rel="noopener noreferrer"
                               className="inline-flex items-center gap-1 text-primary underline underline-offset-4" title="Ouvrir la facture dans « Toutes les factures »"
                             >
                               {l.numero}<ExternalLink className="h-3.5 w-3.5 shrink-0" />
                             </a>
-                          ) : l.numero}
+                          </span>) : l.numero}
                         </TableCell>
                         <TableCell className="whitespace-nowrap">{jour(l.date)}</TableCell>
                         <TableCell>{l.client}</TableCell>
