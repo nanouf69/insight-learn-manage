@@ -9,7 +9,8 @@ import { candidatsAPayer, tarifExamen } from "@/lib/candidatsAPayer";
 import { FRAIS_EXAMEN_CMA_INFORMATION } from "@/lib/fraisExamenCma";
 import { dateInscriptionAffichee, inscriptionRecente } from "@/lib/dateInscription";
 import { useState, useRef, useCallback, useMemo, useEffect } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
+import { correspondTypeFormationExamen, typesFormationExamen } from '@/lib/examenFormationFiltre';
 import { filterFutureExamDates, filterFutureDateStrings } from "@/lib/filterPastDates";
 import { ALL_DATES_EXAMEN_REUSSITE, ALL_DATES_EXAMEN_PRATIQUE_NO_ACCENT, trouverExamenTheorique } from '@/lib/examDatesConfig';
 import { datesExamenResultatsChoisissables, derniereSessionExamenPassee } from '@/lib/examDatesChoix';
@@ -970,6 +971,14 @@ function AddCandidateToDayPicker({
 
 export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToApprenant?: (id: string) => void } = {}) {
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const filterTypeFormation = searchParams.get('type_formation_examen') || 'all';
+  const setFilterTypeFormation = (value: string) => setSearchParams(previous => {
+    const next = new URLSearchParams(previous);
+    if (value === 'all') next.delete('type_formation_examen');
+    else next.set('type_formation_examen', value);
+    return next;
+  }, { replace: true });
   const candidatResultat = new URLSearchParams(location.search).get("candidat_resultat");
   const candidatResultatRef = useRef<HTMLTableRowElement>(null);
   const [candidatCible, setCandidatCible] = useState<string | null>(candidatResultat);
@@ -2254,6 +2263,7 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
 
   const filtered = tableApprenants?.filter(a => {
     if (candidatCible && a.id !== candidatCible) return false;
+    if (!correspondTypeFormationExamen(a.type_apprenant, filterTypeFormation)) return false;
     const term = search.toLowerCase().trim();
     if (term) {
       const hay = `${a.nom || ''} ${a.prenom || ''} ${a.email || ''} ${a.telephone || ''}`.toLowerCase();
@@ -2279,8 +2289,8 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
     return true;
   });
 
-  const hasActiveFilters = Boolean(candidatCible) || filterStatut !== 'all' || filterIdentifiants !== 'all' || filterModalite !== 'all' || search.trim() !== '';
-  const resetFilters = () => { setCandidatCible(null); setSearch(""); setFilterStatut("all"); setFilterIdentifiants("all"); setFilterModalite("all"); };
+  const hasActiveFilters = Boolean(candidatCible) || filterTypeFormation !== 'all' || filterStatut !== 'all' || filterIdentifiants !== 'all' || filterModalite !== 'all' || search.trim() !== '';
+  const resetFilters = () => { setCandidatCible(null); setSearch(""); setFilterStatut("all"); setFilterIdentifiants("all"); setFilterModalite("all"); setFilterTypeFormation('all'); };
 
   const reussis = apprenants?.filter(a => (a as any).resultat_examen === 'oui') || [];
   const nonReussis = apprenants?.filter(a => (a as any).resultat_examen === 'non') || [];
@@ -2596,12 +2606,26 @@ export function ExamenReussitePage({ onNavigateToApprenant }: { onNavigateToAppr
                 ))}
               </SelectContent>
             </Select>
-            <Select value={filterModalite} onValueChange={setFilterModalite}>
-              <SelectTrigger className="h-8 w-56 text-xs">
-                <SelectValue placeholder="Formation" />
+            <Select value={filterTypeFormation} onValueChange={setFilterTypeFormation}>
+              <SelectTrigger className="h-8 w-56 text-xs" aria-label="Type de formation">
+                <SelectValue placeholder="Type de formation" />
               </SelectTrigger>
               <SelectContent className="z-[9999]">
-                <SelectItem value="all">Toutes les formations</SelectItem>
+                <SelectItem value="all">Tous les types de formation</SelectItem>
+                {Array.from(new Set([
+                  ...Object.keys(typeLabel).filter(type => !type.startsWith('continue-')),
+                  ...(tableApprenants ?? []).flatMap(a => typesFormationExamen(a.type_apprenant)),
+                  ...(filterTypeFormation !== 'all' && filterTypeFormation !== 'none' ? [filterTypeFormation] : []),
+                ])).map(type => <SelectItem key={type} value={type}>{typeLabel[type] || type}</SelectItem>)}
+                <SelectItem value="none">Type non renseigné</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={filterModalite} onValueChange={setFilterModalite}>
+              <SelectTrigger className="h-8 w-56 text-xs" aria-label="Mode de formation">
+                <SelectValue placeholder="Mode de formation" />
+              </SelectTrigger>
+              <SelectContent className="z-[9999]">
+                <SelectItem value="all">Tous les modes de formation</SelectItem>
                 <SelectItem value="presentielle">🏫 Présentielle</SelectItem>
                 <SelectItem value="elearning_synchrone">🖥️ E-learning synchrone</SelectItem>
                 <SelectItem value="elearning_asynchrone">🌐 E-learning asynchrone</SelectItem>
