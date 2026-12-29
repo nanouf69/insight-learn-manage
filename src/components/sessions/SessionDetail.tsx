@@ -1810,7 +1810,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
   const controlesFC = useQuery({
     queryKey: ['fc-controles-papier', session?.id, apprenantsInSession.map((s: any) => s.apprenant?.id).join(',')],
     enabled: open && !!session?.id && /continue/i.test(session?.title ?? '') && apprenantsInSession.length > 0,
-    queryFn: async () => Object.fromEntries(await Promise.all(apprenantsInSession.filter((s: any)=>s.apprenant).map(async (s: any) => [s.apprenant.id, await controlerAttestationFC(s.apprenant.id)]))),
+    queryFn: async () => Object.fromEntries(await Promise.all(apprenantsInSession.filter((s: any)=>s.apprenant).map(async (s: any) => [s.apprenant.id, await controlerAttestationFC(s.apprenant.id, session!.id)]))),
   });
 
   const coordonneesFusion = useQuery({
@@ -2560,7 +2560,9 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
 
   const buildAttestationDataForApprenant = (apprenant: any, sessionApprenant: any) => {
     const typeApp = `${apprenant.type_apprenant || ''} ${apprenant.formation_choisie || ''}`.toUpperCase();
-    const formation: 'VTC' | 'TAXI' = typeApp.includes('TAXI') ? 'TAXI' : 'VTC';
+    // L'attestation suit la formation de la session ouverte, pas une autre formation de la fiche.
+    const filiere = String(session?.title || '').toUpperCase().match(/TAXI|VTC/)?.[0] as 'VTC' | 'TAXI' | undefined;
+    const formation: 'VTC' | 'TAXI' = filiere ?? (typeApp.includes('TAXI') ? 'TAXI' : 'VTC');
     const fc = coordonneesSecours(apprenant.id);
     return {
       data: {
@@ -2711,7 +2713,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
       for (const sa of list) {
         const apprenant = sa.apprenant;
         if (!apprenant) continue;
-        const ctrl = await controlerAttestationFC(apprenant.id);
+        const ctrl = await controlerAttestationFC(apprenant.id, session.id);
         if (!ctrl.autorise) { bloques.push(`${apprenant.prenom} ${apprenant.nom} — ${messageRefusAttestationFC(ctrl)}`); continue; }
         const { data } = buildAttestationDataForApprenant(apprenant, sa);
         const result: any = await generateAttestationFCVTC(data, {
@@ -2788,7 +2790,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
         if (!apprenant) continue;
         if (!apprenant.email) { skipped++; continue; }
         try {
-          const ctrl = await controlerAttestationFC(apprenant.id);
+          const ctrl = await controlerAttestationFC(apprenant.id, session.id);
           if (!ctrl.autorise) { skipped++; bloquesEnvoi.push(`${apprenant.prenom} ${apprenant.nom} — ${messageRefusAttestationFC(ctrl)}`); continue; }
           const { data, formation } = buildAttestationDataForApprenant(apprenant, sa);
           const result = await generateAttestationFCVTC(data, { returnBlob: true });
@@ -2936,7 +2938,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
   const buildFactureDataForApprenant = (apprenant: any, sessionApprenant: any, indexInSession: number, overrides?: { numero?: string; dateEmission?: string; factureEnregistree?: FactureAdresseEnregistree }) => {
     const fc: any = (financeursFCMap as any)?.[apprenant.id] || null;
     const typeApp = `${apprenant.type_apprenant || ''} ${apprenant.formation_choisie || ''}`.toUpperCase();
-    const formation: 'VTC' | 'TAXI' = typeApp.includes('TAXI') ? 'TAXI' : 'VTC';
+    const formation: 'VTC' | 'TAXI' = typeApp.includes('TAXI') || (!typeApp.includes('VTC') && /taxi/i.test(session?.title || '')) ? 'TAXI' : 'VTC';
     const montantTTC = getMontantFactureFor(apprenant, sessionApprenant);
     const tva = 0; // TVA non applicable - art 293 B
     const montantHT = montantTTC / (1 + tva / 100);
@@ -3065,7 +3067,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
   const buildExtraFactureData = (apprenant: any, ef: any) => {
     const fc: any = (financeursFCMap as any)?.[apprenant.id] || null;
     const typeApp = `${apprenant.type_apprenant || ''} ${apprenant.formation_choisie || ''}`.toUpperCase();
-    const formation: 'VTC' | 'TAXI' = typeApp.includes('TAXI') ? 'TAXI' : 'VTC';
+    const formation: 'VTC' | 'TAXI' = typeApp.includes('TAXI') || (!typeApp.includes('VTC') && /taxi/i.test(session?.title || '')) ? 'TAXI' : 'VTC';
     const libelle = String(ef.numero_convention || '').replace(/^EXTRA::/, '') || 'Prestation complémentaire';
     const montantTTC = Number(ef.montant_ttc || 0);
     const paiements: any[] = (paiementsByFactureId as any)?.[ef.id] || [];
@@ -4925,7 +4927,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
                               title="Attestation Formation Continue VTC"
                               onClick={async () => {
                                 try {
-                                const ctrl = await controlerAttestationFC(apprenant.id);
+                                const ctrl = await controlerAttestationFC(apprenant.id, session.id);
                                 if (!ctrl.autorise) { toast({ title: "Attestation bloquée", description: messageRefusAttestationFC(ctrl), variant: "destructive" }); return; }
                                 const { data, formation } = buildAttestationDataForApprenant(apprenant, sessionApprenant);
                                 await generateAttestationFCVTC(data);

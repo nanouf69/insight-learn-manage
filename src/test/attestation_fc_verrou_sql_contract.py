@@ -24,13 +24,14 @@ class Contrat(unittest.TestCase):
           CREATE TABLE sessions (id uuid primary key default gen_random_uuid(), nom text, date_debut date, date_fin date, heure_debut text, heure_fin text);
           CREATE TABLE session_apprenants (apprenant_id uuid, session_id uuid, liste_attente boolean default false);
           CREATE TABLE emargements_fc (apprenant_id uuid, date_emargement date, demi_journee text, signature_data_url text, signed_at timestamptz, absent boolean default false, masque boolean default false);
-          CREATE TABLE documents_inscription (id uuid primary key default gen_random_uuid(), apprenant_id uuid, type_document text, url text, statut text);
+          CREATE TABLE documents_inscription (id uuid primary key default gen_random_uuid(), apprenant_id uuid, titre text, type_document text, url text, statut text);
           CREATE TABLE fc_signatures_papier (apprenant_id uuid, session_id uuid, document_id uuid, date_presence date, creneau text, heures numeric);
           CREATE TABLE user_roles (user_id uuid, role text);
           CREATE FUNCTION has_role(u uuid, r text) RETURNS boolean LANGUAGE sql AS $$ select exists(select 1 from user_roles where user_id=u and role=r) $$;""")
         for d_ in defs: cls.sql(d_)
         m = open('docs/sql-revue/2026-12-29-fusion-orthographe-attestation.sql').read()
         cls.sql(m[:m.index('CREATE OR REPLACE FUNCTION public.rattacher_fiches_existantes')])
+        cls.sql(open('docs/sql-revue/2026-12-29-attestation-fc-par-session.sql').read())
         cls.sql("CREATE TRIGGER trg BEFORE INSERT OR UPDATE ON documents_inscription FOR EACH ROW EXECUTE FUNCTION garde_attestation_fc_emargements();")
 
     @classmethod
@@ -120,5 +121,20 @@ class Contrat(unittest.TestCase):
         self.assertEqual(self.sql(admin + appel('{2026-07-21,2026-07-29}'), check=False).returncode, 0)
         for r in (self.ctrl(), self.ctrlb()): self.assertEqual((r['autorise'], r['dates']), (True, prop))
         self.assertEqual(self.sql('select md5(string_agg(e::text, chr(10) order by e::text)) from emargements_fc e').stdout, avant)
+
+    def test_taxi_et_vtc_controles_chacun_sur_sa_session(self):
+        # session TAXI signée, session VTC plus récente vide, même fiche
+        T, V = '33333333-3333-3333-3333-333333333333', '55555555-5555-5555-5555-555555555555'
+        self.sql(f"UPDATE sessions SET nom='Formation continue TAXI' WHERE id='{T}'")
+        self.sql(f"""INSERT INTO sessions (id, nom, date_debut, date_fin) VALUES ('{V}','Formation Continue VTC - x','2026-08-04','2026-08-05');
+          INSERT INTO session_apprenants VALUES ('{A}','{V}',false)""")
+        for d, c in self.QUATRE: self.signer([(d, c)], signed_at=f"'{d} 12:00+02'")
+        f = lambda s: json.loads(self.sql(f"select attestation_fc_controle_session('{A}','{s}')").stdout)
+        self.assertTrue(f(T)['autorise']); self.assertEqual(f(T)['session_id'], T)
+        self.assertEqual((f(V)['autorise'], f(V)['signes']), (False, 0)); self.assertFalse(self.ctrl()['autorise'])
+        d = lambda x: self.sql(f"INSERT INTO documents_inscription (apprenant_id, titre, type_document, url) VALUES ('{A}','Attestation formation continue {x}','attestation-fc','x')", check=False).returncode
+        self.assertEqual(d('TAXI'), 0); self.assertNotEqual(d('VTC'), 0)
+        r = self.sql(f"set test.uid='99999999-9999-9999-9999-999999999999'; select attestation_fc_autorisee_session('{A}','{T}')").stdout
+        self.assertIn('Accès refusé', r)
 
 if __name__ == '__main__': unittest.main(verbosity=2)

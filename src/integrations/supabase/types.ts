@@ -13293,6 +13293,10 @@ export type Database = {
         Returns: boolean
       }
       attestation_fc_autorisee: { Args: { p_apprenant: string }; Returns: Json }
+      attestation_fc_autorisee_session: {
+        Args: { p_apprenant: string; p_session: string }
+        Returns: Json
+      }
       attestation_fc_confirmer_dates: {
         Args: { p_apprenant: string; p_dates: string[] }
         Returns: Json
@@ -13300,6 +13304,18 @@ export type Database = {
       attestation_fc_controle: { Args: { p_apprenant: string }; Returns: Json }
       attestation_fc_controle_dossier: {
         Args: { p_apprenant: string }
+        Returns: Json
+      }
+      attestation_fc_controle_dossier_session: {
+        Args: { p_apprenant: string; p_session: string }
+        Returns: Json
+      }
+      attestation_fc_controle_session: {
+        Args: { p_apprenant: string; p_session: string }
+        Returns: Json
+      }
+      attestation_fc_controle_titre: {
+        Args: { p_apprenant: string; p_titre: string }
         Returns: Json
       }
       autovalidate_module_if_complete: {

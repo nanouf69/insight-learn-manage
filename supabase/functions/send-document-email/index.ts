@@ -45,7 +45,7 @@ serve(async (req) => {
         { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       if (!apprenantId) return refus("apprenant non identifié");
       const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-      const { data: controle, error: ctrlErr } = await admin.rpc("attestation_fc_controle", { p_apprenant: apprenantId });
+      const { data: controle, error: ctrlErr } = await admin.rpc("attestation_fc_controle_titre", { p_apprenant: apprenantId, p_titre: subject });
       if (ctrlErr || !controle) return refus("vérification des émargements impossible");
       if ((controle as any).autorise !== true) return refus("émargements manquants", controle);
     }

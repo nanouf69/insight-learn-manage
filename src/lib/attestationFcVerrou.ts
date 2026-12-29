@@ -20,10 +20,12 @@ export function messageRefusAttestationFC(c: ControleAttestationFC): string {
   return `Attestation bloquée : ${c.motif || "émargements non vérifiés"}.`;
 }
 
-export async function controlerAttestationFC(apprenantId: string | null | undefined): Promise<ControleAttestationFC> {
+export async function controlerAttestationFC(apprenantId: string | null | undefined, sessionId?: string): Promise<ControleAttestationFC> {
   if (!apprenantId) return { autorise: false, manquants: [], motif: "apprenant non identifié" };
   try {
-    const { data, error } = await (supabase as any).rpc("attestation_fc_autorisee", { p_apprenant: apprenantId });
+    const { data, error } = sessionId
+      ? await (supabase as any).rpc("attestation_fc_autorisee_session", { p_apprenant: apprenantId, p_session: sessionId })
+      : await (supabase as any).rpc("attestation_fc_autorisee", { p_apprenant: apprenantId });
     if (error || !data) return { autorise: false, manquants: [], motif: "vérification des émargements impossible, réessayez" };
     return { autorise: data.autorise === true, requis: data.requis, signes: data.signes, session_id: data.session_id, manquants: data.manquants ?? [], motif: data.motif,
       ...(data.dates?.length ? { dates: data.dates } : {}), ...(data.dates_a_confirmer?.length ? { dates_a_confirmer: data.dates_a_confirmer } : {}) };
@@ -62,7 +64,7 @@ export function datesPresenceFCControlees(c: ControleAttestationFC, debut: strin
 }
 
 export async function chargerDatesPresenceAttestationFC(apprenantId: string, sessionId?: string): Promise<string[]> {
-  const controle = await controlerAttestationFC(apprenantId);
+  const controle = await controlerAttestationFC(apprenantId, sessionId);
   if (!controle.autorise) throw new Error(messageRefusAttestationFC(controle));
   if (controle.dates) {
     if (controle.manquants.length || !controle.requis || controle.signes !== controle.requis || !controle.dates.length || !controle.dates.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))) {
