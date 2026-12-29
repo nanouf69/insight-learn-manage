@@ -1,6 +1,7 @@
 # Roadmap — chantiers ouverts (13/11/2026)
 ## Sessions JEBABLI — 29/12/2026
 - [x] Diagnostic réel en lecture seule : novembre sur Haythem JEBABLI, décembre sur hayhem jebabli ; deux dossiers sans lien, deux comptes, adresses différentes, dates de naissance non confirmées. Les droits de lecture administrateur existent ; aucune inscription modifiée. Contrôle écran réel refusé par le compte disponible (accès cours expiré).
+- [ ] Attestation FC (17:25 UTC, même personne confirmée) : 4 signatures sur la fiche de novembre, dont les 2 du 18/11 signées le 24/12 ; 0 sur celle de décembre. En attente des jours réels de présence (17/11 + 24/12 ou 17 et 18/11) avant toute écriture.
 - [ ] Identité non confirmée (29/12 à 17:23 UTC, « atten je sais pas si c la mem eperosnnes ») : les deux fiches restent séparées, aucune liaison ni fusion. Preuves lues : même nom et même téléphone 0609385289, e-mails différents (haythem_jebabli@hotmail.fr / haithem_jebabli@hotmail.fr), prénoms orthographiés différemment, aucune date de naissance sur aucune des deux fiches.
 - [ ] Afficher ensemble les sessions novembre/décembre : le regroupement existant refuse deux comptes et deux adresses. Une liaison administrative de consultation distincte nécessite un accord spécifique ; ne pas fusionner ni désactiver les comptes, ne pas ajouter une inscription fictive ni coder une exception nominative.
 ## Plusieurs formations pour un même compte — 24/12/2026
