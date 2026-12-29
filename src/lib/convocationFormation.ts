@@ -21,7 +21,9 @@ export function horairesConvocation8h45(horaires?: string | null): string | null
 }
 
 /** Les anciens modèles affichent parfois 9h : leur projection de convocation doit afficher 8h45. */
-function normaliserHorairesConvocation(corps: string): string {
+function normaliserHorairesConvocation(corpsBrut: string): string {
+  // Journée complète citée hors du bloc « Horaires » (ex. journée d'entraînement pratique « de 9h à 12h puis de 13h à 16h »).
+  const corps = corpsBrut.replace(/(?<![\dh])(?:0?9h(?:00)?|09:00)(?=\s*(?:à|a|-|–)\s*12h(?:00)?\s*(?:\/|et|puis)\s*(?:de\s*)?13h)/gi, "8h45");
   const doc = new DOMParser().parseFromString(corps, "text/html");
   let remplace = false;
   for (const bloc of Array.from(doc.body.querySelectorAll("p, li"))) {
@@ -54,6 +56,22 @@ export function corpsConvocationAvecAccueil(corps: string): string {
   );
   if (!commenceA9h || /Accueil\s*:\s*8h45/i.test(texte)) return normalise;
   return `<p><strong>⏰ ${TEXTE_ACCUEIL_CONVOCATION_8H45}</strong></p>${normalise}`;
+}
+
+/** Horaires écrits dans le modèle de convocation (« Horaires : 8h45 - 12h / 13h - 16h ») ; null si absents. */
+export function horairesDuModele(corps: string): string | null {
+  const doc = new DOMParser().parseFromString(corps, "text/html");
+  for (const bloc of Array.from(doc.body.querySelectorAll("p, li"))) {
+    const texte = (bloc.textContent ?? "").replace(/\s+/g, " ").trim();
+    const h = texte.match(/^[^\p{L}\d]*Horaires[^:]*:\s*((?:de\s*)?\d{1,2}\s*(?:h|:)[^.]*)/iu)?.[1]?.trim();
+    if (h) return h;
+  }
+  return null;
+}
+
+/** Horaires annoncés : session d'abord, puis modèle, puis horaires habituels du centre (journée ou soir). */
+export function horairesAnnonces(horairesSession: string | null | undefined, corpsModele: string, soir = false): string {
+  return horairesSession?.trim() || horairesDuModele(corpsModele) || (soir ? "17h – 21h" : "8h45 – 12h / 13h – 16h");
 }
 
 /** Projection du mail uniquement : ne modifie ni modèle enregistré ni droits. */
@@ -126,6 +144,7 @@ export interface ConvocationParams {
   dateDebut?: string | null; // déjà formatée
   dateFin?: string | null;
   horaires?: string | null;
+  soir?: boolean; // session du soir : horaires habituels 17h – 21h si rien n'est saisi
   lieu?: string | null;
   acces: ResultatAcces;
   corpsModele: string; // contenu du modèle existant, déjà personnalisé
@@ -133,7 +152,7 @@ export interface ConvocationParams {
 }
 
 export function construireConvocationHtml(p: ConvocationParams): string {
-  const presentation = presentationConvocation(p.formationContinue === true, p.horaires);
+  const presentation = presentationConvocation(p.formationContinue === true, horairesAnnonces(p.horaires, p.corpsModele, p.soir));
   const accueil = p.presentiel ? texteAccueilConvocation(presentation.horaires) : null;
   const aConfirmer = '<em style="color:#b45309">à confirmer par l\'administration</em>';
   const v = (x?: string | null) => (x && x.trim() ? esc(x) : aConfirmer);

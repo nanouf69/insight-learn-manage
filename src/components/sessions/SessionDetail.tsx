@@ -3768,6 +3768,7 @@ export function SessionDetail({ session, open, onOpenChange, onNavigateToApprena
       dateDebut: session?.dateDebut ? formatDateFr(session.dateDebut) : null,
       dateFin: session?.dateFin ? formatDateFr(sa?.date_fin_personnalisee || session.dateFin) : null,
       horaires: hDeb && hFin ? `${String(hDeb).slice(0, 5)} – ${String(hFin).slice(0, 5)}` : null,
+      soir: isSessionSoir,
       lieu: session?.lieu || null,
       acces,
       corpsModele: corps,

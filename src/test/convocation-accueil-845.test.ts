@@ -43,4 +43,17 @@ describe("convocations : arrivée à 8h45, sans mention de 9h", () => {
     expect(html).toContain("Accueil : 8h45");
     expect(html).not.toMatch(/9h00|09:00|de 9h à 17h/i);
   });
+
+  it("affiche toujours les horaires quand la session n'en a aucun d'enregistré", () => {
+    const pratique = "<p>La journée aura lieu de 9h à 12h puis de 13h à 16h.</p>";
+    const jour = construireConvocationHtml({ ...base, horaires: null, corpsModele: `<p>🕐 <strong>Horaires :</strong> 8h45 - 12h / 13h - 16h</p>${pratique}` });
+    expect(jour).toContain("8h45 - 12h / 13h - 16h");
+    expect(jour).toContain("de 8h45 à 12h puis de 13h à 16h");
+    expect(jour).not.toMatch(/à confirmer par l'administration<\/em><\/td><\/tr>\s*<tr><td[^>]*>Lieu/);
+    expect(jour).not.toMatch(/(?<!\d)9h/);
+    expect(construireConvocationHtml({ ...base, horaires: null, corpsModele: "" })).toContain("8h45 – 12h / 13h – 16h");
+    const soir = construireConvocationHtml({ ...base, horaires: null, corpsModele: "", soir: true });
+    expect(soir).toContain("17h – 21h");
+    expect(soir).not.toContain("8h45");
+  });
 });
