@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 // Données fictives uniquement : aucun appel au serveur, aucun mail.
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 import { debutLibelleCatalogue, filiereInitiale, resoudreSessionInitiale, type SessionRattachement } from "@/lib/rattachementSession";
-import { detecterAnomalies, maintenantParisAnomalies, type ContexteAnomalies, type DossierAnomalie } from "@/lib/anomaliesInscription";
+import { detecterAnomalies, maintenantParisAnomalies, type ContexteAnomalies, type DossierAnomalie, memePersonneProbable } from "@/lib/anomaliesInscription";
 import { DEFAULT_MODULES_BY_TYPE } from "@/components/cours-en-ligne/modules-config";
 
 const S = (id: string, nom: string, debut: string, fin: string, types: string[], extra: Partial<SessionRattachement> = {}): SessionRattachement =>
@@ -108,6 +108,16 @@ describe("Détection des anomalies réelles", () => {
     const fc = fiche({ type_apprenant: "PA VTC", formation_choisie: "continue-vtc", modules_autorises: [...DEFAULT_MODULES_BY_TYPE["continue-vtc"]], date_debut_formation: "2026-12-23", date_fin_formation: "2026-12-24", date_debut_cours_en_ligne: "2026-12-23", date_fin_cours_en_ligne: "2026-12-24", auth_user_id: "u", date_formation_catalogue: null });
     expect(codes(fc, ctx({ aujourdhui: "2026-12-23", inscriptions: [sessions[3]], mailIdentifiants: true }))).toEqual([]);
     expect(codes(fiche(), ctx({ inscriptions: [sessions[1], sessions[3]] }))).toEqual(["mauvaise_session"]);
+  });
+  it("même nom, même téléphone et prénom mal orthographié : signalé ; un proche de la famille ne l'est pas", () => {
+    const p = (prenom: string, telephone = "0600000001", date_naissance: string | null = null) => ({ nom: "FICTIF", prenom, telephone, date_naissance });
+    expect(memePersonneProbable(p("Haythem"), { ...p("hayhem", "+33 6 00 00 00 01"), nom: "fictif" })).toBe(true);
+    expect(memePersonneProbable(p("Haythem"), p("Samir"))).toBe(false);
+    expect(memePersonneProbable(p("Haythem"), p("Haythem", "0600000002"))).toBe(false);
+    expect(memePersonneProbable(p("Haythem", undefined, "1990-01-01"), p("Haythem", undefined, "1995-01-01"))).toBe(false);
+    const [a] = detecterAnomalies(fiche(), ctx({ inscriptions: [sessions[1]], doublons: [{ id: "x", nom: "FICTIF", prenom: "Eleve", motif: "telephone" }] }));
+    expect(a.cause).toContain("même téléphone");
+    expect(a.conseil).toContain("signatures");
   });
   it("doublons : signalés avec leur motif, aucune fusion proposée ; prospects, abandons et fiches terminées sans alerte de session", () => {
     const a = detecterAnomalies(fiche(), ctx({ inscriptions: [sessions[1]], doublons: [{ id: "x", nom: "FICTIF", prenom: "Eleve", motif: "email" }], doublonsInscription: 1 }));

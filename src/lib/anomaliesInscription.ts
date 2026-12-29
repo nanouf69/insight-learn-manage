@@ -17,7 +17,7 @@ export interface DossierAnomalie {
   date_formation_catalogue: string | null; date_debut_formation: string | null; date_fin_formation: string | null;
   date_debut_cours_en_ligne: string | null; date_fin_cours_en_ligne: string | null;
   modules_autorises: number[] | null; auth_user_id: string | null; dossier_principal_id: string | null;
-  date_naissance?: string | null; abandonnee?: boolean | null; deleted_at?: string | null; compte_cours_archive_at?: string | null;
+  date_naissance?: string | null; telephone?: string | null; abandonnee?: boolean | null; deleted_at?: string | null; compte_cours_archive_at?: string | null;
 }
 export interface EssaiCompte { date: string; succes: boolean; ignore: boolean; erreur: string | null }
 export type CodeAnomalie =
@@ -41,13 +41,14 @@ export interface ContexteAnomalies {
   /** Dernier essai automatique journalisé pour ce dossier, s'il y en a un. */
   dernierEssai: EssaiCompte | null;
   /** Autres fiches actives, hors de son groupe, avec la même adresse ou la même identité. */
-  doublons: { id: string; nom: string | null; prenom: string | null; motif: "email" | "identite" }[];
+  doublons: { id: string; nom: string | null; prenom: string | null; motif: "email" | "identite" | "telephone" }[];
   /** Autres dossiers du même groupe pour la même formation et les mêmes dates. */
   doublonsInscription: number;
 }
 
 /** Heure de Paris à partir de laquelle un compte prévu le jour même est considéré en retard (création prévue à 7 h, 8 h l'été). */
 export const HEURE_ALERTE_COMPTE = 9;
+const MOTIF_DOUBLON = { email: " (même adresse e-mail)", identite: " (mêmes nom, prénom et date de naissance)", telephone: " (même nom, même téléphone, prénom très proche)" } as const;
 const fr = (iso: string) => iso.split("-").reverse().join("/");
 const horodate = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }).format(new Date(iso)).replace(" ", " à ");
 
@@ -124,7 +125,9 @@ export function detecterAnomalies(d: DossierAnomalie, c: ContexteAnomalies): Ano
 
   // ── Doublons.
   if (c.doublons.length) {
-    out.push({ code: "doublon", titre: "Doublon possible", cause: `${c.doublons.length} autre(s) fiche(s) non regroupée(s) : ${c.doublons.map(x => `${x.prenom ?? ""} ${x.nom ?? ""}`.trim() + (x.motif === "email" ? " (même adresse e-mail)" : " (mêmes nom, prénom et date de naissance)")).join(" ; ")}.`, action: { type: "aucune" }, conseil: "Si c'est la même personne, utilisez « Regrouper les fiches » ; rien n'est fusionné automatiquement." });
+    out.push({ code: "doublon", titre: "Doublon possible", cause: `${c.doublons.length} autre(s) fiche(s) non regroupée(s) : ${c.doublons.map(x => `${x.prenom ?? ""} ${x.nom ?? ""}`.trim() + MOTIF_DOUBLON[x.motif]).join(" ; ")}.`, action: { type: "aucune" }, conseil: c.doublons.some(x => x.motif === "telephone")
+      ? "Si c'est la même personne, ses signatures peuvent être sur l'autre fiche : ouvrez-la avant de sortir une attestation ; rien n'est fusionné automatiquement."
+      : "Si c'est la même personne, utilisez « Regrouper les fiches » ; rien n'est fusionné automatiquement." });
   }
   if (c.doublonsInscription > 0) {
     out.push({ code: "doublon", titre: "Inscription en double", cause: `${c.doublonsInscription} autre(s) dossier(s) de cette personne porte(nt) la même formation aux mêmes dates.`, action: { type: "aucune" }, conseil: "Vérifiez lequel conserver ; rien n'est supprimé automatiquement." });
@@ -134,9 +137,28 @@ export function detecterAnomalies(d: DossierAnomalie, c: ContexteAnomalies): Ano
 
 // ───────────────────────── Lecture (quelques requêtes groupées, jamais un contrôle global) ─────────────────────────
 
-const CHAMPS = "id, nom, prenom, email, statut, type_apprenant, formation_choisie, creneau_horaire, date_formation_catalogue, date_debut_formation, date_fin_formation, date_debut_cours_en_ligne, date_fin_cours_en_ligne, modules_autorises, auth_user_id, dossier_principal_id, date_naissance, abandonnee, deleted_at, compte_cours_archive_at";
+const CHAMPS = "id, nom, prenom, email, statut, type_apprenant, formation_choisie, creneau_horaire, date_formation_catalogue, date_debut_formation, date_fin_formation, date_debut_cours_en_ligne, date_fin_cours_en_ligne, modules_autorises, auth_user_id, dossier_principal_id, date_naissance, telephone, abandonnee, deleted_at, compte_cours_archive_at";
 const CHAMPS_SESSION = "id, nom, date_debut, date_fin, types_apprenant, creneaux, type_session";
 const norm = (s: string | null | undefined) => (s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+/** 9 derniers chiffres : « 06 09… » et « +33 6 09… » désignent le même numéro. */
+const numero = (t: string | null | undefined) => { const n = (t ?? "").replace(/\D/g, ""); return n.length >= 9 ? n.slice(-9) : null; };
+function distance(a: string, b: string): number {
+  let l = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const n = [i];
+    for (let j = 1; j <= b.length; j++) n[j] = Math.min(l[j] + 1, n[j - 1] + 1, l[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    l = n;
+  }
+  return l[b.length];
+}
+type Identite = Pick<DossierAnomalie, "nom" | "prenom" | "telephone" | "date_naissance">;
+/** Même nom, même téléphone et prénom à deux lettres près (deux frères « Karim » / « Samir » ne sont pas signalés). Dates de naissance contraires = autre personne. */
+export function memePersonneProbable(a: Identite, b: Identite): boolean {
+  const pa = norm(a.prenom), pb = norm(b.prenom), tel = numero(a.telephone);
+  if (!norm(a.nom) || norm(a.nom) !== norm(b.nom) || !tel || tel !== numero(b.telephone) || !pa || !pb) return false;
+  if (a.date_naissance && b.date_naissance && a.date_naissance !== b.date_naissance) return false;
+  return pa === pb || (Math.min(pa.length, pb.length) >= 5 && pa[0] === pb[0] && distance(pa, pb) <= 2);
+}
 const lots = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 
 export function maintenantParisAnomalies(now = new Date()): { aujourdhui: string; heureParis: number } {
@@ -212,6 +234,12 @@ export async function chargerAnomaliesInscription(ids: string[], now = new Date(
   const noms = [...new Set(dossiers.filter(d => d.nom && d.date_naissance).map(d => d.date_naissance as string))];
   for (const l of lots(noms, 100)) autres.push(...await lire<DossierAnomalie>(sb.from("apprenants").select(CHAMPS).in("date_naissance", l).is("deleted_at", null).limit(1000)));
 
+  const nomsTel = [...new Set(dossiers.filter(d => numero(d.telephone)).map(d => (d.nom ?? "").trim()).filter(Boolean))];
+  for (const l of lots(nomsTel, 20)) {
+    const filtre = l.map(n => `nom.ilike."${n.replace(/["\\]/g, "").replace(/[%_]/g, m => `\\${m}`)}"`).join(",");
+    autres.push(...await lire<DossierAnomalie>(sb.from("apprenants").select(CHAMPS).or(filtre).not("telephone", "is", null).is("deleted_at", null).limit(1000)));
+  }
+
   const { aujourdhui, heureParis } = maintenantParisAnomalies(now);
   return dossiers.map(d => {
     const membres = parRacine.get(racine(d)) ?? [d];
@@ -222,7 +250,8 @@ export async function chargerAnomaliesInscription(ids: string[], now = new Date(
       if (idsMembres.has(a.id) || vus.has(a.id) || (a.statut ?? "").toLowerCase() === "fournisseur") continue;
       const memeEmail = !!d.email && norm(a.email) === norm(d.email);
       const memeIdentite = !!d.date_naissance && a.date_naissance === d.date_naissance && norm(a.nom) === norm(d.nom) && norm(a.prenom) === norm(d.prenom) && !!norm(d.nom);
-      if (memeEmail || memeIdentite) { vus.add(a.id); doublons.push({ id: a.id, nom: a.nom, prenom: a.prenom, motif: memeEmail ? "email" : "identite" }); }
+      const memeTel = memePersonneProbable(d, a);
+      if (memeEmail || memeIdentite || memeTel) { vus.add(a.id); doublons.push({ id: a.id, nom: a.nom, prenom: a.prenom, motif: memeEmail ? "email" : memeIdentite ? "identite" : "telephone" }); }
     }
     const p = periodeAcces(d);
     const doublonsInscription = membres.filter(m => m.id !== d.id && norm(m.formation_choisie) === norm(d.formation_choisie) && !!p.debut && periodeAcces(m).debut === p.debut && periodeAcces(m).fin === p.fin).length;
