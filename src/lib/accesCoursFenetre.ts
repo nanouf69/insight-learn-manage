@@ -56,9 +56,17 @@ export function calculerAccesCours(p: {
     })
     .filter((w): w is { start: Date; end: Date } => !!w);
   if (fenetres.length === 0) return { statut: "manquant", debut: null, fin: null, autorise: false };
-  const autorise = fenetres.some((w) => now >= w.start && now <= w.end);
-  const debut = fenetres.reduce((m, w) => (w.start < m ? w.start : m), fenetres[0].start);
-  const fin = fenetres.reduce((m, w) => (w.end > m ? w.end : m), fenetres[0].end);
-  const statut: StatutAcces = autorise ? "pendant" : now < debut ? "avant" : "apres";
-  return { statut, debut, fin, autorise };
+  const bornes = (liste: { start: Date; end: Date }[]) => {
+    const [premiere] = liste;
+    if (!premiere) return { debut: null, fin: null };
+    return {
+      debut: liste.reduce((m, w) => (w.start < m ? w.start : m), premiere.start),
+      fin: liste.reduce((m, w) => (w.end > m ? w.end : m), premiere.end),
+    };
+  };
+  const actives = fenetres.filter((w) => now >= w.start && now <= w.end);
+  if (actives.length > 0) return { statut: "pendant", ...bornes(actives), autorise: true };
+  const aVenir = fenetres.filter((w) => now < w.start && w.start <= w.end);
+  if (aVenir.length > 0) return { statut: "avant", ...bornes(aVenir), autorise: false };
+  return { statut: "apres", ...bornes(fenetres), autorise: false };
 }
