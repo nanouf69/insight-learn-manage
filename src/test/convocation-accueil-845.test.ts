@@ -13,15 +13,14 @@ const base = {
   corpsModele: "<p>🕐 <strong>Horaires de la première semaine :</strong> de 8h45 à 12h et de 13h à 16h.</p>",
 };
 
-describe("convocations : accueil 8h45, formation et décompte à 9h", () => {
+describe("convocations : arrivée à 8h45, sans mention de 9h", () => {
   it("distingue l'accueil des horaires dans la convocation professionnelle", () => {
     const html = construireConvocationHtml({ ...base, horaires: "09:00 – 16:00" });
     expect(html).toContain("Accueil");
     expect(html).toContain("8h45");
-    expect(html).toContain("09:00 – 16:00");
-    expect(html).toContain("Les heures sont comptabilisées à partir de 9h00");
-    expect(html).not.toMatch(/Horaires[^<]*8h45/i);
-    expect(html).toContain("de 9h00 à 12h");
+    expect(html).toContain("8h45 – 16:00");
+    expect(html).not.toMatch(/9h00|09:00|début de la formation à 9h/i);
+    expect(html).toContain("de 8h45 à 12h");
   });
 
   it("n'ajoute pas d'accueil à 8h45 aux cours du soir", () => {
@@ -31,17 +30,17 @@ describe("convocations : accueil 8h45, formation et décompte à 9h", () => {
   });
 
   it("corrige aussi le texte simple du composer CRM, sans dupliquer l'accueil", () => {
-    const corps = corpsConvocationAvecAccueil("Horaires : de 8h45 a 12h et de 13h a 17h<br>Adresse : Lyon");
+    const corps = corpsConvocationAvecAccueil("Horaires : de 9h00 a 12h et de 13h a 17h<br>Adresse : Lyon");
     expect(corps).toContain("Accueil : 8h45");
-    expect(corps).toContain("Horaires : de 9h00 a 12h");
+    expect(corps).toContain("Horaires : de 8h45 a 12h");
+    expect(corps).not.toMatch(/9h00|09:00/);
     expect(corpsConvocationAvecAccueil(corps).match(/Accueil : 8h45/g)).toHaveLength(1);
     expect(corpsConvocationAvecAccueil("Horaires : 17h-21h")).not.toContain("8h45");
   });
 
-  it("la confirmation pratique groupée conserve 9h et annonce l'accueil", () => {
+  it("la confirmation pratique groupée annonce 8h45 sans mention de 9h", () => {
     const html = corpsConfirmation({ cle: "fictif", apprenant_id: "fictif", nom: "Élève fictif", email: "fictif@example.invalid", type: "vtc", date: "2026-12-30", creneau: "journee", sujet: "Fictif" });
     expect(html).toContain("Accueil : 8h45");
-    expect(html).toContain("de 9h à 17h");
-    expect(html).toContain("Les heures sont comptabilisées à partir de 9h00");
+    expect(html).not.toMatch(/9h00|09:00|de 9h à 17h/i);
   });
 });

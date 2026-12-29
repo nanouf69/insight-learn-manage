@@ -65,11 +65,11 @@ describe('session et modèle officiels',()=>{
   it('VTC 17–18 et TAXI 19–20 utilisent les deux dates et heures enregistrées',()=>{
     for(const session of [s,{...s,nom:'Formation Continue TAXI',date_debut:'2026-11-19',date_fin:'2026-11-20'}]){
       const r=rendreConvocationFc(m,a,session,i,'2026-11-05');
-      expect(r.html).toContain('09:00–17:00');expect(r.html).toContain('Présence obligatoire');
+      expect(r.html).toContain('8h45–17:00');expect(r.html).toContain('Présence obligatoire');
       expect(r.html).toContain(session.date_debut==='2026-11-17'?'17 novembre':'19 novembre');
       expect(r.html).toContain(session.date_fin==='2026-11-18'?'18 novembre':'20 novembre');
       expect(r.html).toContain('Accueil : 8h45');
-      expect(r.html).not.toMatch(/Horaires[^<]*8h45/i);
+      expect(r.html).toMatch(/Horaires[^<]*8h45/i);expect(r.html).not.toMatch(/09:00|9h00/i);
     }
   });
   it('informations personnalisées et nom HTML échappé',()=>{

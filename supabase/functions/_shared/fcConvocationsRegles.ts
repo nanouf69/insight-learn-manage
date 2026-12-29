@@ -73,10 +73,10 @@ export function rendreConvocationFc(m: ModeleFc, a: StagiaireFcConvocation, s: S
   if (!m.body_template || !m.subject_template) throw new Error('Modèle officiel absent');
   let html = replace(m.body_template,true);
   if (!/Horaires\s*:/i.test(html) || !/Adresse\s*:/i.test(html)) throw new Error('Modèle officiel modifié : horaires/lieu à vérifier');
-  const accueil = /^(?:0?9h(?:00)?|09:00|0?8h45|08:45)/i.test(hd.trim().replace(/\s+/g, ''))
-    ? 'Accueil : 8h45 — début de la formation à 9h00. Les heures sont comptabilisées à partir de 9h00.<br>'
-    : '';
-  html = html.replace(/Horaires\s*:[\s\S]*?(?=<br\s*\/?\s*>)/i,`${accueil}Horaires : ${esc(hd)}–${esc(hf)}`)
+  const estJournee9h = /^(?:0?9h(?:00)?|09:00|0?8h45|08:45)/i.test(hd.trim().replace(/\s+/g, ''));
+  const accueil = estJournee9h ? 'Accueil : 8h45<br>' : '';
+  const hdAffiche = estJournee9h ? '8h45' : hd;
+  html = html.replace(/Horaires\s*:[\s\S]*?(?=<br\s*\/?\s*>)/i,`${accueil}Horaires : ${esc(hdAffiche)}–${esc(hf)}`)
     .replace(/Adresse\s*:[\s\S]*?(?=<br\s*\/?\s*>)/i,`Adresse : ${esc(s.lieu)}`);
   return {subject:replace(m.subject_template,false),html};
 }

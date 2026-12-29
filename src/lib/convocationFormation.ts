@@ -6,18 +6,22 @@
  */
 import type { ResultatAcces } from "./accesCoursFenetre";
 
-export const TEXTE_ACCUEIL_CONVOCATION_9H = "Accueil : 8h45 — début de la formation à 9h00. Les heures sont comptabilisées à partir de 9h00.";
+export const TEXTE_ACCUEIL_CONVOCATION_8H45 = "Accueil : 8h45";
 
-/** L'accueil est à 8h45, mais la formation et son décompte commencent à 9h. */
+/** Les convocations annoncent 8h45 ; les feuilles d’émargement conservent leurs horaires enregistrés. */
 export function texteAccueilConvocation(horaires?: string | null): string | null {
   const h = (horaires ?? "").trim().toLowerCase().replace(/\s+/g, "");
-  return /^(?:0?9h(?:00)?|09:00|0?8h45|08:45)/.test(h) ? TEXTE_ACCUEIL_CONVOCATION_9H : null;
+  return /^(?:de)?(?:0?9h(?:00)?|09:00|0?8h45|08:45)/.test(h) ? TEXTE_ACCUEIL_CONVOCATION_8H45 : null;
 }
 
-/** Projection d'anciens modèles : 8h45 était leur heure de cours, pas un horaire à conserver. */
+/** Projection d’affichage uniquement : le début enregistré à 9h devient 8h45 dans la convocation. */
+export function horairesConvocation8h45(horaires?: string | null): string | null {
+  if (!horaires) return horaires ?? null;
+  return horaires.replace(/^(\s*(?:de\s*)?)(?:0?9h(?:00)?|09:00)/i, (_m, prefixe) => `${prefixe}8h45`);
+}
+
+/** Les anciens modèles affichent parfois 9h : leur projection de convocation doit afficher 8h45. */
 function normaliserHorairesConvocation(corps: string): string {
-  const ancienHoraire = /8h45|8\s*h\s*45|08h45|08:45/i;
-  if (!ancienHoraire.test(corps)) return corps;
   const doc = new DOMParser().parseFromString(corps, "text/html");
   let remplace = false;
   for (const bloc of Array.from(doc.body.querySelectorAll("p, li"))) {
@@ -27,30 +31,35 @@ function normaliserHorairesConvocation(corps: string): string {
     while (walker.nextNode()) noeuds.push(walker.currentNode as Text);
     for (const noeud of noeuds) {
       const avant = noeud.nodeValue ?? "";
-      const apres = avant.replace(/8h45|8\s*h\s*45|08h45|08:45/gi, "9h00");
+      const apres = avant.replace(/0?9h(?:00)?|09:00/gi, "8h45");
       if (apres !== avant) { noeud.nodeValue = apres; remplace = true; }
     }
   }
   if (remplace) return doc.body.innerHTML;
   // Certains modèles historiques sont du texte avec de simples <br>, sans <p>.
-  return corps.replace(/(Horaires[^<]*?)(?:8h45|8\s*h\s*45|08h45|08:45)/i, (_m, avant) => `${avant}9h00`);
+  return corps.replace(/(Horaires[^<]*?)(?:0?9h(?:00)?|09:00)/i, (_m, avant) => `${avant}8h45`);
 }
 
 /** Pour le composer CRM, qui n'utilise pas le récapitulatif professionnel. */
 export function corpsConvocationAvecAccueil(corps: string): string {
-  const normalise = normaliserHorairesConvocation(corps);
+  // Nettoie aussi une éventuelle phrase ajoutée par la présentation précédente, sans réécrire le modèle stocké.
+  const sansAnciennePrecision = corps.replace(/\s*—\s*début de la formation à 9h00\.\s*Les heures sont comptabilisées à partir de 9h00\./gi, "");
+  const texteSource = (new DOMParser().parseFromString(sansAnciennePrecision, "text/html").body.textContent ?? "").replace(/\s+/g, " ").trim();
+  const normalise = normaliserHorairesConvocation(sansAnciennePrecision);
   const doc = new DOMParser().parseFromString(normalise, "text/html");
   const texte = (doc.body.textContent ?? "").replace(/\s+/g, " ").trim();
-  const ancien845 = /8h45|8\s*h\s*45|08h45|08:45/i.test(corps);
-  const commenceA9h = /horaires/i.test(texte) && (ancien845 || /Horaires[^:]{0,180}:\s*(?:de\s*)?(?:0?9h(?:00)?|09:00|0?8h45|08:45)/i.test(texte));
+  const commenceA9h = /horaires/i.test(texteSource) && (
+    /8h45|8\s*h\s*45|08h45|08:45/i.test(texteSource) ||
+    /Horaires[^:]{0,180}:\s*(?:de\s*)?(?:0?9h(?:00)?|09:00)/i.test(texteSource)
+  );
   if (!commenceA9h || /Accueil\s*:\s*8h45/i.test(texte)) return normalise;
-  return `<p><strong>⏰ ${TEXTE_ACCUEIL_CONVOCATION_9H}</strong></p>${normalise}`;
+  return `<p><strong>⏰ ${TEXTE_ACCUEIL_CONVOCATION_8H45}</strong></p>${normalise}`;
 }
 
 /** Projection du mail uniquement : ne modifie ni modèle enregistré ni droits. */
 export function presentationConvocation(formationContinue: boolean, horaires?: string | null) {
   return {
-    horaires: formationContinue ? "9h–12h / 13h–17h" : horaires,
+    horaires: formationContinue ? "8h45–12h / 13h–17h" : horairesConvocation8h45(horaires),
     afficherAccesCours: !formationContinue,
   };
 }

@@ -163,11 +163,13 @@ function resolveHoraires(
   return type === "vtc" ? "9h00 - 12h00 puis 13h00 - 16h00" : "9h00 - 12h00 puis 13h00 - 17h30";
 }
 
+function horairesPratiqueConvocation(horaires: string): string {
+  return horaires.replace(/^(\s*(?:de\s*)?)(?:0?9h(?:00)?|09:00)/i, (_m, prefixe) => `${prefixe}8h45`);
+}
+
 function accueilPratique(horaires: string): string {
   const h = horaires.trim().toLowerCase().replace(/\s+/g, "");
-  return /^(?:0?9h(?:00)?|09:00|0?8h45|08:45)/.test(h)
-    ? "⏰ Accueil : 8h45 — début de la formation à 9h00. Les heures sont comptabilisées à partir de 9h00.\n"
-    : "";
+  return /^(?:0?9h(?:00)?|09:00|0?8h45|08:45)/.test(h) ? "⏰ Accueil : 8h45\n" : "";
 }
 
 Deno.serve(async (req) => {
@@ -574,8 +576,9 @@ Deno.serve(async (req) => {
 
     // 6. Format email content
     const dateStr = formatDateFR(selectedDate);
-    const horaires = resolveHoraires(type, selectedDate, planningConfig);
-    const accueil = accueilPratique(horaires);
+    const horairesEnregistres = resolveHoraires(type, selectedDate, planningConfig);
+    const horaires = horairesPratiqueConvocation(horairesEnregistres);
+    const accueil = accueilPratique(horairesEnregistres);
     const exerciceLink = type === "vtc" ? "https://app.formative.com/join/DNFDZS" : "https://app.formative.com/join/ZT924H";
     const exerciceNom = type === "vtc"
       ? '"Formation Pratique VTC" : Quizz Lyon et Questions à apprendre'
@@ -586,7 +589,7 @@ Deno.serve(async (req) => {
     // 7. Send confirmation email to apprenant
     if (apprenant.email) {
       const subject = `${actionLabel} de votre date de formation pratique ${formationLabel} - ${apprenant.prenom} ${apprenant.nom}`;
-      const body = `Bonjour ${apprenant.prenom},\n\nNous ${isModification ? "confirmons la modification de" : "confirmons"} votre inscription à la journée de formation pratique ${formationLabel} :\n\n📅 Date : ${dateStr}\n🕐 Horaires : ${horaires}\n${accueil}📍 Lieu : 86 Route de Genas, 69003 Lyon\n🍽️ Pause déjeuner : Confluences (12h - 13h)\n\n📚 Rappel important :\nMerci de bien réviser les exercices suivants dans ${exerciceNom}.\nLien : ${exerciceLink}\n\nCordialement,\n\nFTRANSPORT\nCentre de formation\n86 Route de Genas 69003 Lyon\n📞 04.28.29.60.91\nDe 9h à 17h sur rendez-vous`;
+      const body = `Bonjour ${apprenant.prenom},\n\nNous ${isModification ? "confirmons la modification de" : "confirmons"} votre inscription à la journée de formation pratique ${formationLabel} :\n\n📅 Date : ${dateStr}\n🕐 Horaires : ${horaires}\n${accueil}📍 Lieu : 86 Route de Genas, 69003 Lyon\n🍽️ Pause déjeuner : Confluences (12h - 13h)\n\n📚 Rappel important :\nMerci de bien réviser les exercices suivants dans ${exerciceNom}.\nLien : ${exerciceLink}\n\nCordialement,\n\nFTRANSPORT\nCentre de formation\n86 Route de Genas 69003 Lyon\n📞 04.28.29.60.91\nSur rendez-vous`;
 
       try {
         const { data: emailResult, error: emailError } = await supabase.functions.invoke("sync-outlook-emails", {
