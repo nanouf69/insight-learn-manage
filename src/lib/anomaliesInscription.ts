@@ -26,7 +26,9 @@ export type CodeAnomalie =
 export type ActionAnomalie =
   | { type: "creer_compte" | "envoyer_acces" } | { type: "ajouter_modules"; modules: number[] }
   | { type: "rattacher"; session: SessionRattachement } | { type: "aucune" };
-export interface Anomalie { code: CodeAnomalie; titre: string; cause: string; action: ActionAnomalie; conseil?: string }
+export interface Anomalie { code: CodeAnomalie; titre: string; cause: string; action: ActionAnomalie; conseil?: string;
+  /** Doublon : autres fiches que l'administrateur peut comparer puis fusionner. */
+  fiches?: { id: string; nom: string | null; prenom: string | null }[] }
 
 export interface ContexteAnomalies {
   /** Jour et heure de Paris. */
@@ -125,9 +127,9 @@ export function detecterAnomalies(d: DossierAnomalie, c: ContexteAnomalies): Ano
 
   // ── Doublons.
   if (c.doublons.length) {
-    out.push({ code: "doublon", titre: "Doublon possible", cause: `${c.doublons.length} autre(s) fiche(s) non regroupée(s) : ${c.doublons.map(x => `${x.prenom ?? ""} ${x.nom ?? ""}`.trim() + MOTIF_DOUBLON[x.motif]).join(" ; ")}.`, action: { type: "aucune" }, conseil: c.doublons.some(x => x.motif === "telephone")
-      ? "Si c'est la même personne, ses signatures peuvent être sur l'autre fiche : ouvrez-la avant de sortir une attestation ; rien n'est fusionné automatiquement."
-      : "Si c'est la même personne, utilisez « Regrouper les fiches » ; rien n'est fusionné automatiquement." });
+    out.push({ code: "doublon", titre: "Doublon possible", fiches: c.doublons.map(({ id, nom, prenom }) => ({ id, nom, prenom })), cause: `${c.doublons.length} autre(s) fiche(s) non regroupée(s) : ${c.doublons.map(x => `${x.prenom ?? ""} ${x.nom ?? ""}`.trim() + MOTIF_DOUBLON[x.motif]).join(" ; ")}.`, action: { type: "aucune" }, conseil: c.doublons.some(x => x.motif === "telephone")
+      ? "Si c'est la même personne, ses signatures peuvent être sur l'autre fiche. Comparez-les puis fusionnez-les ; rien n'est fusionné sans votre validation."
+      : "Si c'est la même personne, comparez les fiches puis fusionnez-les ; rien n'est fusionné sans votre validation." });
   }
   if (c.doublonsInscription > 0) {
     out.push({ code: "doublon", titre: "Inscription en double", cause: `${c.doublonsInscription} autre(s) dossier(s) de cette personne porte(nt) la même formation aux mêmes dates.`, action: { type: "aucune" }, conseil: "Vérifiez lequel conserver ; rien n'est supprimé automatiquement." });

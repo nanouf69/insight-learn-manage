@@ -28,6 +28,8 @@ const initial = {
     f('b2', 'Sanscompte', 'elodie', 'sc@example.test', '06.22.33.44.55', null, 'vtc'),
     f('c1', 'DEUXCOMPTES', 'Ali', 'dc@example.test', '0633445566', 'u-c1', 'taxi'),
     f('c2', 'Deuxcomptes', 'ALI', 'dc@example.test', '0633445566', 'u-c2', 'vtc'),
+    f('g1', 'FICTIF', 'hayhem', 'haithem@example.test', '0699000011', 'u-g1', 'continue-vtc', { date_debut_formation: '2026-12-23' }),
+    f('g2', 'FICTIF', 'Hayhem', 'haythem@example.test', '0699000011', 'u-g2', 'continue-vtc'),
     f('h1', 'MARTIN', 'Paul', 'paul.un@example.test', '0644556677', null, 'vtc'),
     f('h2', 'Martin', 'PAUL', 'paul.deux@example.test', '0655667788', null, 'taxi'),
     f('d1', 'DOUBLON', 'Sam', 'sam@example.test', '0666778899', null, 'vtc'),
@@ -65,8 +67,8 @@ function apercu(p: string, r: string) {
     && a.date_debut_formation === b.date_debut_formation && a.date_fin_formation === b.date_fin_formation).map(([a, b]) => ({ principal_id: a.id, rattache_id: b.id, formation: a.formation_choisie, meme_session: false }));
   const blocages: D[] = [], avertissements: D[] = [];
   if (!((nom && (email || telephone)) || (email && telephone))) blocages.push({ code: 'P0651', message: 'Identité non prouvée : pour regrouper deux fiches il faut le même nom avec la même adresse e-mail, le même téléphone ou la même date de naissance. Un simple homonyme ne peut pas être regroupé.' });
-  if (conflit) blocages.push({ code: 'P0652', message: 'Les deux fiches ont des adresses e-mail différentes. Une personne regroupée a une seule adresse : alignez d\'abord l\'adresse sur l\'une des fiches.' });
-  if (comptes.length > 1) blocages.push({ code: 'P0653', message: 'Les deux fiches ont chacune un compte de connexion. Le regroupement est bloqué : aucun compte n\'est désactivé ni supprimé automatiquement, car chaque compte peut porter ses propres traces de connexion et un retrait ne serait pas vérifiable ni réversible à coup sûr.' });
+  if (conflit) avertissements.push({ code: 'email_different', a_confirmer: true, message: 'Les deux fiches ont des adresses e-mail différentes. Une seule sera gardée pour la personne.' });
+  if (comptes.length > 1) avertissements.push({ code: 'deux_comptes', a_confirmer: true, message: 'Les deux fiches ont chacune un compte de connexion. Le compte que vous ne gardez pas n\'est pas supprimé.' });
   if (!nom) avertissements.push({ code: 'nom_different', a_confirmer: true, message: 'Les noms ne sont pas écrits de la même façon sur les deux fiches (même e-mail et même téléphone). Confirmez qu\'il s\'agit bien de la même personne.' });
   if (doublons.length) avertissements.push({ code: 'doublon_inscription', a_confirmer: true, message: 'Les deux fiches contiennent la même formation pour la même session ou les mêmes dates. Les deux dossiers seront conservés séparément, rien n\'est fusionné ni écrasé : confirmez ce choix.' });
   const fiche = (cote: string, g: D[]) => ({ cote, racine: racine(g[0]), dossiers: g.map((d) => ({ ...d, compte_ferme_le: null, sessions: d.id === 'a2' ? ['Formation Continue VTC - 23 et 24 décembre 2026'] : [], donnees: d.id === 'a1' ? { factures: 1, apprenant_quiz_results: 12, emargements_fc: 0 } : d.id === 'a2' ? { factures: 1, emargements_fc: 4 } : {} })) });
@@ -95,13 +97,16 @@ function apercu(p: string, r: string) {
       if (a.deja_regroupes) return fin({ data: { etat: 'deja_regroupe', racine: a.racine_principale }, error: null });
       if (a.blocages.length) return fin(err(a.blocages[0].code, a.blocages[0].message + ' Rien n\'a été modifié.'));
       if (a.avertissements.some((x: D) => x.a_confirmer && !(args.p_confirmations ?? []).includes(x.code))) return fin(err('P0654', 'Une confirmation manque : relisez la comparaison et cochez chaque point signalé. Rien n\'a été modifié.'));
-      if ((a.comptes[0]?.uid ?? null) !== (args.p_compte_attendu ?? null)) return fin(err('P0655', 'Les comptes de ces fiches ont changé depuis la comparaison : relancez la comparaison. Rien n\'a été modifié.'));
+      const garde = a.comptes.find((c: D) => c.uid === args.p_compte_attendu) ?? a.comptes[0];
+      if ((garde?.uid ?? null) !== (args.p_compte_attendu ?? null)) return fin(err('P0655', 'Les comptes de ces fiches ont changé depuis la comparaison : relancez la comparaison. Rien n\'a été modifié.'));
       const deplaces = etat.dossiers.filter((d) => racine(d) === a.racine_rattachee).map((d) => ({ id: d.id, ancien_principal: d.dossier_principal_id, nom: d.nom, prenom: d.prenom, civilite: d.civilite }));
       const principale = etat.dossiers.find((d) => d.id === a.racine_principale)!;
       // comme le serveur : l'identité de la fiche principale s'applique aux dossiers rattachés, originaux gardés au journal
       deplaces.forEach((x) => { Object.assign(etat.dossiers.find((d) => d.id === x.id)!, { dossier_principal_id: a.racine_principale, nom: principale.nom, prenom: principale.prenom, civilite: principale.civilite }); });
+      const adresse = garde?.email ?? principale.email;
+      groupe(a.racine_principale).forEach((d) => { if (d.auth_user_id && d.auth_user_id !== garde?.uid) d.auth_user_id = null; if (a.avertissements.some((x: D) => x.code === 'email_different')) d.email = adresse; });
       const id = crypto.randomUUID();
-      etat.rattachements.push({ id, racine_principale: a.racine_principale, racine_rattachee: a.racine_rattachee, dossiers: deplaces, actif: true, created_at: '2026-12-24T16:30:00Z', compte_uid: a.comptes[0]?.uid ?? null, compte_cote: a.comptes[0]?.cote ?? null });
+      etat.rattachements.push({ id, racine_principale: a.racine_principale, racine_rattachee: a.racine_rattachee, dossiers: deplaces, actif: true, created_at: '2026-12-24T16:30:00Z', compte_uid: garde?.uid ?? null, compte_cote: garde?.cote ?? null });
       etat.operations[args.p_operation_id] = a.racine_principale; persister();
       return fin({ data: { etat: 'regroupe', racine: a.racine_principale, rattachement_id: id, dossiers: deplaces.length }, error: null });
     }
@@ -163,7 +168,8 @@ function Admin() {
         <Button variant="outline" size="sm" onClick={() => setOuvert(true)}>Regrouper les fiches</Button>
       </div>
       <DossiersPersonne apprenantId={id} principalId={d.dossier_principal_id} onOuvrirDossier={setId} />
-      <RegrouperFichesDialog open={ouvert} onOpenChange={setOuvert} apprenant={{ id, prenom: d.prenom, nom: d.nom }} onRegroupe={() => rafraichir((n) => n + 1)} />
+      <RegrouperFichesDialog open={ouvert} onOpenChange={setOuvert} apprenant={{ id, prenom: d.prenom, nom: d.nom }}
+        autreFiche={params.get('autre') ? etat.dossiers.find((x) => x.id === params.get('autre')) as any : undefined} onRegroupe={() => rafraichir((n) => n + 1)} />
     </main>
   );
 }

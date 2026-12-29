@@ -20,7 +20,10 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   apprenant: { id: string; prenom: string | null; nom: string | null };
   onRegroupe?: (racine: string) => void;
+  /** Fiche déjà repérée (alerte de doublon) : la comparaison s'ouvre directement. */
+  autreFiche?: FicheChoisie;
 }
+type FicheChoisie = Pick<CandidatRegroupement, "id" | "nom" | "prenom">;
 
 const dateFr = (d: string | null | undefined) => {
   const m = String(d ?? "").match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -83,11 +86,12 @@ function ColonneFiche({ fiche, titre }: { fiche: FicheApercu; titre: string }) {
 }
 
 /** Regroupe, sur décision explicite de l'administrateur, deux fiches existantes de la même personne. */
-export function RegrouperFichesDialog({ open, onOpenChange, apprenant, onRegroupe }: Props) {
+export function RegrouperFichesDialog({ open, onOpenChange, apprenant, onRegroupe, autreFiche }: Props) {
   const queryClient = useQueryClient();
   const [saisie, setSaisie] = useState("");
   const [recherche, setRecherche] = useState("");
-  const [choisi, setChoisi] = useState<CandidatRegroupement | null>(null);
+  const [choisi, setChoisi] = useState<FicheChoisie | null>(autreFiche ?? null);
+  const [compteGarde, setCompteGarde] = useState<string | null>(null);
   const [principale, setPrincipale] = useState<"courante" | "autre">("courante");
   const [confirmations, setConfirmations] = useState<string[]>([]);
   const [verifie, setVerifie] = useState(false);
@@ -98,7 +102,7 @@ export function RegrouperFichesDialog({ open, onOpenChange, apprenant, onRegroup
   const verrou = useRef(false);
 
   useEffect(() => { const t = setTimeout(() => setRecherche(saisie.trim()), 300); return () => clearTimeout(t); }, [saisie]);
-  const reinitialiserChoix = () => { setConfirmations([]); setVerifie(false); setErreur(null); setOperationId(nouvelleCle()); };
+  const reinitialiserChoix = () => { setConfirmations([]); setVerifie(false); setErreur(null); setCompteGarde(null); setOperationId(nouvelleCle()); };
   const fermer = (ouvert: boolean) => {
     if (envoi) return;
     if (!ouvert) { setSaisie(""); setRecherche(""); setChoisi(null); setPrincipale("courante"); setFait(null); reinitialiserChoix(); }
@@ -122,9 +126,10 @@ export function RegrouperFichesDialog({ open, onOpenChange, apprenant, onRegroup
   });
   const a = apercu.data;
   const aConfirmer = useMemo(() => (a?.avertissements ?? []).filter((x) => x.a_confirmer), [a]);
-  const compte = a?.comptes?.[0] ?? null;
+  const deuxComptes = (a?.comptes?.length ?? 0) > 1;
+  const compte = (deuxComptes ? a?.comptes.find((c) => c.uid === compteGarde) : a?.comptes?.[0]) ?? null;
   const nbDossiers = (a?.fiches ?? []).reduce((n, f) => n + f.dossiers.length, 0);
-  const pret = !!a && !a.deja_regroupes && a.blocages.length === 0 && verifie
+  const pret = !!a && !a.deja_regroupes && a.blocages.length === 0 && verifie && (!deuxComptes || !!compte)
     && aConfirmer.every((x) => confirmations.includes(x.code));
 
   const valider = async () => {
@@ -154,10 +159,10 @@ export function RegrouperFichesDialog({ open, onOpenChange, apprenant, onRegroup
     <Dialog open={open} onOpenChange={fermer}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Regrouper les fiches — {nomCourant}</DialogTitle>
+          <DialogTitle>Fusionner les fiches — {nomCourant}</DialogTitle>
           <DialogDescription>
             Relie deux fiches existantes de la même personne : un seul compte, chaque formation garde son propre dossier.
-            Aucune fiche ni donnée n'est supprimée ou fusionnée, aucun e-mail n'est envoyé.
+            Aucune fiche, signature ni donnée n'est supprimée, aucun e-mail n'est envoyé.
           </DialogDescription>
         </DialogHeader>
 
@@ -229,6 +234,18 @@ export function RegrouperFichesDialog({ open, onOpenChange, apprenant, onRegroup
                     {a.blocages.map((b, i) => <p key={i}>{b.message}</p>)}
                   </div>
                 )}
+                {a.blocages.length === 0 && deuxComptes && (
+                  <fieldset className="rounded-lg border p-3 text-sm space-y-2">
+                    <legend className="px-1 font-semibold">Compte à garder</legend>
+                    {a.comptes.map((c) => (
+                      <label key={c.uid} className="flex items-start gap-2">
+                        <input type="radio" name="compte-garde" className="mt-1" checked={compteGarde === c.uid} disabled={envoi} onChange={() => setCompteGarde(c.uid)} />
+                        <span>Compte de la fiche {c.cote === "principal" ? "principale" : "rattachée"} : <EtatCompte uid={c.uid} fermeLe={c.ferme_le} /></span>
+                      </label>
+                    ))}
+                    <p className="text-xs text-muted-foreground">Gardez de préférence celui que l'élève utilise. L'autre n'est pas supprimé, mais il n'ouvrira plus de formation.</p>
+                  </fieldset>
+                )}
                 {a.blocages.length === 0 && (
                   <div className="rounded-lg border p-3 text-sm space-y-3" data-testid="recapitulatif">
                     <p className="font-semibold">Récapitulatif avant validation</p>
@@ -236,6 +253,7 @@ export function RegrouperFichesDialog({ open, onOpenChange, apprenant, onRegroup
                       <li>Une seule personne, {nbDossiers} dossier(s) de formation conservés séparément (notes, signatures, heures, documents, contrats, devis, factures et paiements restent sur leur dossier).</li>
                       <li>{compte
                         ? <>Compte de connexion conservé : celui de la fiche {compte.cote === "principal" ? "principale" : "rattachée"}{compte.email ? ` (${compte.email})` : ""}. Aucun autre compte n'est créé.</>
+                        : deuxComptes ? "Choisissez ci-dessus le compte de connexion à garder."
                         : "Aucun compte de connexion n'existe : aucun compte n'est créé par le regroupement."}</li>
                       <li>Aucun e-mail envoyé, aucune fiche supprimée. Séparation possible ensuite, avec un motif.</li>
                     </ul>
@@ -262,7 +280,7 @@ export function RegrouperFichesDialog({ open, onOpenChange, apprenant, onRegroup
           <Button variant="outline" disabled={envoi} onClick={() => fermer(false)}>{fait ? "Fermer" : "Annuler"}</Button>
           {choisi && !fait && (
             <Button disabled={!pret || envoi} onClick={valider}>
-              {envoi && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Regrouper ces fiches
+              {envoi && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Fusionner ces fiches
             </Button>
           )}
         </DialogFooter>

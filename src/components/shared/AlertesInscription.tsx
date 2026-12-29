@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { chargerAnomaliesInscription, type Anomalie, type DossierAnomalie } from "@/lib/anomaliesInscription";
 import { envoyerIdentifiantsApprenant } from "@/lib/envoiIdentifiants";
+import { RegrouperFichesDialog } from "@/components/crm/RegrouperFichesDialog";
 import { mergeMissingModules } from "@/lib/modulesIntegrity";
 
 interface Props {
@@ -28,6 +29,7 @@ const LIBELLE_ACTION: Record<string, string> = {
 export function AlertesInscription({ apprenantIds, afficherNom, className }: Props) {
   const queryClient = useQueryClient();
   const [enCours, setEnCours] = useState<string | null>(null);
+  const [fusion, setFusion] = useState<{ dossier: DossierAnomalie; autre: NonNullable<Anomalie["fiches"]>[number] } | null>(null);
   const cle = [...apprenantIds].sort().join(",");
   const { data, isError, error, refetch } = useQuery({
     queryKey: ["anomalies-inscription", cle],
@@ -93,11 +95,18 @@ export function AlertesInscription({ apprenantIds, afficherNom, className }: Pro
       </div>
     );
   }
+  // La fenêtre reste ouverte après la fusion, même quand l'alerte disparaît.
+  const fenetre = fusion && (
+    <RegrouperFichesDialog key={`${fusion.dossier.id}:${fusion.autre.id}`} open onOpenChange={o => { if (!o) setFusion(null); }}
+      apprenant={fusion.dossier} autreFiche={fusion.autre} onRegroupe={() => void apres()} />
+  );
   const lignes = (data ?? []).filter(x => x.anomalies.length > 0);
-  if (!lignes.length) return null;
+  if (!lignes.length) return fenetre;
   const total = lignes.reduce((n, x) => n + x.anomalies.length, 0);
 
   return (
+    <>
+    {fenetre}
     <div role="alert" data-testid="alertes-inscription" className={`rounded-lg border-2 border-destructive bg-destructive/10 p-3 text-sm ${className ?? ""}`}>
       <div className="flex items-center gap-2 font-bold text-destructive">
         <AlertTriangle className="h-4 w-4 shrink-0" />
@@ -115,6 +124,11 @@ export function AlertesInscription({ apprenantIds, afficherNom, className }: Pro
                 <span className="font-semibold text-destructive">{a.titre}.</span> {a.cause}
                 {a.conseil && <span className="text-muted-foreground"> {a.conseil}</span>}
               </div>
+              {a.fiches?.map(f => (
+                <Button key={f.id} size="sm" variant="destructive" disabled={!!enCours} onClick={() => setFusion({ dossier, autre: f })}>
+                  Fusionner avec {`${f.prenom ?? ""} ${f.nom ?? ""}`.trim() || "l'autre fiche"}
+                </Button>
+              ))}
               {libelle && (
                 <Button size="sm" variant="destructive" disabled={!!enCours} onClick={() => void agir(dossier, a)}>
                   {enCours === cleAction && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
@@ -126,5 +140,6 @@ export function AlertesInscription({ apprenantIds, afficherNom, className }: Pro
         }))}
       </ul>
     </div>
+    </>
   );
 }

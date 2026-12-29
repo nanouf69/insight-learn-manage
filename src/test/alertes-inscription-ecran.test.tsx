@@ -18,7 +18,7 @@ vi.mock("@/integrations/supabase/client", () => {
       return { data: out, error: null };
     };
     const q: any = {
-      select: () => q, order: () => q, limit: () => q, range: () => q, gte: () => q, ilike: () => q, or: () => q,
+      select: () => q, order: () => q, limit: () => q, range: () => q, gte: () => q, ilike: () => q, or: () => q, not: (c: string) => { filtres.push(r => r[c] != null); return q; },
       is: (c: string, v: any) => { filtres.push(r => (r[c] ?? null) === v); return q; },
       eq: (c: string, v: any) => { filtres.push(r => r[c] === v); return q; },
       in: (c: string, v: any[]) => { filtres.push(r => v.includes(r[c])); return q; },
@@ -93,6 +93,15 @@ describe("Alerte rouge des inscriptions (écran, serveur fictif)", () => {
     base.tables.emails = [{ id: "m", apprenant_id: "e1", type: "sent" }];
     afficher();
     await waitFor(() => expect(screen.queryByTestId("alertes-inscription")).not.toBeInTheDocument());
+  });
+
+  it("doublon : « Fusionner avec… » ouvre la comparaison des deux fiches, sans rien écrire", async () => {
+    base.tables.apprenants = [eleve({ prenom: "Haythem", telephone: "0600000001" }), eleve({ id: "e2", prenom: "hayhem", email: "autre@example.test", telephone: "+33 6 00 00 00 01" })];
+    afficher();
+    fireEvent.click(await screen.findByRole("button", { name: "Fusionner avec hayhem FICTIF" }));
+    expect(await screen.findByRole("dialog", { name: /Fusionner les fiches — Haythem FICTIF/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Fusionner ces fiches" })).toBeDisabled();
+    expect(base.ecritures).toEqual([]);
   });
 
   it("lecture impossible : l'erreur est affichée, jamais « aucune anomalie »", async () => {

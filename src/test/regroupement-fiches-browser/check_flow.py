@@ -27,7 +27,7 @@ async def main():
         page.on('pageerror', lambda e: erreurs.append(str(e)))
         page.on('dialog', lambda d: asyncio.ensure_future(d.accept('erreur de personne') if d.type == 'prompt' else d.accept()))
         dlg = page.get_by_role('dialog')
-        bouton = page.get_by_role('button', name='Regrouper ces fiches')
+        bouton = page.get_by_role('button', name='Fusionner ces fiches')
 
         # 1. fiche avec compte + fiche sans compte (elle-même à deux formations) : suggestion, comparaison, récapitulatif
         await ouvrir(page, 'reset=1&dossier=a1')
@@ -59,7 +59,7 @@ async def main():
         appels = await page.evaluate("window.testCalls.filter(c => c.name === 'rattacher_fiches_existantes')")
         assert len(appels) == 1 and appels[0]['etat'] == 'regroupe' and appels[0]['args']['p_compte_attendu'] == 'u-a', appels
         e = await page.evaluate('window.getEtat()')
-        assert len(e['dossiers']) == 11 and sum(1 for d in e['dossiers'] if d['dossier_principal_id'] == 'a1') == 2
+        assert len(e['dossiers']) == 13 and sum(1 for d in e['dossiers'] if d['dossier_principal_id'] == 'a1') == 2
         assert [d['auth_user_id'] for d in e['dossiers'] if d['id'] in ('a1', 'a2', 'a3')] == ['u-a', None, None]
         await dlg.get_by_role('button', name='Fermer').first.click()
         fiche = page.get_by_test_id('dossiers-personne')
@@ -119,14 +119,21 @@ async def main():
         await expect(bouton).to_be_disabled()
         ok('homonyme (e-mail et téléphone différents) : regroupement bloqué')
 
-        # 7. deux comptes : bloqué avec explication, état de chaque compte affiché
-        await ouvrir(page, 'dossier=c1')
+        # 7. depuis l'alerte : comparaison directe, deux comptes et deux adresses, compte à garder choisi
+        await ouvrir(page, 'dossier=g1&autre=g2')
         await page.get_by_role('button', name='Regrouper les fiches').click()
-        await dlg.get_by_test_id('candidats').get_by_role('listitem').first.get_by_role('button', name='Comparer').click()
-        await expect(dlg.get_by_role('alert')).to_contain_text('chacune un compte de connexion')
-        await expect(dlg.get_by_test_id('fiche-rattache')).to_contain_text('compte désactivé')
-        await expect(bouton).to_be_disabled()
-        ok('deux comptes : bloqué, aucun compte touché')
+        await expect(dlg.get_by_test_id('fiche-rattache')).to_contain_text('haythem@example.test')
+        for l in ("J'ai vérifié qu'il s'agit bien", 'Les deux fiches ont des adresses', 'Les deux fiches ont chacune un compte'):
+            await dlg.get_by_label(re.compile(l)).check()
+        await expect(bouton).to_be_disabled()   # aucun compte choisi
+        await dlg.get_by_label(re.compile('Compte de la fiche rattachée')).check()
+        await expect(bouton).to_be_enabled()
+        await page.screenshot(path=f'{OUT}/deux-comptes.png')
+        await bouton.click()
+        await expect(dlg.get_by_role('status')).to_contain_text('Les fiches sont regroupées')
+        e = await page.evaluate('window.getEtat()')
+        assert {d['id']: (d['auth_user_id'], d['email'], d['dossier_principal_id']) for d in e['dossiers'] if d['id'] in ('g1', 'g2')} == {'g1': (None, 'haythem@example.test', None), 'g2': ('u-g2', 'haythem@example.test', 'g1')}
+        ok('deux comptes : choix du compte obligatoire, fusion confirmée, deux dossiers conservés')
 
         # 8. deux fiches sans compte + choix de la fiche principale + recherche libre
         await ouvrir(page, 'dossier=b1')

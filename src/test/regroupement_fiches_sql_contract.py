@@ -12,6 +12,7 @@ from multi_inscriptions_sql_contract import sql, err, as_user, ADMIN, S1
 
 MIGRATION = base.ROOT / 'docs/sql-revue/2026-12-24-regroupement-fiches.sql'
 IDENTITE = base.ROOT / 'docs/sql-revue/2026-12-24-identite-fiche-principale.sql'
+FUSION = base.ROOT / 'docs/sql-revue/2026-12-29-fusion-deux-comptes.sql'
 val = sql
 def a(n): return f'a1a1a1a1-0000-4000-8000-{n:012d}'
 def u(n): return f'b1b1b1b1-0000-4000-8000-{n:012d}'
@@ -64,6 +65,7 @@ def build():
     sql("DELETE FROM net.appels")
     sql(MIGRATION.read_text()); sql(MIGRATION.read_text())
     sql(IDENTITE.read_text()); sql(IDENTITE.read_text())
+    sql(FUSION.read_text()); sql(FUSION.read_text())
     assert val("SELECT count(*) FROM rattachements_dossiers") == '0'
     print('[t] migration appliquée deux fois ; garde d\'envoi posée :',
           'app.regroupement_sans_envoi' in val("SELECT prosrc FROM pg_proc WHERE proname='verifier_acces_apres_modification_apprenant'"))
@@ -103,14 +105,45 @@ class Contrat(unittest.TestCase):
         self.assertIn('P0650', err(rattacher(43, A1, A1, UA)))
         self.assertIn('P0650', err(rattacher(44, A1, 'a1a1a1a1-0000-4000-8000-0000000000ff', UA)))
         sql(f"UPDATE apprenants SET email='autre@example.test' WHERE id='{H2}'; UPDATE apprenants SET telephone='0644556677' WHERE id='{H2}'")
-        self.assertIn('P0652', err(rattacher(45, H1, H2, UH)))     # même personne possible, mais deux adresses
+        self.assertIn('P0654', err(rattacher(45, H1, H2, UH)))     # deux adresses : confirmation obligatoire
         sql(f"UPDATE apprenants SET email='paul.deux@example.test', telephone='0655667788' WHERE id='{H2}'; DELETE FROM net.appels")
         self.assertEqual(empreinte(False), e)
 
-    def test_05_deux_comptes_bloque_sans_toucher_aux_comptes(self):
-        x = err(rattacher(50, C1, C2, UC1)); self.assertIn('P0653', x); self.assertIn('aucun compte', x)
-        self.assertIn('P0653', err(rattacher(51, C2, C1, UC2)))
+    def test_05_deux_comptes_choix_explicite_puis_retour_exact(self):
+        e0 = empreinte(False)
+        self.assertIn('P0654', err(rattacher(50, C1, C2, UC1)))                              # confirmation manquante
+        self.assertIn('P0655', err(rattacher(50, C1, C2, None, conf='{deux_comptes}')))      # aucun compte désigné
+        self.assertIn('P0655', err(rattacher(50, C1, C2, UA, conf='{deux_comptes}')))        # compte d'une autre personne
+        self.assertEqual(empreinte(False), e0)
+        # le compte conservé peut être celui de la fiche rattachée
+        self.assertIn('"etat": "regroupe"', val(rattacher(51, C1, C2, UC2, conf='{deux_comptes}')))
+        self.assertEqual(val(f"SELECT string_agg(coalesce(auth_user_id::text,'-'), ',' ORDER BY id) FROM apprenants WHERE id IN ('{C1}','{C2}')"), f'-,{UC2}')
+        self.assertEqual(val(as_user(UC2, "SELECT count(*) FROM public.mes_formations()")), '2')
+        self.assertEqual(val(as_user(UC1, "SELECT count(*) FROM apprenants")), '0')
+        rid = val(f"SELECT id FROM rattachements_dossiers WHERE racine_rattachee='{C2}' AND actif")
+        self.assertIn('"etat": "delie"', val(admin(f"SELECT public.delier_fiches_regroupees('{rid}','essai')")))
         self.assertEqual(val(f"SELECT string_agg(auth_user_id::text||coalesce(dossier_principal_id::text,'-'), ',' ORDER BY id) FROM apprenants WHERE id IN ('{C1}','{C2}')"), f'{UC1}-,{UC2}-')
+
+    def test_05b_deux_comptes_deux_adresses_prenom_mal_ecrit(self):
+        g1, g2, g3, v1, v2 = a(50), a(51), a(52), u(50), u(51)
+        for i, prenom, mail, compte in ((g1, 'Haythem', 'haythem@example.test', v1), (g2, 'hayhem', 'haithem@example.test', v2), (g3, 'Samir', 'samir@example.test', None)):
+            sql(f"INSERT INTO apprenants(id,nom,prenom,email,telephone,auth_user_id,statut,formation_choisie) VALUES ('{i}','FICTIF','{prenom}','{mail}','0699000011',{q(compte)},'inscrit','continue-vtc')")
+        sql(f"DELETE FROM net.appels; UPDATE apprenants SET date_debut_formation='2026-12-23' WHERE id='{g2}'; DELETE FROM net.appels")
+        self.assertIn('P0651', err(rattacher(52, g1, g3, v1, conf='{nom_different,email_different}')))   # un frère : refusé
+        self.assertIn('P0654', err(rattacher(53, g1, g2, v1, conf='{nom_different,deux_comptes}')))
+        conf = '{nom_different,email_different,deux_comptes}'
+        self.assertIn('"etat": "regroupe"', val(rattacher(53, g1, g2, v1, conf=conf)))
+        self.assertIn('deja_regroupe', val(rattacher(53, g1, g2, v1, conf=conf)))
+        self.assertEqual(val(f"SELECT string_agg(prenom||'|'||email||'|'||coalesce(auth_user_id::text,'-'), ' ' ORDER BY id) FROM apprenants WHERE id IN ('{g1}','{g2}')"),
+                         f'Haythem|haythem@example.test|{v1} Haythem|haythem@example.test|-')
+        self.assertEqual(val("SELECT count(*) FROM net.appels"), '0')
+        rid = val(f"SELECT id FROM rattachements_dossiers WHERE racine_rattachee='{g2}' AND actif")
+        self.assertIn('"etat": "delie"', val(admin(f"SELECT public.delier_fiches_regroupees('{rid}','essai')")))
+        self.assertEqual(val("SELECT count(*) FROM net.appels"), '0')
+        self.assertEqual(val(f"SELECT string_agg(prenom||'|'||email||'|'||auth_user_id, ' ' ORDER BY id) FROM apprenants WHERE id IN ('{g1}','{g2}')"),
+                         f'Haythem|haythem@example.test|{v1} hayhem|haithem@example.test|{v2}')
+        sans_maj = "SELECT count(*) FROM apprenants WHERE dossier_principal_id IN ('%s','%s')" % (g1, g2)
+        self.assertEqual(val(sans_maj), '0')
 
     def test_06_doublon_exact_et_nom_different_demandent_confirmation(self):
         self.assertIn('P0654', err(rattacher(60, D1, D2)))
@@ -219,7 +252,7 @@ class Contrat(unittest.TestCase):
         self.assertEqual(val(as_user(UA, "SELECT count(*) FROM public.mes_formations()")), '1')
         self.assertEqual(val("SELECT count(*) FROM net.appels"), '0')
         self.assertEqual(val(f"SELECT actif||'|'||motif_deliaison||'|'||(delie_par='{ADMIN}') FROM rattachements_dossiers WHERE id='{rid}'"), 'false|erreur de personne|true')
-        self.assertEqual(val("SELECT count(*) FROM audit_journal WHERE operation='dossiers.separation'"), '1')
+        self.assertEqual(val(f"SELECT count(*) FROM audit_journal WHERE operation='dossiers.separation' AND cible_id='{A2}'"), '1')
 
     def test_13_nouveau_regroupement_possible_apres_separation(self):
         self.assertIn('"etat": "regroupe"', val(rattacher(130, A2, A1, UA)))    # cette fois l'autre fiche est principale
@@ -256,7 +289,7 @@ class Contrat(unittest.TestCase):
         self.assertNotEqual(val(admin("SELECT count(*) FROM rattachements_dossiers")), '0')
         self.assertIn('permission denied', err(admin("DELETE FROM rattachements_dossiers")))
         self.assertIn('permission denied', err(admin("UPDATE rattachements_dossiers SET actif=false")))
-        self.assertEqual(val("SELECT count(*) FROM apprenants WHERE id::text LIKE 'a1a1a1a1%'"), str(len(FICHES)))
+        self.assertEqual(val("SELECT count(*) FROM apprenants WHERE id::text LIKE 'a1a1a1a1%'"), str(len(FICHES) + 3))
 
 def main():
     subprocess.run(base.AS_USER + [base.INITDB, '-D', base.DATA, '-A', 'trust', '--no-locale', '-E', 'UTF8', '-U', 'lovable'], env=base.ENV, check=True, stdout=subprocess.DEVNULL)
