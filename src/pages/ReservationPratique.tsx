@@ -1,3 +1,4 @@
+import { horairesConvocation8h45 } from "@/lib/convocationFormation";
 import { useState, useEffect, useMemo } from "react";
 import { safeDateParse } from "@/lib/safeDateParse";
 import { useSearchParams } from "react-router-dom";
@@ -95,13 +96,13 @@ function buildFallbackPlanningDates(type: "vtc" | "taxi"): { date: Date; capacit
 }
 
 function getTrainingBadgeText(type: "vtc" | "taxi") {
-  return type === "vtc" ? "9h - 12h • 13h - 16h" : "9h - 17h";
+  return type === "vtc" ? "8h45 - 12h • 13h - 16h" : "8h45 - 17h";
 }
 
 function getTrainingSlotText(type: "vtc" | "taxi") {
   return type === "vtc"
-    ? "9h00 - 12h00 • 13h00 - 16h00 • Pause 12h-13h à Confluences"
-    : "9h00 - 17h00 • Pause 12h-13h à Confluences";
+    ? "8h45 - 12h00 • 13h00 - 16h00 • Pause 12h-13h à Confluences"
+    : "8h45 - 17h00 • Pause 12h-13h à Confluences";
 }
 
 function getDaySlotText(daySlots: { matin?: string; apresmidi?: string } | undefined, type: "vtc" | "taxi") {
@@ -109,7 +110,7 @@ function getDaySlotText(daySlots: { matin?: string; apresmidi?: string } | undef
     return getTrainingSlotText(type);
   }
   const parts: string[] = [];
-  if (daySlots.matin) parts.push(daySlots.matin.replace(/-/g, " - "));
+  if (daySlots.matin) parts.push((horairesConvocation8h45(daySlots.matin) ?? daySlots.matin).replace(/-/g, " - "));
   if (daySlots.apresmidi) parts.push(daySlots.apresmidi.replace(/-/g, " - "));
   return parts.join(" • ") + " • Pause 12h-13h à Confluences";
 }
@@ -119,13 +120,13 @@ function getDayBadgeText(daySlots: { matin?: string; apresmidi?: string } | unde
     return getTrainingBadgeText(type);
   }
   const parts: string[] = [];
-  if (daySlots.matin) parts.push(daySlots.matin.replace(/-/g, " - "));
+  if (daySlots.matin) parts.push((horairesConvocation8h45(daySlots.matin) ?? daySlots.matin).replace(/-/g, " - "));
   if (daySlots.apresmidi) parts.push(daySlots.apresmidi.replace(/-/g, " - "));
   return parts.join(" • ");
 }
 
 function getTrainingEmailText(type: "vtc" | "taxi") {
-  return type === "vtc" ? "9h00 - 12h00 puis 13h00 - 16h00" : "9h00 - 17h00";
+  return type === "vtc" ? "8h45 - 12h00 puis 13h00 - 16h00" : "8h45 - 17h00";
 }
 
 export default function ReservationPratique() {
