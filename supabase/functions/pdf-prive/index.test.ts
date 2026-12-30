@@ -3,6 +3,7 @@ const originalFetch = globalThis.fetch;
 globalThis.fetch = async (input) => {
   const url = new URL(typeof input === "string" ? input : input instanceof URL ? input : input.url);
   if (url.origin !== "https://backend.test") throw new Error("Origine externe interdite");
+  if (url.searchParams.get("token") !== "fictif") return new Response("jeton refusé", { status: 400 });
   return new Response(pdf, { headers: { "Content-Type": "application/pdf", "Content-Length": String(pdf.length) } });
 };
 
@@ -29,9 +30,15 @@ Deno.test("relais limité au stockage privé signé et PDF identique", async () 
   if (json.taille !== pdf.length) throw new Error("Taille différente");
 });
 
-Deno.test("une URL étrangère ou non signée est refusée", async () => {
-  if ((await appel("https://example.test/storage/v1/object/sign/documents/contrat.pdf?token=fictif")).status !== 400) throw new Error("Origine acceptée");
+Deno.test("un lien signé sous l’autre adresse du même stockage s’ouvre", async () => {
+  const reponse = await appel("https://autre-adresse.test/storage/v1/object/sign/documents/contrat.pdf?token=fictif");
+  if (reponse.status !== 200) throw new Error(`Statut ${reponse.status}`);
+});
+
+Deno.test("jeton invalide, URL non signée ou autre chemin : refusés", async () => {
+  if ((await appel("https://example.test/storage/v1/object/sign/documents/contrat.pdf?token=etranger")).status !== 502) throw new Error("Jeton étranger accepté");
   if ((await appel("https://backend.test/storage/v1/object/public/documents/contrat.pdf")).status !== 400) throw new Error("URL publique acceptée");
+  if ((await appel("https://backend.test/rest/v1/apprenants?token=fictif")).status !== 400) throw new Error("Autre chemin accepté");
 });
 
 Deno.test("OPTIONS expose les en-têtes CORS", async () => {

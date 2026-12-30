@@ -19,10 +19,12 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const cible = new URL(String(body?.signed_url ?? ""));
     const backend = new URL(Deno.env.get("SUPABASE_URL")!);
-    if (cible.protocol !== "https:" || cible.origin !== backend.origin || !cible.pathname.startsWith("/storage/v1/object/sign/") || !cible.searchParams.has("token")) {
+    if (cible.protocol !== "https:" || !cible.pathname.startsWith("/storage/v1/object/sign/") || !cible.searchParams.has("token")) {
       return J({ error: "Lien privé refusé" }, 400);
     }
-    const source = await fetch(cible);
+    // Le projet répond sous plusieurs adresses (domaine historique et domaine actuel) :
+    // on ne contacte jamais l'hôte reçu, uniquement notre stockage, qui vérifie le jeton.
+    const source = await fetch(new URL(cible.pathname + cible.search, backend.origin), { redirect: "error" });
     if (!source.ok) return J({ error: "PDF privé indisponible" }, 502);
     const annonce = Number(source.headers.get("content-length") ?? 0);
     if (annonce > MAX_PDF_OCTETS) return J({ error: "PDF trop volumineux" }, 413);
