@@ -12,6 +12,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Pencil, Save, X, Mail, Info } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { RichHtmlEditor } from "./RichHtmlEditor";
+import { fusionnerModelesManuels } from "@/lib/catalogueMailsTypes";
+import { PrestataireEmailTemplatesTab } from "@/components/settings/PrestataireEmailTemplatesTab";
 
 
 interface EmailTemplate {
@@ -24,6 +26,8 @@ interface EmailTemplate {
 }
 
 export function EmailTemplatesEditor() {
+  const [search, setSearch] = useState("");
+  const [showPrestataires, setShowPrestataires] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<EmailTemplate | null>(null);
   const [editSubject, setEditSubject] = useState("");
   const [editBody, setEditBody] = useState("");
@@ -31,25 +35,32 @@ export function EmailTemplatesEditor() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const { data: templates = [], isLoading } = useQuery({
+  const { data: templates = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["email_templates"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("email_templates")
-        .select("*")
-        .order("label");
-      if (error) throw error;
-      return data as EmailTemplate[];
+      const rows: EmailTemplate[] = [];
+      for (let offset = 0; ; ) {
+        const { data, error } = await supabase.from("email_templates").select("*").order("id").range(offset, offset + 499);
+        if (error) throw error;
+        if (!data?.length) break;
+        rows.push(...data);
+        offset += data.length;
+      }
+      return fusionnerModelesManuels(rows);
     },
   });
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, label, subject_template, body_template }: { id: string; label: string; subject_template: string; body_template: string }) => {
-      const { error } = await supabase
-        .from("email_templates")
-        .update({ label, subject_template, body_template })
-        .eq("id", id);
+      const values = { label, subject_template, body_template, updated_at: new Date().toISOString() };
+      const request = editingTemplate?.updated_at
+        ? supabase.from("email_templates").update(values).eq("id", id).eq("updated_at", editingTemplate.updated_at)
+        : supabase.from("email_templates").insert({ id, icon: editingTemplate?.icon || '✉️', ...values });
+      const { data, error } = await request.select("*").single();
       if (error) throw error;
+      if (!data || data.subject_template !== subject_template || data.body_template !== body_template || data.label !== label) {
+        throw new Error("L’enregistrement n’a pas été confirmé. Votre texte reste ouvert : réessayez.");
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["email_templates"] });
@@ -61,8 +72,8 @@ export function EmailTemplatesEditor() {
     },
   });
 
-  const openEdit = (t: EmailTemplate) => {
-    setEditingTemplate(t);
+  const openEdit = (t: { id: string; label: string; icon: string; subject_template: string; body_template: string; updated_at?: string }) => {
+    setEditingTemplate(t as EmailTemplate);
     setEditLabel(t.label);
     setEditSubject(t.subject_template);
     setEditBody(t.body_template);
@@ -82,8 +93,18 @@ export function EmailTemplatesEditor() {
     return <div className="text-center py-8 text-muted-foreground">Chargement des mails types...</div>;
   }
 
+  if (isError) return <div role="alert" className="space-y-3 p-4 border rounded-lg">Impossible de charger les mails types. Aucun modèle partiel n’est affiché.<Button onClick={() => refetch()}>Réessayer</Button></div>;
+  const filteredTemplates = templates.filter(t => `${t.label} ${t.subject_template} ${t.body_template}`.toLocaleLowerCase('fr').includes(search.toLocaleLowerCase('fr')));
+
   return (
     <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">Modifiez le nom, l’objet et le texte des modèles. Les mails déjà envoyés restent inchangés ; enregistrer n’envoie aucun mail.</p>
+      <div className="flex flex-wrap gap-2">
+        <Button variant={!showPrestataires ? 'default' : 'outline'} onClick={() => setShowPrestataires(false)}>Apprenants et sessions ({templates.length})</Button>
+        <Button variant={showPrestataires ? 'default' : 'outline'} onClick={() => setShowPrestataires(true)}>Prestataires (4 modèles)</Button>
+      </div>
+      {showPrestataires ? <PrestataireEmailTemplatesTab /> : <>
+      <Input aria-label="Rechercher un mail type" placeholder="Rechercher un mail type, un objet ou un texte..." value={search} onChange={e => setSearch(e.target.value)} />
       <div className="flex items-center gap-2 p-3 rounded-lg bg-muted/50 border border-border">
         <Info className="h-4 w-4 text-muted-foreground shrink-0" />
         <p className="text-sm text-muted-foreground">
@@ -101,7 +122,8 @@ export function EmailTemplatesEditor() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {templates.map((t) => (
+            {filteredTemplates.length === 0 && <TableRow><TableCell colSpan={3}>Aucun mail type ne correspond à votre recherche.</TableCell></TableRow>}
+            {filteredTemplates.map((t) => (
               <TableRow key={t.id} className="hover:bg-muted/30">
                 <TableCell>
                   <div className="flex items-center gap-2">
@@ -113,7 +135,7 @@ export function EmailTemplatesEditor() {
                   {t.subject_template}
                 </TableCell>
                 <TableCell className="text-center">
-                  <Button variant="ghost" size="icon" onClick={() => openEdit(t)}>
+                  <Button aria-label={`Modifier ${t.label}`} variant="ghost" size="icon" onClick={() => openEdit(t)}>
                     <Pencil className="h-4 w-4" />
                   </Button>
                 </TableCell>
@@ -122,6 +144,7 @@ export function EmailTemplatesEditor() {
           </TableBody>
         </Table>
       </div>
+      </>}
 
       <Dialog open={!!editingTemplate} onOpenChange={(open) => !open && setEditingTemplate(null)}>
         <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
@@ -133,16 +156,18 @@ export function EmailTemplatesEditor() {
           </DialogHeader>
           <div className="space-y-4 mt-2">
             <div>
-              <Label>Nom du modèle</Label>
-              <Input value={editLabel} onChange={(e) => setEditLabel(e.target.value)} />
+              <Label htmlFor="mail-modele-nom">Nom du modèle</Label>
+              <Input id="mail-modele-nom" value={editLabel} onChange={(e) => setEditLabel(e.target.value)} />
             </div>
             <div>
-              <Label>Objet de l'email</Label>
-              <Input value={editSubject} onChange={(e) => setEditSubject(e.target.value)} />
+              <Label htmlFor="mail-modele-objet">Objet de l'email</Label>
+              <Input id="mail-modele-objet" value={editSubject} onChange={(e) => setEditSubject(e.target.value)} />
             </div>
             <div>
               <Label>Corps de l'email</Label>
-              <RichHtmlEditor value={editBody} onChange={setEditBody} className="mt-1" />
+              {editingTemplate?.id.startsWith('resultat-pratique-')
+                ? <Textarea aria-label="Corps de l'email" rows={16} value={editBody} onChange={e => setEditBody(e.target.value)} className="mt-1" />
+                : <RichHtmlEditor value={editBody} onChange={setEditBody} className="mt-1" />}
             </div>
 
             <div className="flex justify-end gap-2">

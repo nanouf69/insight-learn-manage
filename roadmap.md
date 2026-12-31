@@ -437,3 +437,8 @@ Prérequis global des lots serveur à risque : export de la base fait par l'util
 
 ## Fusion : orthographe et attestation — 29/12/2026
 - [x] Orthographe à garder choisie à la fusion ; signatures de toutes les fiches comptées ; JEBABLI débloqué (17/11 et 24/12), contrôlé sur la vraie session, aucun mail.
+
+## Mails types dans Documents — 31/12/2026
+- [x] Réunir les modèles manuels CRM, CPF, entraînement, cinq modèles des résultats pratiques et prestataires ; sauvegarde confirmée et recherche.
+- [x] 18 tests et six contrôles navigateur (recherche réelle, modifications/rechargement/refus simulés, prestataires, mobile), sans envoi ni modification réelle de modèle.
+- [x] Mails automatiques exclus, confirmé par le dirigeant le 31/12 ; conditions d’envoi et historiques inchangés.
